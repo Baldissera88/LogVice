@@ -79,6 +79,8 @@ namespace LogVice
         // The selected row: the index into Sources and the line of that file. -1 when nothing is selected.
         public int SelectedSource = -1, SelectedLine;
         public string Saved;
+        // Bookmarks and notes. The source of each is an index into Sources.
+        public List<SessionBookmark> Bookmarks = new List<SessionBookmark>();
 
         public static bool IsSessionFile(string path)
         {
@@ -150,6 +152,19 @@ namespace LogVice
             w.Num("source", SelectedSource);
             w.Num("line", SelectedLine);
             w.End();
+            if (Bookmarks.Count > 0)
+            {
+                w.BeginArray("bookmarks");
+                foreach (SessionBookmark b in Bookmarks)
+                {
+                    w.Begin(null);
+                    w.Num("source", b.Source);
+                    w.Num("line", b.Line);
+                    if (!string.IsNullOrEmpty(b.Note)) w.Str("note", b.Note);
+                    w.End();
+                }
+                w.End();
+            }
             w.Str("saved", Saved ?? DateTime.Now.ToString("yyyy-MM-dd'T'HH:mm:sszzz", CultureInfo.InvariantCulture));
             w.End();
             return w.ToString() + "\n";
@@ -227,6 +242,23 @@ namespace LogVice
                 {
                     s.SelectedSource = (int)a.Value;
                     s.SelectedLine = (int)Math.Min(b.Value, int.MaxValue);
+                }
+            }
+            List<object> marks = Json.Get(root, "bookmarks") as List<object>;
+            if (marks != null)
+            {
+                foreach (object o in marks)
+                {
+                    Dictionary<string, object> d = o as Dictionary<string, object>;
+                    if (d == null) continue;
+                    long? a = Json.Long(Json.Get(d, "source"));
+                    long? b = Json.Long(Json.Get(d, "line"));
+                    if (!a.HasValue || !b.HasValue || a.Value < 0 || a.Value >= s.Sources.Count || b.Value <= 0 || b.Value > int.MaxValue) continue;
+                    SessionBookmark sb = new SessionBookmark();
+                    sb.Source = (int)a.Value;
+                    sb.Line = (int)b.Value;
+                    sb.Note = LogVice.Bookmarks.Clean(Json.Text(Json.Get(d, "note")));
+                    s.Bookmarks.Add(sb);
                 }
             }
             s.Saved = NullIfEmpty(Json.Text(Json.Get(root, "saved")));

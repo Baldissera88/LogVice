@@ -98,6 +98,7 @@ namespace LogVice
             f.To = toK;
             f.Highlight = hlFilter < 0 ? null : hlFilter == 0 ? "*" : hlFilter - 1 < markRules.Length ? markRules[hlFilter - 1].Name : null;
             s.Find = tFind.Text;
+            SnapshotMarks(s);
             int p = CurPos();
             if (p >= 0 && !loading)
             {
@@ -314,6 +315,8 @@ namespace LogVice
         void Landed(Landing l)
         {
             List<string> notes = new List<string>();
+            RestoreMarks(l.State);
+            RefreshMarks();
             if (l.State != null && l.State.SelectedSource >= 0 && l.Line == 0 && l.Time == Store.NoTime)
             {
                 int src = SourceIndex(l.State.Sources[l.State.SelectedSource].ToPath());
@@ -401,11 +404,51 @@ namespace LogVice
             if (last < first) return null;
             int[] r = new int[last - first + 1];
             for (int k = 0; k < r.Length; k++) r[k] = view[first + k];
+            return TicketTextFor(r, marked >= 0 ? marked - first : -1, omitted, false, out rows, out codes);
+        }
+
+        // The notes of the given rows, by entry. Null when none of them has a note.
+        Dictionary<int, string> NotesOf(int[] entries)
+        {
+            if (bm.Count == 0) return null;
+            Dictionary<int, string> d = null;
+            foreach (int i in entries)
+            {
+                if (!CanMarkRow(i)) continue;
+                string n = bm.NoteOf(st.Src[i], st.Line[i]);
+                if (n == null) continue;
+                if (d == null) d = new Dictionary<int, string>();
+                d[i] = n;
+            }
+            return d;
+        }
+
+        // The text for a ticket from the bookmarked rows of the list, or null when there are none.
+        string BookmarkTicketText(out int rows, out int codes)
+        {
+            rows = codes = 0;
+            if (viewCount == 0 || st.Sources.Count == 0 || bm.Count == 0) return null;
+            List<int> list = new List<int>();
+            int omitted = 0;
+            for (int p = 0; p < viewCount; p++)
+            {
+                int i = view[p];
+                if (!CanMarkRow(i) || !bm.Has(st.Src[i], st.Line[i])) continue;
+                if (list.Count < Ticket.MaxRows) list.Add(i); else omitted++;
+            }
+            if (list.Count == 0) return null;
+            return TicketTextFor(list.ToArray(), -1, omitted, true, out rows, out codes);
+        }
+
+        string TicketTextFor(int[] r, int marked, int omitted, bool bookmarked, out int rows, out int codes)
+        {
             TicketInput input = new TicketInput();
             input.Store = st;
             input.Rows = r;
-            input.Marked = marked >= 0 ? marked - first : -1;
+            input.Marked = marked;
             input.Omitted = omitted;
+            input.BookmarkedOnly = bookmarked;
+            input.Notes = NotesOf(r);
             input.Computer = demoMode ? Demo.Computer : Ticket.ComputerFor(OpenPaths(), Environment.MachineName);
             input.Now = DateTime.Now;
             input.Version = Program.Version;
@@ -428,6 +471,20 @@ namespace LogVice
                 Clipboard.SetText(text);
                 Telemetry.Count("ticket_copy");
                 Note(rows == 1 ? "Copied 1 row for a ticket." : "Copied " + rows.ToString("N0") + " rows for a ticket.");
+            }
+            catch (Exception) { Note("The clipboard is busy. Try again."); }
+        }
+
+        void CopyBookmarkTicket()
+        {
+            int rows, codes;
+            string text = BookmarkTicketText(out rows, out codes);
+            if (text == null) { Note("No bookmarked rows in the current view. Press Ctrl+F2 to bookmark rows."); return; }
+            try
+            {
+                Clipboard.SetText(text);
+                Telemetry.Count("ticket_copy");
+                Note(rows == 1 ? "Copied 1 bookmarked row for a ticket." : "Copied " + rows.ToString("N0") + " bookmarked rows for a ticket.");
             }
             catch (Exception) { Note("The clipboard is busy. Try again."); }
         }
@@ -455,6 +512,7 @@ namespace LogVice
             Menus.Add(m, "Save session\u2026", "Ctrl+S", delegate { SaveSession(); }).Enabled = has;
             Menus.Separator(m);
             Menus.Add(m, "Copy for ticket", "Ctrl+Shift+C", delegate { CopyTicket(); }).Enabled = has && grid.Cur >= 0;
+            Menus.Add(m, "Copy bookmarked rows for ticket", delegate { CopyBookmarkTicket(); }).Enabled = has && bm.Count > 0;
             Menus.Add(m, "Preview the text for a ticket\u2026", delegate { PreviewTicket(); }).Enabled = has && grid.Cur >= 0;
             Menus.Separator(m);
             Menus.Add(m, "Export rows as CSV\u2026", delegate { ExportRows(false); }).Enabled = CanExport;

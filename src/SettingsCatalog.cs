@@ -129,6 +129,8 @@ namespace LogVice
                 "Your own highlight rules are set under Highlights.", "colour color red amber severity row", "Tint", "1"),
             D("linenumbers", List, "Show line numbers", "Show the line in the log file for each row.",
                 "For ETL traces this is the event number, and for event logs the record ID. Press Ctrl+G to go to a line.", "line number goto", "LineNumbers", "1"),
+            D("timeline", List, "Show the error timeline", "A thin strip under the counts that shows where the errors and warnings are in time.",
+                "Click a bar to jump to its first error. Drag over bars to show only that time. Press Esc to show all times again. The strip is hidden for logs without times.", "chart errors warnings time strip bar", "ShowTimeline", "1"),
 
             // Reading
             D("automerge", Reading, "Auto-merge spanned logs", "When you open a log, also open the other parts it was split into and merge them by time.",

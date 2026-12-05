@@ -326,6 +326,9 @@ namespace LogVice.Tests
             Check(Exporter.CsvField("plain") == "plain" && Exporter.CsvField("") == "", "a field without special characters is not quoted");
             Check(Exporter.CsvField("a,b") == "\"a,b\"", "a field with a comma is quoted");
             Check(Exporter.CsvField("say \"hi\"") == "\"say \"\"hi\"\"\"", "quotes in a field are doubled");
+            Check(Exporter.CsvField("=1+1") == "'=1+1" && Exporter.CsvField("+cmd") == "'+cmd" && Exporter.CsvField("-5") == "'-5" && Exporter.CsvField("@SUM(A1)") == "'@SUM(A1)", "a cell that starts with = + - or @ gets a leading apostrophe");
+            Check(Exporter.CsvField("\tx") == "'\tx" && Exporter.CsvField("\rx") == "\"'\rx\"", "a cell that starts with a tab or CR gets a leading apostrophe");
+            Check(Exporter.CsvField("a=b") == "a=b" && Exporter.CsvField("x-y") == "x-y", "= or - inside a cell is left alone");
             Check(Exporter.CsvField("one\r\ntwo") == "\"one\r\ntwo\"" && Exporter.CsvField("one\ntwo") == "\"one\ntwo\"", "a field with a line break is quoted");
             string dir = Tmp();
             try

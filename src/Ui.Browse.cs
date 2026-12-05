@@ -57,7 +57,7 @@ namespace LogVice
     public sealed class BrowseView : Panel, IThemed
     {
         readonly BarPanel header, tools, footer;
-        readonly FluentButton bBack, bFollow, bConnect, bConnectAs, bLocal, bHistory, bRefresh, bExplorer, bOpen, bMerge, bAll, bElevate;
+        readonly FluentButton bBack, bFollow, bCollect, bConnect, bConnectAs, bLocal, bHistory, bRefresh, bExplorer, bOpen, bMerge, bAll, bElevate;
         readonly FluentTextBox tComputer, tFilter;
         readonly TitleText title, locTitle, info;
         readonly CardPanel card;
@@ -75,6 +75,7 @@ namespace LogVice
         public event EventHandler ElevateRequested;
         public event Action<string> Notice;
         public event Action<string> FollowRequested;
+        public event Action<string> CollectRequested;
 
         readonly ToolTip tips;
 
@@ -108,8 +109,11 @@ namespace LogVice
             bFollow = Btn(ButtonKind.Standard, Glyph.Search, "Follow an item", "Pick an app, deployment type, update, package or baseline from this computer's ConfigMgr client, and see every log line about it in one timeline (Ctrl+I)", tips);
             bFollow.CanCompact = true;
             bFollow.Click += delegate { if (FollowRequested != null) FollowRequested(computer); };
+            bCollect = Btn(ButtonKind.Standard, Glyph.Save, "Collect logs", "Copy the logs of this computer, or the one you are connected to, into one zip for a ticket", tips);
+            bCollect.CanCompact = true;
+            bCollect.Click += delegate { if (CollectRequested != null) CollectRequested(computer); };
             header.AddLeft(bBack, title);
-            header.AddRight(bFollow, new BarSep(), bLocal, tComputer, bConnect, bConnectAs);
+            header.AddRight(bCollect, bFollow, new BarSep(), bLocal, tComputer, bConnect, bConnectAs);
 
             card = new CardPanel();
             card.Dock = DockStyle.Fill;

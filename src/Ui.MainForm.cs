@@ -23,6 +23,8 @@ namespace LogVice
             "Ctrl+L  error lookup       F5             reload\r\n" +
             "Ctrl+I  follow an item    Ctrl+S         save session\r\n" +
             "Alt+Left / Alt+Right  back / forward    Ctrl+Shift+C  copy for ticket\r\n" +
+            "Ctrl+F2  bookmark rows     F2 / Shift+F2  next / previous bookmark\r\n" +
+            "Ctrl+Shift+M  add a note   Esc            show all times again\r\n" +
             "Ctrl+C  copy rows          Ctrl+A         select all rows";
 
         Theme theme;
@@ -167,6 +169,7 @@ namespace LogVice
             Safe.Status = delegate (string text) { Note(text); };
             BuildHeader();
             BuildChipRow();
+            BuildTimeline();
             BuildFilterBar();
             BuildContent();
             status = new StatusBar();
@@ -180,6 +183,7 @@ namespace LogVice
 
             Controls.Add(content);
             Controls.Add(filterBar);
+            Controls.Add(timeline);
             Controls.Add(chipRow);
             Controls.Add(info);
             Controls.Add(header);
@@ -190,10 +194,11 @@ namespace LogVice
             hlMenu = NewMenu();
             rules = HighlightRule.Load();
 
-            foreach (Control c in new Control[] { this, header, chipRow, filterBar, grid, start, detailCard, tMsg, drop, status }) HookDrop(c);
+            foreach (Control c in new Control[] { this, header, chipRow, timeline, filterBar, grid, start, detailCard, tMsg, drop, status }) HookDrop(c);
             grid.Tint = Settings.GetBool("Tint", true);
             grid.ShowLines = Settings.GetBool("LineNumbers", true);
             grid.SetDensity(Settings.GetInt("Density", 1, 0, 2));
+            grid.Bm = bm;
             Microsoft.Win32.SystemEvents.UserPreferenceChanged += OnUserPreference;
             RecentCheck.Changed += delegate { SafeInvoke(delegate { start.UpdateFound(); }); };
 
@@ -313,7 +318,8 @@ namespace LogVice
             bFindNext = Flat("FindNext", Glyph.Down, "", "Next match (F3)", delegate { FindStep(1); });
             bErrPrev = Flat("ErrPrev", Glyph.ErrUp, "", "Previous error (Shift+F8)", delegate { ErrStep(-1); });
             bErrNext = Flat("ErrNext", Glyph.ErrDown, "", "Next error (F8)", delegate { ErrStep(1); });
-            chipRow = new ChipRow(cEntries, cErr, cWarn, cInfo, tFind, bFindPrev, bFindNext, bErrPrev, bErrNext);
+            BuildMarkedChip();
+            chipRow = new ChipRow(cEntries, cErr, cWarn, cInfo, cMarked, tFind, bFindPrev, bFindNext, bErrPrev, bErrNext);
             chipRow.Dock = DockStyle.Top;
         }
 
@@ -342,6 +348,11 @@ namespace LogVice
             if (chipRow == null) return;
             int h = ChipRow.RowHeight(ClientSize.Height);
             if (chipRow.Height != h) chipRow.Height = h;
+            if (timeline != null)
+            {
+                int th = ClientSize.Height < Dpi.S(740) ? Dpi.S(22) : Dpi.S(28);
+                if (timeline.Height != th) timeline.Height = th;
+            }
         }
 
         bool detailLow;
@@ -366,7 +377,7 @@ namespace LogVice
                 metaFlow.PerformLayout();
                 actFlow.PerformLayout();
             }
-            int meta = metaFlow.Height, act = actFlow.Visible ? actFlow.Height : 0;
+            int meta = metaFlow.Height + (noteCard != null && noteCard.Visible ? noteCard.Height : 0), act = actFlow.Visible ? actFlow.Height : 0;
             int bodyMin = Math.Max(tMsg.Font.Height * 2 + Dpi.S(14), Dpi.S(124));
             int need = detailCard.Padding.Vertical + meta + act + Dpi.S(2) + bodyMin;
             int listMin = grid.HeightFor(8);
@@ -449,6 +460,7 @@ namespace LogVice
             start.OpenRequested += delegate { PickFiles(false, null); };
             start.BrowseRequested += delegate { OpenBrowse(null); };
             start.FollowRequested += delegate { FollowItemDialog(null); };
+            start.CollectRequested += delegate { ShowCollect(null); };
             start.DemoRequested += delegate { OpenDemo(); };
             start.OpenLocation += delegate (LogLocation l) { OpenBrowse(l); };
             start.OpenRecent += delegate (string[] p) { OpenAny(p, false); };
@@ -555,6 +567,12 @@ namespace LogVice
             codes.Visible = false;
             body.Controls.Add(tMsg);
             body.Controls.Add(codes);
+            noteCard = new NoteCard();
+            noteCard.Dock = DockStyle.Top;
+            noteCard.EditRequested += delegate { AddNote(); };
+            noteCard.RemoveRequested += delegate { RemoveNote(); };
+            body.Controls.Add(noteCard);
+            body.Resize += delegate { if (noteCard.Visible) noteCard.Height = noteCard.Measure(body.Width); };
 
             detailCard.Controls.Add(body);
             detailCard.Controls.Add(line);
@@ -579,6 +597,7 @@ namespace LogVice
             browse.ElevateRequested += delegate { Elevate(OpenPaths()); };
             browse.Notice += delegate (string text) { Note(text); };
             browse.FollowRequested += delegate (string pc) { FollowItemDialog(pc); };
+            browse.CollectRequested += delegate (string pc) { ShowCollect(pc); };
             browse.HistoryChanged += delegate
             {
                 Settings.SetBool("AutoMerge", browse.IncludeHistory);
@@ -603,6 +622,7 @@ namespace LogVice
             Check(bHome, v == ViewKind.Logs && start.Visible);
             tFind.Enabled = v == ViewKind.Logs;
             ResumeLayout(true);
+            SyncTimeline();
             if (v == ViewKind.Logs) ShowStart();
             if (v == ViewKind.Logs) { if (grid.Visible && st.Sources.Count > 0 && !homeMode) grid.Focus(); }
             else if (v == ViewKind.Browse) browse.FocusList();
@@ -668,7 +688,9 @@ namespace LogVice
             grid.SetDensity(Settings.GetInt("Density", 1, 0, 2));
             grid.Tint = Settings.GetBool("Tint", true);
             grid.ShowLines = Settings.GetBool("LineNumbers", true);
+            timelineOn = Settings.GetBool("ShowTimeline", true);
             grid.Invalidate();
+            SyncTimeline();
             ShowDetails();
             metaFlow.PerformLayout();
         }
@@ -860,6 +882,7 @@ namespace LogVice
             filterBar.Visible = chipRow.Visible = viewKind == ViewKind.Logs && !showStart;
             bReload.Enabled = has;
             Check(bHome, viewKind == ViewKind.Logs && showStart);
+            SyncTimeline();
             ResumeLayout(true);
             content.PerformLayout();
             content.Invalidate(true);
@@ -933,8 +956,14 @@ namespace LogVice
             switch (keyData)
             {
                 case Keys.Alt | Keys.Home: ToggleHome(); return true;
+                case Keys.Control | Keys.F2: if (viewKind == ViewKind.Logs) { ToggleBookmark(); return true; } break;
+                case Keys.F2: if (viewKind == ViewKind.Logs) { NextBookmark(1); return true; } break;
+                case Keys.Shift | Keys.F2: if (viewKind == ViewKind.Logs) { NextBookmark(-1); return true; } break;
+                case Keys.Control | Keys.Shift | Keys.M: if (viewKind == ViewKind.Logs) { AddNote(); return true; } break;
                 case Keys.F1: HelpMenu().Show(bHelp, new Point(bHelp.Width, bHelp.Height), ToolStripDropDownDirection.BelowLeft); return true;
                 case Keys.Escape:
+                    if (timeline != null && timeline.Dragging) { timeline.CancelDrag(); return true; }
+                    if (viewKind == ViewKind.Logs && !homeMode && TimeLimited && !(tFind.Box.Focused && tFind.Text.Length > 0)) { ClearTimeLimits(); return true; }
                     if (viewKind == ViewKind.Logs && homeMode) { LeaveHome(); return true; }
                     break;
                 case Keys.Alt | Keys.Left: NavGo(false); return true;
@@ -1255,6 +1284,7 @@ namespace LogVice
             {
                 CloseSources(st);
                 target = new Store();
+                if (!keep) ResetMarks();
                 if (!keep)
                 {
                     compName = null;
@@ -1612,6 +1642,8 @@ namespace LogVice
             public bool Any;
             public int Hl;
             public byte[] Marks;
+            // The bookmarked rows when the list shows only those, else null.
+            public HashSet<long> Bm;
         }
 
         Spec MakeSpec()
@@ -1631,11 +1663,12 @@ namespace LogVice
             }
             f.Hl = markRules.Length > 0 ? hlFilter : -1;
             f.Marks = marks;
-            f.Any = f.Types != 7 || f.Comp != -1 || f.Thread >= 0 || f.From != long.MinValue || f.To != long.MaxValue || f.Rx != null || f.Hl >= 0;
+            if (bmOnly) f.Bm = bm.Keys();
+            f.Any = f.Bm != null || f.Types != 7 || f.Comp != -1 || f.Thread >= 0 || f.From != long.MinValue || f.To != long.MaxValue || f.Rx != null || f.Hl >= 0;
             return f;
         }
 
-        static bool Pass(Spec f, int i, byte[] sev, int[] comp, int[] thr, long[] key, string[] msg)
+        static bool Pass(Spec f, int i, byte[] sev, int[] comp, int[] thr, long[] key, string[] msg, ushort[] src, int[] line)
         {
             if ((f.Types & (1 << (sev[i] - 1))) == 0) return false;
             if (f.Comp != -1 && comp[i] != f.Comp) return false;
@@ -1648,6 +1681,7 @@ namespace LogVice
                 int hk = m != null && i < m.Length ? m[i] : 0;
                 if (f.Hl == 0 ? hk == 0 : hk != f.Hl) return false;
             }
+            if (f.Bm != null && (line[i] <= 0 || !f.Bm.Contains(Bookmarks.Key(src[i], line[i])))) return false;
             if (f.Rx != null && f.Rx.IsMatch(msg[i]) == f.Exclude) return false;
             return true;
         }
@@ -1673,6 +1707,8 @@ namespace LogVice
             int[] comp = s.Comp, thr = s.Thread;
             long[] key = s.Key;
             string[] msg = s.Msg;
+            ushort[] srcA = s.Src;
+            int[] lineA = s.Line;
             Task.Factory.StartNew(delegate
             {
                 int count;
@@ -1682,7 +1718,7 @@ namespace LogVice
                     for (int k = a; k < b; k++)
                     {
                         int i = order[k];
-                        if (Pass(f, i, sev, comp, thr, key, msg)) o[m++] = i;
+                        if (Pass(f, i, sev, comp, thr, key, msg, srcA, lineA)) o[m++] = i;
                     }
                     return m;
                 }, delegate { return gen != viewGen; }, out count);
@@ -1726,7 +1762,7 @@ namespace LogVice
             for (int o = from; o < n; o++)
             {
                 int i = st.Order[o];
-                if (f.Any && !Pass(f, i, st.Sev, st.Comp, st.Thread, st.Key, st.Msg)) continue;
+                if (f.Any && !Pass(f, i, st.Sev, st.Comp, st.Thread, st.Key, st.Msg, st.Src, st.Line)) continue;
                 if (viewCount == view.Length) Array.Resize(ref view, Math.Max(16, view.Length * 2));
                 view[viewCount] = i;
                 if (live) MarkHit(viewCount);
@@ -1820,8 +1856,10 @@ namespace LogVice
                 filterRx = null;
                 bExcl.Checked = false;
                 hlFilter = -1;
+                bmOnly = false;
             }
             finally { suppress = false; }
+            RefreshMarks();
             UpdateCompButton();
             UpdateHlButton();
             filterBar.PerformLayout();
@@ -1876,6 +1914,11 @@ namespace LogVice
             rowMenu.Items.Add(Item(n > 1 ? string.Format("Copy {0:N0} rows", n) : "Copy row", "Ctrl+C", true, delegate { CopySelection(false); }));
             rowMenu.Items.Add(Item("Copy message text", "", true, delegate { CopySelection(true); }));
             rowMenu.Items.Add(Item("Copy for ticket", "Ctrl+Shift+C", true, delegate { CopyTicket(); }));
+            rowMenu.Items.Add(new ToolStripSeparator());
+            bool markable = CanMarkRow(i);
+            bool marked = markable && bm.Has(st.Src[i], st.Line[i]);
+            rowMenu.Items.Add(Item(marked ? "Remove bookmark" : n > 1 ? "Bookmark " + n.ToString("N0") + " rows" : "Bookmark", "Ctrl+F2", markable, delegate { ToggleBookmark(); }));
+            rowMenu.Items.Add(Item(markable && bm.NoteOf(st.Src[i], st.Line[i]) != null ? "Edit note\u2026" : "Add note\u2026", "Ctrl+Shift+M", markable, delegate { AddNote(); }));
             rowMenu.Items.Add(new ToolStripSeparator());
             int th = st.Thread[i];
             int ci = st.Comp[i];
@@ -2125,6 +2168,7 @@ namespace LogVice
                 tMsg.Text = loading ? "" : HelpText;
                 tMsg.ForeColor = theme.Text3;
                 codes.Visible = false;
+                ShowNoteCard(-1);
                 return;
             }
             actFlow.Visible = true;
@@ -2155,6 +2199,7 @@ namespace LogVice
             aFrom.Enabled = aTo.Enabled = t != Store.NoTime;
             aCopy.Text = grid.SelHi > grid.SelLo ? string.Format("Copy {0:N0} rows", grid.SelHi - grid.SelLo + 1) : "Copy";
             aCopy.Width = aCopy.GetPreferredSize(Size.Empty).Width;
+            ShowNoteCard(i);
             string msg = st.Msg[i];
             tMsg.ForeColor = theme.Text;
             tMsg.Text = msg.IndexOf('\n') >= 0 ? msg.Replace("\r\n", "\n").Replace("\n", "\r\n") : msg;
@@ -2428,6 +2473,7 @@ namespace LogVice
             }
             status.RightText = StatusRight();
             status.Invalidate();
+            SyncTimeline();
         }
 
         // N entries, the files, their size and the version, with a dot between.

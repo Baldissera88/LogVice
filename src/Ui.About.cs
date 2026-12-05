@@ -111,12 +111,15 @@ namespace LogVice
             new string[] { "F8 / Shift+F8", "Next / previous error" },
             new string[] { "F7 / Shift+F7", "Next / previous highlighted row" },
             new string[] { "Ctrl+G", "Go to a line of the log file" },
+            new string[] { "Ctrl+F2", "Bookmark the selected rows, or remove their bookmarks" },
+            new string[] { "F2 / Shift+F2", "Next / previous bookmark" },
+            new string[] { "Ctrl+Shift+M", "Add or edit a note on the selected row. Notes are saved with the session" },
             new string[] { "Up, Down, PgUp, PgDn, Home, End", "Move through the rows. Hold Shift to select several" },
             new string[] { "Ctrl+C", "Copy the selected rows" },
             new string[] { "Ctrl+A", "Select all rows" },
             new string[] { "Ctrl+,", "Settings" },
             new string[] { "F1", "The Help menu" },
-            new string[] { "Esc", "Clear the find box, leave the start page, or go back from Settings or Browse logs" }
+            new string[] { "Esc", "Clear the find box, show all times again after a time range was chosen in the error timeline, leave the start page, or go back from Settings or Browse logs" }
         };
 
         // Every way to start LogVice. Options for screenshots are at the end.
@@ -137,7 +140,7 @@ namespace LogVice
             new string[] { "--timing", "Write how long each step of the start took to %TEMP%\\LogVice-start.txt, to find out why LogVice starts slowly" },
             new string[] { "Example", "LogVice.exe \"C:\\ProgramData\\Microsoft\\IntuneManagementExtension\\Logs\\AppWorkload.log\" --time \"2026-11-24 21:21:57\" --find \"Contoso Timesheet\" --theme vice" },
             new string[] { "--shot <file.png> [--size WxH]", "Save a picture of the window and exit. Nothing is saved in this run" },
-            new string[] { "--page <name> [--select <text>]", "With --shot: show a page: welcome, about, shortcuts, commandline, ticket or history. --select picks a row by its text" }
+            new string[] { "--page <name> [--select <text>]", "With --shot: show a page: welcome, about, shortcuts, commandline, ticket, history, collect, bookmarks or timeline-drag. --select picks a row by its text" }
         };
     }
 

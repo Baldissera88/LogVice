@@ -138,16 +138,20 @@ namespace LogVice
     // The second row: how many entries, errors, warnings and info rows there are, and the find box.
     public sealed class ChipRow : FluentControl
     {
-        public readonly StatChip Entries, Errors, Warnings, Info;
+        public readonly StatChip Entries, Errors, Warnings, Info, Marked;
+        // The Bookmarks chip is shown only when there are bookmarks (or the list is filtered to them).
+        bool showMarked;
         readonly FluentTextBox find;
         readonly FlatButton findPrev, findNext, errPrev, errNext;
 
-        public ChipRow(StatChip entries, StatChip errors, StatChip warnings, StatChip info, FluentTextBox find, FlatButton findPrev, FlatButton findNext, FlatButton errPrev, FlatButton errNext)
+        public ChipRow(StatChip entries, StatChip errors, StatChip warnings, StatChip info, StatChip marked, FluentTextBox find, FlatButton findPrev, FlatButton findNext, FlatButton errPrev, FlatButton errNext)
         {
             Entries = entries;
             Errors = errors;
             Warnings = warnings;
             Info = info;
+            Marked = marked;
+            marked.Visible = false;
             this.find = find;
             this.findPrev = findPrev;
             this.findNext = findNext;
@@ -156,8 +160,19 @@ namespace LogVice
             TabStop = false;
             SetStyle(ControlStyles.Selectable, false);
             Height = Dpi.S(66);
-            Controls.AddRange(new Control[] { entries, errors, warnings, info, find, findPrev, findNext, errPrev, errNext });
-            foreach (StatChip c in new StatChip[] { entries, errors, warnings, info }) c.SizeChanged += delegate { PerformLayout(); };
+            Controls.AddRange(new Control[] { entries, errors, warnings, info, marked, find, findPrev, findNext, errPrev, errNext });
+            foreach (StatChip c in new StatChip[] { entries, errors, warnings, info, marked }) c.SizeChanged += delegate { PerformLayout(); };
+        }
+
+        public bool ShowMarked
+        {
+            get { return showMarked; }
+            set
+            {
+                if (showMarked == value) return;
+                showMarked = value;
+                PerformLayout();
+            }
         }
 
         public override void ApplyTheme(Theme t)
@@ -188,7 +203,7 @@ namespace LogVice
             base.OnLayout(levent);
             if (find == null || Width <= 0) return;
             bool slim = Height < Dpi.S(60);
-            StatChip[] chips = { Entries, Errors, Warnings, Info };
+            StatChip[] chips = { Entries, Errors, Warnings, Info, Marked };
             foreach (StatChip c in chips)
             {
                 if (c.Slim != slim) { c.Slim = slim; }
@@ -199,15 +214,16 @@ namespace LogVice
             int rightFixed = btn * 4 + Dpi.S(2) * 3 + Dpi.S(10);
             int findMin = Dpi.S(150), findMax = Dpi.S(300);
             int[] widths = new int[chips.Length];
-            for (int i = 0; i < chips.Length; i++) widths[i] = chips[i].Width + gap;
+            for (int i = 0; i < chips.Length; i++) widths[i] = (i == 4 && !showMarked ? 0 : chips[i].Width + gap);
             int room = Width - pad * 2 - rightFixed - findMin - Dpi.S(14);
             // The count of all entries and then the info rows go first.
             bool[] hidden = NarrowFit.Hidden(widths, new int[] { 0, 3 }, 0, room);
             int x = pad;
             for (int i = 0; i < chips.Length; i++)
             {
-                chips[i].Visible = !hidden[i];
-                if (hidden[i]) continue;
+                bool off = hidden[i] || (i == 4 && !showMarked);
+                chips[i].Visible = !off;
+                if (off) continue;
                 chips[i].Location = new Point(x, (Height - chips[i].Height) / 2);
                 x += widths[i];
             }

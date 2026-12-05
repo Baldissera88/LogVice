@@ -657,6 +657,7 @@ namespace LogVice
             l.Add(Bind("density", new SettingRow(Glyph.Rows, "Row spacing", null, segDensity)));
             l.Add(Bind("tint", new SettingRow(Glyph.Warning, "Tint error and warning rows", null, Toggle("Tint", true, null))));
             l.Add(Bind("linenumbers", new SettingRow(Glyph.Rows, "Show line numbers", null, Toggle("LineNumbers", true, null))));
+            l.Add(Bind("timeline", new SettingRow(Glyph.Rows, "Show the error timeline", null, Toggle("ShowTimeline", true, null))));
         }
 
         void BuildReading(List<Control> l)

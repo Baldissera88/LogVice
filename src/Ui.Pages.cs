@@ -105,6 +105,13 @@ namespace LogVice
             if (hooked.Add(c)) HookWheel(c);
         }
 
+        // Takes one card out of the column, for a page that changes while it is open.
+        protected void RemoveItem(Control c)
+        {
+            items.Remove(c);
+            col.Controls.Remove(c);
+        }
+
         readonly HashSet<Control> hooked = new HashSet<Control>();
 
         // Takes every card out of the column, for a page that is built again.

@@ -35,6 +35,7 @@ namespace LogVice
             Menus.Add(m, "Open files\u2026", "Ctrl+O", delegate { PickFiles(false, null); });
             Menus.Add(m, "Merge in\u2026", "Ctrl+Shift+O", delegate { PickFiles(true, null); }).Enabled = st.Sources.Count > 0 && !loading;
             Menus.Add(m, "Open session\u2026", delegate { PickSession(); });
+            Menus.Add(m, "Collect logs\u2026", delegate { ShowCollect(null); });
             ToolStripMenuItem recent = Menus.Sub(m, "Recent files");
             StyleSub(recent, m);
             FillRecent(recent, m);

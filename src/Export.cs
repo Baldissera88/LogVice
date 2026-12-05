@@ -18,6 +18,8 @@ namespace LogVice
         public DateTime Now;
         public string Version = "";
         public Session State;
+        // The notes of rows, by entry of the store. Null when there are none.
+        public Dictionary<int, string> Notes;
     }
 
     // Export rows as CSV or as one HTML report.
@@ -30,6 +32,9 @@ namespace LogVice
         public static string CsvField(string s)
         {
             if (string.IsNullOrEmpty(s)) return "";
+            // A cell that starts with = + - @ tab or CR gets a leading apostrophe, so Excel does not read it as a formula.
+            char first = s[0];
+            if (first == '=' || first == '+' || first == '-' || first == '@' || first == '\t' || first == '\r') s = "'" + s;
             if (s.IndexOfAny(new char[] { ',', '"', '\r', '\n' }) < 0) return s;
             return "\"" + s.Replace("\"", "\"\"") + "\"";
         }
@@ -122,6 +127,7 @@ namespace LogVice
             "td:first-child{border-left:4px solid #b4b4b4;}" +
             "tr.e td:first-child{border-left-color:#c42b1c;}tr.e{background:#fdf1f0;}" +
             "tr.w td:first-child{border-left-color:#d08a00;}tr.w{background:#fff8e8;}" +
+            "tr.k td{background:#eef4ff;border-bottom:1px solid #c9d9f2;font-size:12.5px;}tr.k td:first-child{border-left:4px solid #2b6cb0;}" +
             "ul{margin:0;padding-left:20px;}li{margin:3px 0;}" +
             ".note{color:#5d5d5d;margin:10px 0;}" +
             "@media print{body{margin:10mm;}table{font-size:9pt;}thead{display:table-header-group;}tr{page-break-inside:avoid;}}";
@@ -164,6 +170,9 @@ namespace LogVice
                 w.Write("<td class=\"n\">" + (st.Thread[i] >= 0 ? st.Thread[i].ToString(CultureInfo.InvariantCulture) : "") + "</td>");
                 if (multi) w.Write("<td>" + Escape(st.Sources[st.Src[i]].Name) + "</td>");
                 w.Write("<td class=\"m\">" + Escape(st.Msg[i].Trim()) + "</td></tr>\r\n");
+                string note;
+                if (input.Notes != null && input.Notes.TryGetValue(i, out note) && !string.IsNullOrEmpty(note))
+                    w.Write("<tr class=\"k\"><td></td><td colspan=\"" + (multi ? 6 : 5) + "\" class=\"m\"><b>Note:</b> " + Escape(note) + "</td></tr>\r\n");
                 foreach (uint u in Codes.Find(st.Msg[i])) if (!codes.Contains(u)) codes.Add(u);
             }
             w.Write("</tbody>\r\n</table>\r\n");

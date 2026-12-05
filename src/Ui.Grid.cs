@@ -62,6 +62,8 @@ namespace LogVice
         public bool MultiFile;
         public bool ShowLines = true;
         public byte[] Marks;
+        // Bookmarks and notes of the open logs, drawn in the gutter next to the severity icon.
+        public Bookmarks Bm;
         public HighlightRule[] MarkRules = new HighlightRule[0];
         public bool Busy;
         public string BusyTitle = "", BusyText = "";
@@ -257,7 +259,7 @@ namespace LogVice
         {
             Cols c = new Cols();
             int left = Dpi.S(8);
-            int sevW = Dpi.S(28);
+            int sevW = Dpi.S(38);
             c.End = Width - 1 - Gutter;
             c.Sev = left;
             c.Line = left + sevW;
@@ -411,6 +413,11 @@ namespace LogVice
             }
             int s = Dpi.S(13);
             Draw.Severity(g, sv, new RectangleF(c.Sev + (Dpi.S(28) - s) / 2f + Dpi.S(2), y + (rowH - s) / 2f, s, s), theme);
+            if (Bm != null && Bm.Count > 0 && i < Data.Line.Length)
+            {
+                int mk = Bm.Mark(Data.Src[i], Data.Line[i]);
+                if (mk > 0) PaintMark(g, c.Sev + Dpi.S(28), y, mk == 2);
+            }
             int pad = Dpi.S(8);
             if (c.LineW > 0)
             {
@@ -444,6 +451,35 @@ namespace LogVice
             int th = Data.Thread[i];
             if (th >= 0) Draw.Text(g, th.ToString(CultureInfo.InvariantCulture), Fonts.Mono, new Rectangle(c.Thr + pad, y, c.W[2] - pad * 2, rowH), theme.Text2, Draw.Line | TextFormatFlags.Right);
             if (MultiFile) Draw.Text(g, Data.Sources[Data.Src[i]].Name, Fonts.Ui, new Rectangle(c.File + pad, y, c.W[3] - pad * 2, rowH), theme.Text2, Draw.Line);
+        }
+
+        // A bookmark is a ribbon. A bookmark with a note is a speech bubble.
+        void PaintMark(Graphics g, int x, int y, bool note)
+        {
+            System.Drawing.Drawing2D.SmoothingMode old = g.SmoothingMode;
+            g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            using (SolidBrush b = new SolidBrush(theme.Accent))
+            {
+                if (note)
+                {
+                    float w = Dpi.F(10), h = Dpi.F(8);
+                    float ty = y + (rowH - h - Dpi.F(2)) / 2f;
+                    Draw.Fill(g, new RectangleF(x, ty, w, h), Dpi.F(2), theme.Accent);
+                    g.FillPolygon(b, new PointF[] { new PointF(x + Dpi.F(2), ty + h - 0.5f), new PointF(x + Dpi.F(2), ty + h + Dpi.F(2.5f)), new PointF(x + Dpi.F(5), ty + h - 0.5f) });
+                    using (Pen p = new Pen(theme.OnAccent, Math.Max(1f, Dpi.F(1f))))
+                    {
+                        g.DrawLine(p, x + Dpi.F(2), ty + Dpi.F(2.5f), x + w - Dpi.F(2), ty + Dpi.F(2.5f));
+                        g.DrawLine(p, x + Dpi.F(2), ty + Dpi.F(5), x + w - Dpi.F(4), ty + Dpi.F(5));
+                    }
+                }
+                else
+                {
+                    float w = Dpi.F(8), h = Math.Min(Dpi.F(12), rowH - Dpi.F(4));
+                    float ty = y + (rowH - h) / 2f;
+                    g.FillPolygon(b, new PointF[] { new PointF(x, ty), new PointF(x + w, ty), new PointF(x + w, ty + h), new PointF(x + w / 2f, ty + h - Dpi.F(3)), new PointF(x, ty + h) });
+                }
+            }
+            g.SmoothingMode = old;
         }
 
         public HighlightRule MarkAt(int i)

@@ -221,6 +221,7 @@ namespace LogVice
         readonly WelcomeHead head = new WelcomeHead(HeadTitle, HeadDesc);
         readonly WelcomeCard cOpen, cBrowse, cFollow, cLook;
         public readonly FlatButton ResumeButton;
+        readonly FlatButton bCollect;
         readonly FluentTextBox search;
         // The question about usage data. Null when it is not asked.
         UsagePrompt usage;
@@ -230,7 +231,7 @@ namespace LogVice
         public event Action<string[]> OpenRecent;
         public event Action<RecentEntry> PinToggled, RecentRemoved;
         public event Action<LogLocation> OpenLocation;
-        public event EventHandler OpenRequested, BrowseRequested, FollowRequested, DemoRequested, ResumeRequested;
+        public event EventHandler OpenRequested, BrowseRequested, FollowRequested, DemoRequested, ResumeRequested, CollectRequested;
         int recentY, locY, footY, emptyY, contentH, scrollY;
         bool searching = true;
         bool hasResume;
@@ -252,6 +253,9 @@ namespace LogVice
             ResumeButton.Outline = true;
             ResumeButton.Visible = false;
             ResumeButton.Click += delegate { if (ResumeRequested != null) ResumeRequested(this, EventArgs.Empty); };
+            bCollect = new FlatButton("Collect logs for a case\u2026", Glyph.Save);
+            bCollect.Outline = true;
+            bCollect.Click += delegate { if (CollectRequested != null) CollectRequested(this, EventArgs.Empty); };
             search = new FluentTextBox(Glyph.Search, "Search recent files");
             search.Width = Dpi.S(260);
             search.TextChanged += delegate { Refill(); };
@@ -261,6 +265,7 @@ namespace LogVice
             Controls.Add(cFollow);
             Controls.Add(cLook);
             Controls.Add(ResumeButton);
+            Controls.Add(bCollect);
             Controls.Add(search);
             if (Telemetry.CanAsk) AddUsageQuestion();
         }
@@ -298,6 +303,7 @@ namespace LogVice
                 yield return cFollow;
                 yield return cLook;
                 yield return ResumeButton;
+                yield return bCollect;
                 if (usage != null) foreach (Control b in usage.Buttons) yield return b;
             }
         }
@@ -457,7 +463,8 @@ namespace LogVice
             int locBody = cards.Count > 0 ? cardRows * (cardH + gap) - gap : Fonts.Ui.Height + Dpi.S(8);
             int footH = Draw.WrapHeight(Foot, Fonts.Small, cw);
             int usageH = usage != null ? usage.Measure(cw) : 0;
-            int total = headH + Dpi.S(20) + resumeH + cardsH + (usageH > 0 ? usageH + Dpi.S(20) : 0) + Dpi.S(32) + recentHead + recentBody + Dpi.S(32) + labelH + Dpi.S(8) + locBody + Dpi.S(32) + footH;
+            int collectH = bCollect.Height + Dpi.S(14);
+            int total = headH + Dpi.S(20) + resumeH + cardsH + collectH + (usageH > 0 ? usageH + Dpi.S(20) : 0) + Dpi.S(32) + recentHead + recentBody + Dpi.S(32) + labelH + Dpi.S(8) + locBody + Dpi.S(32) + footH;
             contentH = total + Dpi.S(56);
             int max = Math.Max(0, contentH - Height);
             if (scrollY > max) scrollY = max;
@@ -477,7 +484,9 @@ namespace LogVice
                 for (int k = 0; k < r * cols; k += cols) ry += heights[k] + gap;
                 wc[i].SetBounds(x0 + c * (colW + gap), ry, colW, heights[i]);
             }
-            y += cardsH + Dpi.S(32);
+            bCollect.AutoWidth();
+            bCollect.SetBounds(x0, cy + cardsH + Dpi.S(14), Math.Min(bCollect.Width, cw), bCollect.Height);
+            y += cardsH + collectH + Dpi.S(32);
             if (usageH > 0)
             {
                 usage.SetBounds(x0, y - Dpi.S(12), cw, usageH);

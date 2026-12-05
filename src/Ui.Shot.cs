@@ -122,6 +122,19 @@ namespace LogVice
             }
             else if (page == "welcome-usage") { ShotWelcomeData(); ShowWelcome(); }
             else if (page == "usage") ShowShotPage(ShotUsage(), true);
+            else if (page == "collect" || page == "collect-done")
+            {
+                CollectForm.DemoMode = true;
+                CollectForm.DemoState = page == "collect-done" ? "done" : "";
+                ShowShotPage(new CollectForm(theme, null), true);
+            }
+            else if (page == "timeline-drag") timeline.ShowDragForShot(0.30, 0.46);
+            else if (page == "timeline-range")
+            {
+                long from, to;
+                if (timeline.RangeForShot(0.30, 0.46, out from, out to)) LimitTime(from, to);
+            }
+            else if (page == "bookmarks") ShotBookmarks();
             else if (page == "save-menu") SaveMenu().Show(bSave, new Point(0, bSave.Height));
             else if (page == "export-html" || page == "export-csv")
             {
@@ -191,6 +204,32 @@ namespace LogVice
             f.ApplyTheme(theme);
             f.SetCode("0x87D00324");
             return f;
+        }
+
+        // Bookmarks on a few errors and the selected row, and a note on the selected row.
+        void ShotBookmarks()
+        {
+            int p = CurPos();
+            foreach (int off in new int[] { -6, -3, 3, 5 })
+            {
+                int k = p + off;
+                if (p < 0 || k < 0 || k >= viewCount || !CanMarkRow(view[k])) continue;
+                bm.Add(st.Src[view[k]], st.Line[view[k]]);
+            }
+            int errors = 0;
+            for (int k = 0; k < viewCount && errors < 2; k++)
+            {
+                int i = view[k];
+                if (st.Sev[i] < 3 || !CanMarkRow(i)) continue;
+                bm.Add(st.Src[i], st.Line[i]);
+                errors++;
+            }
+            if (p >= 0 && CanMarkRow(view[p]))
+            {
+                int i = view[p];
+                bm.SetNote(st.Src[i], st.Line[i], "Install fails here with 1603. Check the MSI log for return value 3, then compare with CONTOSO-LT0388, where it works.");
+            }
+            RefreshMarks();
         }
 
         // Opens two other logs and goes back once, so Back and Forward are both ready.

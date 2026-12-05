@@ -97,6 +97,10 @@ namespace LogVice
         public DateTime Now;
         public string Version = "";
         public Session State;
+        // The notes of rows, by entry of the store. Null when there are none.
+        public Dictionary<int, string> Notes;
+        // The rows are the bookmarked rows, not a selection.
+        public bool BookmarkedOnly;
     }
 
     public static class Ticket
@@ -201,6 +205,7 @@ namespace LogVice
             }
             string filter = input.State != null ? Describe(input.State.Filter) : null;
             if (filter != null) sb.Append("Filter: ").Append(filter).Append("\r\n");
+            if (input.BookmarkedOnly) sb.Append("Rows: bookmarked rows\r\n");
             sb.Append("\r\n");
 
             int n = input.Rows.Length;
@@ -243,6 +248,12 @@ namespace LogVice
                     line.Append("\r\n").Append(indent).Append(parts[k].Replace("\t", "    ").TrimEnd());
                 }
                 sb.Append(line).Append("\r\n");
+                string note;
+                if (input.Notes != null && input.Notes.TryGetValue(i, out note) && !string.IsNullOrEmpty(note))
+                {
+                    string[] nl = note.Replace("\r\n", "\n").Split('\n');
+                    for (int k = 0; k < nl.Length; k++) sb.Append(indent).Append(k == 0 ? "Note: " : "      ").Append(nl[k].TrimEnd()).Append("\r\n");
+                }
                 foreach (uint u in Codes.Find(st.Msg[i])) if (!codes.Contains(u)) codes.Add(u);
             }
             if (input.Omitted > 0) sb.Append("\u2026 ").Append(input.Omitted.ToString("N0", CultureInfo.InvariantCulture)).Append(" more selected rows are not copied. The limit is ").Append(MaxRows).Append(" rows.\r\n");

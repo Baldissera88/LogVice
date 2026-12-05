@@ -97,6 +97,16 @@ namespace LogVice.Tests
             UsageSettingsAndPolicy();
             ExportCsv();
             ExportHtml();
+            TimelineBuckets();
+            TimelineEdges();
+            BookmarkBasics();
+            BookmarksInSessions();
+            NotesInTicketsAndReports();
+            CollectChoosesByTime();
+            CollectZipLayout();
+            CollectFilesInUse();
+            CollectSkipsAndCancel();
+            CollectNamesAndUnpack();
 
             Console.WriteLine(failed == 0 ? "ALL TESTS PASSED" : failed + " TEST(S) FAILED");
             return failed == 0 ? 0 : 1;
