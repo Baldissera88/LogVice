@@ -115,6 +115,34 @@ namespace LogVice
             c.Policy = On(reg, PolicyKey, PolicyValue);
         }
 
+        // Reads this device and says why nothing may be sent now, or null. The update policy only counts when ignorePolicy is false,
+        // so usage data can use the same gate without following the policy of the update check.
+        public static string ForThisDevice(bool screenshot, bool ignorePolicy)
+        {
+            UpdateContext c = new UpdateContext();
+            c.Window = true;
+            c.Screenshot = screenshot;
+            bool system = false, ts = false;
+            try
+            {
+                using (System.Security.Principal.WindowsIdentity id = System.Security.Principal.WindowsIdentity.GetCurrent()) system = id.IsSystem;
+            }
+            catch (Exception) { }
+            try
+            {
+                foreach (string n in new string[] { "TSManager", "TsProgressUI" })
+                {
+                    System.Diagnostics.Process[] ps = System.Diagnostics.Process.GetProcessesByName(n);
+                    if (ps.Length > 0) ts = true;
+                    foreach (System.Diagnostics.Process p in ps) p.Dispose();
+                }
+            }
+            catch (Exception) { }
+            ReadDevice(c, new LiveRegistry(), Environment.UserName, system, ts);
+            if (ignorePolicy) c.Policy = false;
+            return Reason(c);
+        }
+
         public static bool BlockedByPolicy(IRegSource reg)
         {
             return On(reg, PolicyKey, PolicyValue);

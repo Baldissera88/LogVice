@@ -8,6 +8,7 @@
   <supportedOn>
     <definitions>
       <definition name="SUPPORTED_LogVice_1_5" displayName="$(string.SUPPORTED_LogVice_1_5)" />
+      <definition name="SUPPORTED_LogVice_2_1" displayName="$(string.SUPPORTED_LogVice_2_1)" />
     </definitions>
   </supportedOn>
   <categories>
@@ -17,6 +18,16 @@
     <policy name="DisableUpdateCheck" class="Machine" displayName="$(string.DisableUpdateCheck)" explainText="$(string.DisableUpdateCheck_Help)" key="Software\Policies\LogVice" valueName="DisableUpdateCheck">
       <parentCategory ref="LogVice" />
       <supportedOn ref="SUPPORTED_LogVice_1_5" />
+      <enabledValue>
+        <decimal value="1" />
+      </enabledValue>
+      <disabledValue>
+        <decimal value="0" />
+      </disabledValue>
+    </policy>
+    <policy name="DisableUsageData" class="Machine" displayName="$(string.DisableUsageData)" explainText="$(string.DisableUsageData_Help)" key="Software\Policies\LogVice" valueName="DisableUsageData">
+      <parentCategory ref="LogVice" />
+      <supportedOn ref="SUPPORTED_LogVice_2_1" />
       <enabledValue>
         <decimal value="1" />
       </enabledValue>

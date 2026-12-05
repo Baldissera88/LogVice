@@ -253,28 +253,7 @@ namespace LogVice
         // What stops an update check or an install here. Runs on any thread.
         string UpdateBlocked()
         {
-            UpdateContext c = new UpdateContext();
-            c.Window = true;
-            c.Screenshot = Program.Options.Shot != null;
-            bool system = false;
-            try
-            {
-                using (System.Security.Principal.WindowsIdentity id = System.Security.Principal.WindowsIdentity.GetCurrent()) system = id.IsSystem;
-            }
-            catch (Exception) { }
-            bool ts = false;
-            try
-            {
-                foreach (string n in new string[] { "TSManager", "TsProgressUI" })
-                {
-                    Process[] ps = Process.GetProcessesByName(n);
-                    if (ps.Length > 0) ts = true;
-                    foreach (Process p in ps) p.Dispose();
-                }
-            }
-            catch (Exception) { }
-            UpdateGate.ReadDevice(c, new LiveRegistry(), Environment.UserName, system, ts);
-            return UpdateGate.Reason(c);
+            return UpdateGate.ForThisDevice(Program.Options.Shot != null, false);
         }
 
         // Once a day at start.
@@ -347,6 +326,8 @@ namespace LogVice
                         try
                         {
                             if (updateNote != null) updateNote.Say("Installing LogVice " + r.Latest + "…", null);
+                            Telemetry.Count("update_installed");
+                            Telemetry.Exit();
                             Updates.Launch(file, reopen);
                             Updates.HandedOff = true;
                             Hide();

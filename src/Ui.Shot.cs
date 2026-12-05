@@ -30,6 +30,7 @@ namespace LogVice
                 return;
             }
             demoNext = true;
+            Telemetry.Count("demo");
             OpenFiles(paths, false, false);
             if (Program.Options.Shot != null) StartShot();
         }
@@ -119,6 +120,14 @@ namespace LogVice
                 catch (Exception) { }
                 OpenBrowse(localLocations[0]);
             }
+            else if (page == "welcome-usage") { ShotWelcomeData(); ShowWelcome(); }
+            else if (page == "usage") ShowShotPage(ShotUsage(), true);
+            else if (page == "save-menu") SaveMenu().Show(bSave, new Point(0, bSave.Height));
+            else if (page == "export-html" || page == "export-csv")
+            {
+                bool html = page == "export-html";
+                ExportRowsTo(Path.Combine(Path.GetTempPath(), "logvice-shot-export" + (html ? ".html" : ".csv")), html);
+            }
             else if (page == "follow") ShowShotPage(ShotFollow(), true);
             else if (page == "lookup") ShowShotPage(ShotLookup(), true);
             else if (page == "ticket") ShowShotPage(TicketPage(), true);
@@ -155,6 +164,25 @@ namespace LogVice
             FollowForm f = new FollowForm(null);
             f.ApplyTheme(theme);
             return f;
+        }
+
+        // Usage data with made-up counts and a made-up install ID, so the page shows what a used one looks like.
+        Form ShotUsage()
+        {
+            MemorySettingStore store = new MemorySettingStore();
+            store.Set(UsageData.StateKey, "on");
+            store.Set(UsageData.IdKey, "7b0c1e52-3f8a-4d19-9a64-5e2d8c01b7f3");
+            store.Set(UsageData.PendingKey, "2026-12-04:starts=3;open_cmtrace=14;open_smstrace=2;open_cbs=3;open_plain=1;open_merged=5;browse=2;follow=1;nav=6;find=22;filter=9;ticket_copy=2;error_lookup=3;settings=1;export_csv=1;export_html=1");
+            UsageData u = new UsageData(store, new LiveRegistry(), Telemetry.Info, delegate { return new DateTime(2026, 12, 5, 9, 30, 0); });
+            string themeName = theme.Name;
+            u.Env = delegate
+            {
+                UsageEnvironment e = new UsageEnvironment();
+                e.Version = Program.Version; e.WindowsBuild = "26100"; e.WindowsVersion = "24H2"; e.DotNetRelease = "533320";
+                e.Theme = themeName; e.Language = "en-US"; e.InstallType = "msi";
+                return e;
+            };
+            return new UsageForm(theme, u, null);
         }
 
         Form ShotLookup()

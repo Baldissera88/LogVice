@@ -87,6 +87,16 @@ namespace LogVice.Tests
             CommandLineOptions();
             HeaderWithSave();
             Ellipsis();
+            UsageConnection();
+            UsageDecisions();
+            UsageIdAndOff();
+            UsageCounters();
+            UsageSending();
+            UsageCrashAndContent();
+            UsageNamesInSource();
+            UsageSettingsAndPolicy();
+            ExportCsv();
+            ExportHtml();
 
             Console.WriteLine(failed == 0 ? "ALL TESTS PASSED" : failed + " TEST(S) FAILED");
             return failed == 0 ? 0 : 1;

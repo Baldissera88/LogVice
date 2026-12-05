@@ -208,6 +208,7 @@ namespace LogVice
                 Problem("The session " + Path.GetFileName(path) + " could not be opened. " + ex.Message);
                 return;
             }
+            Telemetry.Count("session_opened");
             ApplySession(s, path, extra);
         }
 
@@ -266,6 +267,7 @@ namespace LogVice
                 Snapshot().Save(path);
                 Settings.AddRecent(new string[] { path });
                 RefreshRecent();
+                Telemetry.Count("session_saved");
                 Note("Saved the session to " + path);
             }
             catch (Exception ex)
@@ -300,6 +302,7 @@ namespace LogVice
             Session target = forward ? history.Forward(now) : history.Back(now);
             UpdateNav();
             if (target == null) return;
+            Telemetry.Count("nav");
             navigating = true;
             try { ApplySession(target, null, null); }
             finally { navigating = false; }
@@ -423,6 +426,7 @@ namespace LogVice
             try
             {
                 Clipboard.SetText(text);
+                Telemetry.Count("ticket_copy");
                 Note(rows == 1 ? "Copied 1 row for a ticket." : "Copied " + rows.ToString("N0") + " rows for a ticket.");
             }
             catch (Exception) { Note("The clipboard is busy. Try again."); }
@@ -452,6 +456,9 @@ namespace LogVice
             Menus.Separator(m);
             Menus.Add(m, "Copy for ticket", "Ctrl+Shift+C", delegate { CopyTicket(); }).Enabled = has && grid.Cur >= 0;
             Menus.Add(m, "Preview the text for a ticket\u2026", delegate { PreviewTicket(); }).Enabled = has && grid.Cur >= 0;
+            Menus.Separator(m);
+            Menus.Add(m, "Export rows as CSV\u2026", delegate { ExportRows(false); }).Enabled = CanExport;
+            Menus.Add(m, "Export rows as HTML report\u2026", delegate { ExportRows(true); }).Enabled = CanExport;
         }
 
         ContextMenuStrip SaveMenu()

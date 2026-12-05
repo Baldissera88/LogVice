@@ -232,7 +232,7 @@ namespace LogVice
         public ProblemDialog(Theme t, ProblemReport report) : base("Report a problem", t)
         {
             filled = report;
-            Add(new SettingRow(Glyph.Shield, "LogVice sends nothing by itself", "The buttons open a GitHub issue in your browser, or an e-mail in your mail program, filled in with what is on this page. You look it through and send it. LogVice adds no paths, file names or log text: they only go along if you type them in.", null));
+            Add(new SettingRow(Glyph.Shield, "LogVice sends nothing by itself", "The buttons open a GitHub issue in your browser, or an e-mail in your mail program, filled in with what is on this page. You look it through and send it. LogVice adds no paths, file names or log text: they only go along if you type them in. Anonymous usage data is separate from this report and off until you turn it on in Settings.", null));
             Add(new SectionTitle("In your words"));
             fWhat = new FieldBox("What happened", "What LogVice did, or the message it showed.", 4);
             fExpected = new FieldBox("What you expected", null, 3);

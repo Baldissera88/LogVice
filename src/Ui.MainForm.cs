@@ -200,11 +200,11 @@ namespace LogVice
             tailTimer.Interval = 1000;
             tailTimer.Tick += delegate { TailTick(); };
             filterTimer.Interval = 300;
-            filterTimer.Tick += delegate { filterTimer.Stop(); ApplyFilterText(); };
+            filterTimer.Tick += delegate { filterTimer.Stop(); if (tFilter.Text.Length > 0) Telemetry.Count("filter"); ApplyFilterText(); };
             findTimer.Interval = 250;
-            findTimer.Tick += delegate { findTimer.Stop(); ApplyFindText(); };
+            findTimer.Tick += delegate { findTimer.Stop(); if (tFind.Text.Length > 0) Telemetry.Count("find"); ApplyFindText(); };
             threadTimer.Interval = 350;
-            threadTimer.Tick += delegate { threadTimer.Stop(); ApplyThreadText(); };
+            threadTimer.Tick += delegate { threadTimer.Stop(); if (tThread.Text.Length > 0) Telemetry.Count("filter"); ApplyThreadText(); };
             noteTimer.Interval = 4000;
             noteTimer.Tick += delegate { noteTimer.Stop(); UpdateStatus(); };
 
@@ -281,9 +281,9 @@ namespace LogVice
             bOpen.Trailing = Glyph.Chevron;
             bBrowse = Flat(HeaderFold.Browse, Glyph.Browse, "Browse", "Find ConfigMgr, Intune and Windows logs on this or another computer (Ctrl+B)", delegate { if (viewKind == ViewKind.Browse) ShowView(ViewKind.Logs); else OpenBrowse(null); });
             bFollow = Flat(HeaderFold.Follow, Glyph.Follow, "Follow", "Pick an app, update, package or baseline from the ConfigMgr client and see every log line about it in one timeline (Ctrl+I)", delegate { FollowItemDialog(viewKind == ViewKind.Browse ? browse.Computer : null); });
-            bLive = Flat(HeaderFold.Live, Glyph.Live, "Live", "Follow the files as new lines are written, or pause", delegate { SetLive(!bLive.Checked); });
+            bLive = Flat(HeaderFold.Live, Glyph.Live, "Live", "Follow the files as new lines are written, or pause", delegate { if (!bLive.Checked) Telemetry.Count("live_on"); SetLive(!bLive.Checked); });
             bLive.LiveDot = true;
-            bSave = Flat(HeaderFold.Save, Glyph.Save, "Save", "Save the open logs and filters as a session (Ctrl+S), or copy rows for a ticket (Ctrl+Shift+C)", delegate { SaveMenu().Show(bSave, new Point(0, bSave.Height)); });
+            bSave = Flat(HeaderFold.Save, Glyph.Save, "Save", "Save the open logs and filters as a session (Ctrl+S), copy rows for a ticket (Ctrl+Shift+C), or export the rows shown as CSV or an HTML report", delegate { SaveMenu().Show(bSave, new Point(0, bSave.Height)); });
             bSave.Trailing = Glyph.Chevron;
             bStop = Flat(HeaderFold.Stop, Glyph.Stop, "Stop", "Stop reading and show what has been read so far", delegate { if (loadTok != null) loadTok.State = 1; });
             bStop.Outline = true;
@@ -320,6 +320,7 @@ namespace LogVice
         void ToggleSeverity(int sev)
         {
             types ^= 1 << (sev - 1);
+            if (!suppress) Telemetry.Count("filter");
             SyncChips();
             if (!suppress) RebuildView(false);
         }
@@ -609,6 +610,7 @@ namespace LogVice
 
         void OpenBrowse(LogLocation select)
         {
+            Telemetry.Count("browse");
             browse.CanMerge = st.Sources.Count > 0 && !loading;
             browse.IncludeHistory = AutoMerge;
             browse.SetLocalCache(localLocations);
@@ -984,6 +986,7 @@ namespace LogVice
 
         void ShowFollow(List<FollowItem> items, FollowResult r)
         {
+            Telemetry.Count("follow");
             RecordHistory();
             skipHistory = true;
             suppress = true;
@@ -1473,6 +1476,7 @@ namespace LogVice
                 Settings.AddRecent(sessionLoad != null ? new string[] { sessionLoad } : single ? chosenPaths : ok.ToArray());
                 RefreshRecent();
             }
+            if (!reloading && !eggMode && !demoMode && !navigating) CountOpened(s, ok);
             StringBuilder notes = new StringBuilder();
             foreach (LogSource src in s.Sources)
             {
@@ -1516,6 +1520,14 @@ namespace LogVice
                 MessageBox.Show(this, "Some logs could not be read:\r\n\r\n" + errs, "LogVice", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             if (err != null)
                 MessageBox.Show(this, "Reading stopped: " + err, "LogVice", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
+
+        // Usage data: which formats were opened, and whether the set was merged or came from another computer.
+        static void CountOpened(Store s, List<string> paths)
+        {
+            foreach (LogSource src in s.Sources) if (src.Error == null) Telemetry.Count(UsageNames.FormatCounter(src.Format));
+            if (paths.Count > 1) Telemetry.Count("open_merged");
+            foreach (string p in paths) if (Telemetry.IsRemote(p)) { Telemetry.Count("open_remote"); break; }
         }
 
         void SetLoadingUi(bool on)
@@ -2495,6 +2507,7 @@ namespace LogVice
 
         void ShowLookup(string code)
         {
+            Telemetry.Count("error_lookup");
             if (lookup == null || lookup.IsDisposed)
             {
                 lookup = new LookupForm();

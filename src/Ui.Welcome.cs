@@ -222,6 +222,8 @@ namespace LogVice
         readonly WelcomeCard cOpen, cBrowse, cFollow, cLook;
         public readonly FlatButton ResumeButton;
         readonly FluentTextBox search;
+        // The question about usage data. Null when it is not asked.
+        UsagePrompt usage;
         readonly List<LocationCard> cards = new List<LocationCard>();
         readonly List<RecentRow> rows = new List<RecentRow>();
         List<RecentEntry> allRecent = new List<RecentEntry>();
@@ -260,6 +262,31 @@ namespace LogVice
             Controls.Add(cLook);
             Controls.Add(ResumeButton);
             Controls.Add(search);
+            if (Telemetry.CanAsk) AddUsageQuestion();
+        }
+
+        // Asked once: either answer hides it for good.
+        void AddUsageQuestion()
+        {
+            usage = new UsagePrompt();
+            usage.TurnedOn += delegate { Telemetry.Data.SetOn(true); RemoveUsageQuestion(); };
+            usage.Declined += delegate { Telemetry.Data.SetOn(false); RemoveUsageQuestion(); };
+            usage.WhatRequested += delegate
+            {
+                using (UsageForm f = new UsageForm(theme, Telemetry.Data, Telemetry.ShotDemo ? UsageData.SampleId : null)) f.ShowDialog(FindForm());
+            };
+            usage.ApplyTheme(theme);
+            Controls.Add(usage);
+        }
+
+        void RemoveUsageQuestion()
+        {
+            if (usage == null) return;
+            Controls.Remove(usage);
+            usage.Dispose();
+            usage = null;
+            PerformLayout();
+            Invalidate();
         }
 
         public IEnumerable<Control> Cards
@@ -271,6 +298,7 @@ namespace LogVice
                 yield return cFollow;
                 yield return cLook;
                 yield return ResumeButton;
+                if (usage != null) foreach (Control b in usage.Buttons) yield return b;
             }
         }
 
@@ -428,7 +456,8 @@ namespace LogVice
             int cardH = Dpi.S(62);
             int locBody = cards.Count > 0 ? cardRows * (cardH + gap) - gap : Fonts.Ui.Height + Dpi.S(8);
             int footH = Draw.WrapHeight(Foot, Fonts.Small, cw);
-            int total = headH + Dpi.S(20) + resumeH + cardsH + Dpi.S(32) + recentHead + recentBody + Dpi.S(32) + labelH + Dpi.S(8) + locBody + Dpi.S(32) + footH;
+            int usageH = usage != null ? usage.Measure(cw) : 0;
+            int total = headH + Dpi.S(20) + resumeH + cardsH + (usageH > 0 ? usageH + Dpi.S(20) : 0) + Dpi.S(32) + recentHead + recentBody + Dpi.S(32) + labelH + Dpi.S(8) + locBody + Dpi.S(32) + footH;
             contentH = total + Dpi.S(56);
             int max = Math.Max(0, contentH - Height);
             if (scrollY > max) scrollY = max;
@@ -449,6 +478,11 @@ namespace LogVice
                 wc[i].SetBounds(x0 + c * (colW + gap), ry, colW, heights[i]);
             }
             y += cardsH + Dpi.S(32);
+            if (usageH > 0)
+            {
+                usage.SetBounds(x0, y - Dpi.S(12), cw, usageH);
+                y += usageH + Dpi.S(20);
+            }
             recentY = y;
             search.SetBounds(x0 + cw - Math.Min(Dpi.S(260), cw / 2), y - Dpi.S(2), Math.Min(Dpi.S(260), cw / 2), search.Height);
             y += recentHead;

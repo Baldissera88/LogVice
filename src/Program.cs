@@ -90,6 +90,7 @@ namespace LogVice
             AppDomain.CurrentDomain.UnhandledException += delegate (object sender, UnhandledExceptionEventArgs e)
             {
                 Exception ex = e.ExceptionObject as Exception;
+                Telemetry.Crash(ex);
                 MessageBox.Show(ex != null ? ex.ToString() : "Unknown error", "LogVice", MessageBoxButtons.OK, MessageBoxIcon.Error);
             };
             if (args != null && args.Length > 0 && args[0] == "--apply-update")
@@ -150,8 +151,12 @@ namespace LogVice
                 if (Options.Scale != null) ShotScale.Apply(Options.Scale);
                 Application.ThreadException += delegate (object sender, System.Threading.ThreadExceptionEventArgs e)
                 {
+                    Telemetry.Crash(e.Exception);
                     MessageBox.Show(e.Exception.Message, "LogVice", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 };
+                Telemetry.ShotDemo = Options.Shot != null && (Options.Page == "usage" || Options.Page == "welcome-usage" || (Options.Page == "settings-" + SettingsCatalog.Data && Options.Select == "usagedata"));
+                Telemetry.Gate = delegate { return UpdateGate.ForThisDevice(Options.Shot != null, true); };
+                Telemetry.Start();
             }
             StartTiming.Mark("Building the window");
             using (MainForm f = new MainForm(Options.Paths))
@@ -159,6 +164,7 @@ namespace LogVice
                 StartTiming.Mark("Window built");
                 Application.Run(f);
             }
+            Telemetry.Exit();
         }
     }
 

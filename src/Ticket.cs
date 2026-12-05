@@ -171,7 +171,7 @@ namespace LogVice
             return "UTC" + (o < TimeSpan.Zero ? "-" : "+") + Math.Abs(o.Hours).ToString("00", CultureInfo.InvariantCulture) + ":" + Math.Abs(o.Minutes).ToString("00", CultureInfo.InvariantCulture);
         }
 
-        static string LogName(string path)
+        public static string LogName(string path)
         {
             if (EventLogs.IsChannel(path)) return "Event log " + EventLogs.DisplayName(path);
             return Demo.Show(path);

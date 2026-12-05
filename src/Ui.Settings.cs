@@ -770,6 +770,7 @@ namespace LogVice
 
         void RulesChanged()
         {
+            Telemetry.Count("highlight_edit");
             HighlightRule.Save(rules);
             if (HighlightsChanged != null) HighlightsChanged(this, EventArgs.Empty);
             MethodInvoker rebuild = delegate { Remake(SettingsCatalog.Highlights); };
@@ -909,8 +910,36 @@ namespace LogVice
             l.Add(Bind("writes", new SettingRow(Glyph.File, "What LogVice writes", null, null)));
             l.Add(new SectionTitle("What leaves this PC"));
             l.Add(Bind("sends", new SettingRow(Glyph.Info, "What LogVice sends", null, null)));
+            l.Add(UsageRow());
+            if (Telemetry.Data.Available)
+            {
+                FlatButton bSent = SmallButton("Show", delegate { using (UsageForm f = new UsageForm(theme, Telemetry.Data, Telemetry.ShotDemo ? UsageData.SampleId : null)) f.ShowDialog(this); });
+                l.Add(Bind("usagesent", new SettingRow(Glyph.Code, "What is sent", null, bSent)));
+            }
             l.Add(new SectionTitle("Reset"));
             l.Add(Bind("resetall", new SettingRow(Glyph.Reload, "Reset all settings", null, bReset)));
+        }
+
+        // The toggle for anonymous usage data, or why there is none.
+        SettingRow UsageRow()
+        {
+            UsageData ud = Telemetry.Data;
+            if (!ud.Available)
+            {
+                SettingRow no = new SettingRow(Glyph.Shield, "Send anonymous usage data", "Not available in this build.", null);
+                no.Value = "Not available";
+                return Bind("usagedata", no);
+            }
+            if (ud.PolicyOff)
+            {
+                SettingRow pol = new SettingRow(Glyph.Shield, "Send anonymous usage data", "Your organization has turned this off with the policy value " + UsageData.PolicyValue + ".", null);
+                pol.Value = "Off";
+                return Bind("usagedata", pol);
+            }
+            FluentToggle tog = new FluentToggle();
+            tog.SetSilently(ud.IsOn);
+            tog.Changed += Safe.Wrap(delegate { ud.SetOn(tog.On); Changed(); });
+            return Bind("usagedata", new SettingRow(Glyph.Shield, "Send anonymous usage data", null, tog));
         }
 
         void ResetEverything()
@@ -968,6 +997,7 @@ namespace LogVice
         void OpenSettings(string page)
         {
             if (settingsOpen != null && !settingsOpen.IsDisposed) { settingsOpen.Activate(); return; }
+            Telemetry.Count("settings");
             SettingsDialog d = new SettingsDialog(theme, page, localLocations);
             settingsOpen = d;
             d.SettingsChanged += delegate { ApplySettings(); };
