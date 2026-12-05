@@ -170,6 +170,7 @@ namespace LogVice
             BuildHeader();
             BuildChipRow();
             BuildTimeline();
+            BuildCompareBar();
             BuildFilterBar();
             BuildContent();
             status = new StatusBar();
@@ -184,6 +185,7 @@ namespace LogVice
             Controls.Add(content);
             Controls.Add(filterBar);
             Controls.Add(timeline);
+            Controls.Add(cmpBar);
             Controls.Add(chipRow);
             Controls.Add(info);
             Controls.Add(header);
@@ -348,6 +350,7 @@ namespace LogVice
             if (chipRow == null) return;
             int h = ChipRow.RowHeight(ClientSize.Height);
             if (chipRow.Height != h) chipRow.Height = h;
+            if (cmpBar != null) { int ch = CompareBar.RowHeight(ClientSize.Height); if (cmpBar.Height != ch) cmpBar.Height = ch; }
             if (timeline != null)
             {
                 int th = ClientSize.Height < Dpi.S(740) ? Dpi.S(22) : Dpi.S(28);
@@ -461,6 +464,7 @@ namespace LogVice
             start.BrowseRequested += delegate { OpenBrowse(null); };
             start.FollowRequested += delegate { FollowItemDialog(null); };
             start.CollectRequested += delegate { ShowCollect(null); };
+            start.CompareRequested += delegate (string[] p) { ShowCompare(p); };
             start.DemoRequested += delegate { OpenDemo(); };
             start.OpenLocation += delegate (LogLocation l) { OpenBrowse(l); };
             start.OpenRecent += delegate (string[] p) { OpenAny(p, false); };
@@ -617,6 +621,7 @@ namespace LogVice
             browse.Visible = v == ViewKind.Browse;
             split.Visible = v == ViewKind.Logs;
             filterBar.Visible = chipRow.Visible = v == ViewKind.Logs;
+            SyncCompareBar();
             if (v == ViewKind.Browse) browse.BringToFront();
             Check(bBrowse, v == ViewKind.Browse);
             Check(bHome, v == ViewKind.Logs && start.Visible);
@@ -880,7 +885,8 @@ namespace LogVice
             if (showStart) start.BringToFront(); else grid.BringToFront();
             split.Panel2Collapsed = showStart;
             filterBar.Visible = chipRow.Visible = viewKind == ViewKind.Logs && !showStart;
-            bReload.Enabled = has;
+            SyncCompareBar();
+            bReload.Enabled = has && cmp == null;
             Check(bHome, viewKind == ViewKind.Logs && showStart);
             SyncTimeline();
             ResumeLayout(true);
@@ -1237,6 +1243,7 @@ namespace LogVice
         void Reload()
         {
             if (st.Sources.Count == 0 || loading) return;
+            if (cmp != null) { Note("Compare the logs again to read them again."); return; }
             string[] paths = new string[st.Sources.Count];
             for (int k = 0; k < paths.Length; k++) paths[k] = st.Sources[k].Path;
             OpenFiles(paths, false, true);
@@ -1250,6 +1257,8 @@ namespace LogVice
 
         void OpenFiles(string[] paths, bool merge, bool keep)
         {
+            bool wasCompare = cmp != null;
+            if (wasCompare) { merge = false; EndCompare(); }
             Landing land = keep ? null : landing;
             landing = null;
             string recentSession = keep ? null : sessionRecent;
@@ -1275,7 +1284,7 @@ namespace LogVice
                 if (merge) return;
                 if (loadTok != null) loadTok.State = 2;
             }
-            if (!keep && !skipHistory) RecordHistory();
+            if (!keep && !skipHistory && !wasCompare) RecordHistory();
             skipHistory = false;
             tailTimer.Stop();
             Store target;
@@ -1469,7 +1478,7 @@ namespace LogVice
             if (tok != loadTok) return;
             float f = total > 0 ? (float)Math.Min(1.0, (double)b / total) : 0f;
             grid.BusyTitle = "Reading " + name;
-            grid.BusyText = string.Format("{0} of {1}  ·  {2:N0} entries", Fmt.Size(b), Fmt.Size(total), cnt);
+            grid.BusyText = string.Format("{0} of {1}  \u00B7  {2:N0} entries", Fmt.Size(b), Fmt.Size(total), cnt);
             grid.BusyProgress = f;
             grid.Invalidate();
             status.Progress = f;
@@ -1644,6 +1653,9 @@ namespace LogVice
             public byte[] Marks;
             // The bookmarked rows when the list shows only those, else null.
             public HashSet<long> Bm;
+            // The compare view: which side each row is from, and which rows to show (0 all).
+            public byte[] Side;
+            public int SideMode;
         }
 
         Spec MakeSpec()
@@ -1664,7 +1676,8 @@ namespace LogVice
             f.Hl = markRules.Length > 0 ? hlFilter : -1;
             f.Marks = marks;
             if (bmOnly) f.Bm = bm.Keys();
-            f.Any = f.Bm != null || f.Types != 7 || f.Comp != -1 || f.Thread >= 0 || f.From != long.MinValue || f.To != long.MaxValue || f.Rx != null || f.Hl >= 0;
+            if (cmp != null && cmpMode > 0) { f.Side = cmp.Side; f.SideMode = cmpMode; }
+            f.Any = f.Bm != null || f.Side != null || f.Types != 7 || f.Comp != -1 || f.Thread >= 0 || f.From != long.MinValue || f.To != long.MaxValue || f.Rx != null || f.Hl >= 0;
             return f;
         }
 
@@ -1681,6 +1694,7 @@ namespace LogVice
                 int hk = m != null && i < m.Length ? m[i] : 0;
                 if (f.Hl == 0 ? hk == 0 : hk != f.Hl) return false;
             }
+            if (f.Side != null && !CompareResult.Passes(f.Side[i], f.SideMode)) return false;
             if (f.Bm != null && (line[i] <= 0 || !f.Bm.Contains(Bookmarks.Key(src[i], line[i])))) return false;
             if (f.Rx != null && f.Rx.IsMatch(msg[i]) == f.Exclude) return false;
             return true;
@@ -1747,6 +1761,7 @@ namespace LogVice
             if (target >= 0) SelectPos(target, goEnd ? 2 : 1);
             else ShowDetails();
             SyncFilterUi();
+            if (fromK != long.MinValue || toK != long.MaxValue) RefreshLimitLabels();
             RebuildFind();
             UpdateStatus();
             Action after = afterView;
@@ -1874,7 +1889,7 @@ namespace LogVice
         void UpdateCompButton()
         {
             string t = compName ?? "All components";
-            if (t.Length > 28) t = t.Substring(0, 27) + "…";
+            if (t.Length > 28) t = t.Substring(0, 27) + "\u2026";
             bComp.Text = t;
             bComp.Checked = compName != null;
             bComp.Width = bComp.GetPreferredSize(Size.Empty).Width;
@@ -2038,7 +2053,7 @@ namespace LogVice
             int m = viewCount;
             string[] msg = st.Msg;
             int cap = Math.Max(st.Cap, 1);
-            tFind.Badge = "Searching…";
+            tFind.Badge = "Searching\u2026";
             Task.Factory.StartNew(delegate
             {
                 byte[] mask = new byte[cap];
@@ -2178,9 +2193,9 @@ namespace LogVice
             badge.Set(sv);
             badge.Visible = true;
             short b0 = st.Bias[i];
-            mTime.Set(t != Store.NoTime && b0 != Store.NoBias ? "Time · " + Fmt.Utc(b0) : "Time", t == Store.NoTime ? "—" : Fmt.Time(t));
+            mTime.Set(t != Store.NoTime && b0 != Store.NoBias ? "Time \u00B7 " + Fmt.Utc(b0) : "Time", t == Store.NoTime ? "\u2014" : Fmt.Time(t));
             int pv = p > 0 ? view[p - 1] : -1;
-            mDelta.Set("Since previous row", pv >= 0 && t != Store.NoTime && st.Time[pv] != Store.NoTime ? Fmt.Delta(t - st.Time[pv]) : "");
+            mDelta.Set("Since previous row", cmp == null && pv >= 0 && t != Store.NoTime && st.Time[pv] != Store.NoTime ? Fmt.Delta(t - st.Time[pv]) : "");
             int ln = st.Line[i];
             string fmt = st.Sources[st.Src[i]].Format;
             mLine.Set(fmt == "etl" ? "Event" : fmt == "evt" ? "Record" : "Line", ln > 0 ? ln.ToString("N0", CultureInfo.CurrentCulture) : "");
@@ -2192,15 +2207,16 @@ namespace LogVice
             mThread.Set("Thread", th >= 0 ? string.Format(CultureInfo.InvariantCulture, "{0} (0x{0:X4})", th) : "");
             int cf = st.CFile[i];
             mSource.Set("Source", cf >= 0 ? st.CFNames[cf] : "");
-            mFile.Set("Log file", st.Sources.Count > 1 ? st.Sources[st.Src[i]].Name : "");
+            if (cmp != null) mFile.Set("Side", CompareResult.SideName(cmp.Side[i]) + (cmp.Side[i] == LogCompare.OnlyB ? " \u00B7 " + cmp.NameB : cmp.Side[i] == LogCompare.OnlyA ? " \u00B7 " + cmp.NameA : ""));
+            else mFile.Set("Log file", st.Sources.Count > 1 ? st.Sources[st.Src[i]].Name : "");
             metaFlow.ResumeLayout(true);
             aThread.Enabled = th >= 0;
             aComp.Enabled = c >= 0;
-            aFrom.Enabled = aTo.Enabled = t != Store.NoTime;
+            aFrom.Enabled = aTo.Enabled = t != Store.NoTime && cmp == null;
             aCopy.Text = grid.SelHi > grid.SelLo ? string.Format("Copy {0:N0} rows", grid.SelHi - grid.SelLo + 1) : "Copy";
             aCopy.Width = aCopy.GetPreferredSize(Size.Empty).Width;
             ShowNoteCard(i);
-            string msg = st.Msg[i];
+            string msg = cmp != null ? cmp.Detail(i) : st.Msg[i];
             tMsg.ForeColor = theme.Text;
             tMsg.Text = msg.IndexOf('\n') >= 0 ? msg.Replace("\r\n", "\n").Replace("\n", "\r\n") : msg;
             MarkLinks();
@@ -2491,8 +2507,9 @@ namespace LogVice
                     LogSource s0 = st.Sources[0];
                     parts.Add(s0.Name + " (" + Parser.FormatName(s0.Format) + (s0.Partial ? ", partial" : "") + ")");
                 }
+                else if (cmp != null) parts.Add("A and B lined up by their messages");
                 else parts.Add(n + " files merged by time");
-                parts.Add(Fmt.Size(size));
+                if (cmp == null) parts.Add(Fmt.Size(size));
             }
             parts.Add("LogVice " + Program.Version);
             return string.Join("  \u00b7  ", parts.ToArray());
@@ -2510,7 +2527,8 @@ namespace LogVice
         void RefreshFilesUi()
         {
             int n = st.Sources.Count;
-            if (n == 0) Text = TitlePrefix + "LogVice";
+            if (cmp != null) Text = TitlePrefix + "Compare - LogVice";
+            else if (n == 0) Text = TitlePrefix + "LogVice";
             else if (n == 1) Text = TitlePrefix + st.Sources[0].Name + " - LogVice";
             else Text = TitlePrefix + n + " files - LogVice";
             UpdateSubtitle();

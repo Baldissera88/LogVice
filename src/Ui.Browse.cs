@@ -362,7 +362,7 @@ namespace LogVice
                 return;
             }
             nav.SetItems(null);
-            nav.EmptyText = remote ? "Connecting to " + computer + "…" : "Looking for log folders…";
+            nav.EmptyText = remote ? "Connecting to " + computer + "\u2026" : "Looking for log folders\u2026";
             nav.Invalidate();
             List<string> custom = CustomFolders != null ? CustomFolders() : null;
             Task.Factory.StartNew(delegate
@@ -415,11 +415,11 @@ namespace LogVice
         {
             if (l == null) return;
             int g = ++gen;
-            locTitle.Text = l.Group + "  ·  " + l.Name;
+            locTitle.Text = l.Group + "  \u00B7  " + l.Name;
             locTitle.Sub = l.Kind == "evt" ? l.Where : Demo.Show(l.Path) + (l.Pattern != "*.log;*.lo_" ? "   (" + l.Pattern.Replace(";", ", ") + ")" : "");
             locTitle.Invalidate();
             files.SetFiles(null);
-            files.EmptyText = l.Kind == "evt" ? "Reading the event log list…" : "Reading the folder…";
+            files.EmptyText = l.Kind == "evt" ? "Reading the event log list\u2026" : "Reading the folder\u2026";
             tips.SetToolTip(bExplorer, l.Kind == "evt" ? "Open Event Viewer" + (l.Computer != null ? " for " + l.Computer : "") : "Open this folder in File Explorer");
             files.Invalidate();
             if (bElevate.Visible) { bElevate.Visible = false; tools.PerformLayout(); }
@@ -454,9 +454,9 @@ namespace LogVice
             long size = 0;
             foreach (LogFile f in sel) size += f.Size;
             if (sel.Count > 0)
-                info.Text = string.Format("{0:N0} of {1:N0} files selected  ·  {2}", sel.Count, files.Count, Fmt.Size(size));
+                info.Text = string.Format("{0:N0} of {1:N0} files selected  \u00B7  {2}", sel.Count, files.Count, Fmt.Size(size));
             else
-                info.Text = files.Count > 0 ? string.Format("{0:N0} files  ·  Ctrl+click or Shift+click to pick several, double-click to open", files.Count) : "";
+                info.Text = files.Count > 0 ? string.Format("{0:N0} files  \u00B7  Ctrl+click or Shift+click to pick several, double-click to open", files.Count) : "";
             info.Fit();
             bOpen.Enabled = bMerge.Enabled = sel.Count > 0;
             bOpen.Text = sel.Count > 1 ? string.Format("Open {0:N0} files", sel.Count) : "Open";

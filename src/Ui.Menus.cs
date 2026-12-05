@@ -36,6 +36,7 @@ namespace LogVice
             Menus.Add(m, "Merge in\u2026", "Ctrl+Shift+O", delegate { PickFiles(true, null); }).Enabled = st.Sources.Count > 0 && !loading;
             Menus.Add(m, "Open session\u2026", delegate { PickSession(); });
             Menus.Add(m, "Collect logs\u2026", delegate { ShowCollect(null); });
+            Menus.Add(m, "Compare two logs\u2026", delegate { ShowCompare(null); });
             ToolStripMenuItem recent = Menus.Sub(m, "Recent files");
             StyleSub(recent, m);
             FillRecent(recent, m);
@@ -152,6 +153,7 @@ namespace LogVice
         // The text under the title: what is open.
         void UpdateSubtitle()
         {
+            if (cmp != null) { header.Subtitle = "Comparing " + cmp.NameA + " with " + cmp.NameB; return; }
             header.Subtitle = HeaderText.Subtitle(demoMode, Demo.Computer, OpenPaths());
         }
 

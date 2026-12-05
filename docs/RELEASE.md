@@ -63,7 +63,7 @@ The pictures in `README.md` and `docs/GUIDE.md` come from the app itself, with m
 LogVice.exe --demo --theme vice --size 1400x860 --shot docs/images/main-vice.png
 ```
 
-Use `--theme light` and `--theme terminal` for the other themes, `--page welcome` for the start page, `--page browse`, `--page follow`, `--page lookup`, `--page ticket`, `--page settings` and `--page settings-highlights` for the others, `--page update-note` for the update note, and `--select "Upload timed out after"` to pick a JSON Lines row. A run with `--shot` saves nothing to the registry and makes no update check. Look at each picture before you commit it, and remove pictures that no page links to.
+Use `--theme light` and `--theme terminal` for the other themes, `--page welcome` for the start page, `--page browse`, `--page follow`, `--page lookup`, `--page ticket`, `--page settings` and `--page settings-highlights` for the others, `--page update-note` for the update note, and `--select "Upload timed out after"` to pick a JSON Lines row. The pages of 2.1 are `--page welcome-usage` (the usage data question), `usage` (what is sent), `settings-data` with `--select usagedata`, `timeline-range`, `bookmarks`, `save-menu`, `collect`, `collect-done`, `compare-form` and `compare` (with `--select "Waiting for process"` for a row that is in both logs). A run with `--shot` saves nothing to the registry and makes no update check. Look at each picture before you commit it, and remove pictures that no page links to.
 
 ## Before a release: checklist
 
@@ -73,7 +73,10 @@ Try these on a Windows PC for the parts the release changes, and at least:
 - [ ] Follow an item on a PC with a ConfigMgr client or the Intune Management Extension.
 - [ ] Save a session, open it again, and use Back and Forward.
 - [ ] Copy for ticket, and paste the text into a mail.
+- [ ] Compare two logs from two PCs, and Collect logs from this PC and from another one (open the zip in LogVice).
+- [ ] The error timeline, bookmarks and notes in a saved session, and an export to CSV (open it in Excel) and to an HTML report.
+- [ ] Usage data: the question on a fresh profile, **What is sent**, turning it off, and the policy `DisableUsageData`.
 - [ ] The MSI: a clean install, an upgrade over the previous release with LogVice open, and an uninstall. Double-click a `.logvice` file.
 - [ ] The update from the previous release, once published: Settings > Updates > Check now, then Install, with the MSI install and with a copy in a folder. LogVice opens again in the new version with your logs.
-- [ ] The policy `DisableUpdateCheck` turns the check off.
+- [ ] The policies `DisableUpdateCheck` and `DisableUsageData` turn the check and the usage data off.
 - [ ] Anything that failed is in the changelog or fixed before the release.

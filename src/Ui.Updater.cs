@@ -41,7 +41,7 @@ namespace LogVice
             status.Height = Fonts.Ui.Height * 2 + Dpi.S(8);
             status.ForeColor = theme.Text2;
             status.UseMnemonic = false;
-            status.Text = "Starting…";
+            status.Text = "Starting\u2026";
 
             bar = new ProgressBar();
             bar.Dock = DockStyle.Bottom;

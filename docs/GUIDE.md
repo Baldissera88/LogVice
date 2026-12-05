@@ -9,12 +9,17 @@ All logs, names and computers in the pictures are made up.
 - [The window](#the-window)
 - [Opening logs](#opening-logs)
 - [Browse logs](#browse-logs)
+- [Collect logs](#collect-logs)
 - [Event logs and ETL traces](#event-logs-and-etl-traces)
 - [Finding and filtering](#finding-and-filtering)
+- [Error timeline](#error-timeline)
 - [Error codes](#error-codes)
+- [Bookmarks and notes](#bookmarks-and-notes)
+- [Compare two logs](#compare-two-logs)
 - [Follow an item](#follow-an-item)
 - [Saved sessions and Back and Forward](#saved-sessions-and-back-and-forward)
 - [Copy for ticket](#copy-for-ticket)
+- [Export](#export)
 - [JSON Lines logs](#json-lines-logs)
 - [Themes and Settings](#themes-and-settings)
 - [Open LogVice from scripts, TrackVice or PolicyVice](#open-logvice-from-scripts-trackvice-or-policyvice)
@@ -30,10 +35,11 @@ All logs, names and computers in the pictures are made up.
 | Part | What it does |
 |---|---|
 | Header | The title, and under it what is open. Then the buttons: Back, Forward, Start, Open, Browse, Follow, Live, Save, Reload, Lookup, the theme button, Settings and Help. In a narrow window the less used buttons move into a **More** menu |
-| Counts | Entries, errors, warnings and information. Select a box to show or hide those rows. **Entries** shows all rows again. The find box is on the same row, with buttons for the previous and next match and error |
+| Counts | Entries, errors, warnings and information. Select a box to show or hide those rows. **Entries** shows all rows again. A **Bookmarks** box appears when you have bookmarks. The find box is on the same row, with buttons for the previous and next match and error |
+| Error timeline | A thin strip under the counts that shows when the errors and warnings happened. See [Error timeline](#error-timeline) |
 | Filter row | The filter text, **Exclude**, the regex button, components, highlights, thread, any time limits and **Clear filters** |
-| Log list | One row per entry: severity, line number, message, component, date and time, thread and log file. Error rows are red and warning rows are yellow. Drag a column edge to change its width |
-| Detail pane | Under the list. It shows the selected row in full, and the error codes in it |
+| Log list | One row per entry: severity, line number, message, component, date and time, thread and log file. Error rows are red and warning rows are yellow. A bookmark shows as a ribbon and a note as a bubble in the margin. Drag a column edge to change its width |
+| Detail pane | Under the list. It shows the selected row in full, its note, and the error codes in it |
 | Status bar | A message on the left. On the right the number of entries, the files, their size and the LogVice version. When a new version is out, a note with **Install** |
 
 The **Live** button follows the open logs while they are written. It flashes when new lines arrive. **Reload** (F5) reads the files again.
@@ -54,6 +60,7 @@ Other ways to open logs:
 - **Merge in.** Ctrl+Shift+O, or **Open > Merge in**, adds more files to what is open.
 - **Rolled-over parts.** ConfigMgr and Windows roll logs over into `.lo_` files and dated copies. With **Auto-merge** on (Settings > Reading), LogVice adds those parts by itself: `.lo_`, dated copies, `CbsPersist_*` and `WindowsUpdate.*.etl`.
 - **Recent.** **Open > Recent files** and the **Recent** list on the start page hold the logs and sessions you opened. Search the list, and pin an entry from its menu to keep it at the top.
+- **Collect and compare.** **Open > Collect logs** and **Open > Compare two logs** have their own sections below: [Collect logs](#collect-logs) and [Compare two logs](#compare-two-logs).
 - **Look around.** **Open > Look around** opens made-up ConfigMgr, Intune and agent logs of the laptop CONTOSO-LT0417. Nothing on your PC is read.
 - **Wildcards.** From the command line, `LogVice.exe "C:\Windows\CCM\Logs\CcmExec*.lo*"` opens every match.
 
@@ -73,8 +80,6 @@ To browse another computer, type its name in the box at the top and select **Con
 
 ![Browse logs](images/browse-vice.png)
 
-Browse logs looks in these places, on this computer and on other computers through the admin shares and the event log service:
-
 Browse logs looks in these places, on this computer and, through the admin shares and the event log service, on other computers:
 
 | Group | Folders |
@@ -84,9 +89,40 @@ Browse logs looks in these places, on this computer and, through the admin share
 | Windows | `C:\Windows\Logs\WindowsUpdate` (ETL), `SoftwareDistribution\ReportingEvents.log`, `C:\Windows\Logs` (CBS, DISM), Panther, `$WINDOWS.~BT`, `debug`, `Temp` |
 | Event logs | Common event log channels, and every channel that has events |
 
-Add your own folders, for example a share with collected logs, under Settings.
+Add your own folders, for example a share with collected logs, under Settings > Folders. To copy the logs of a computer into one zip, select **Collect logs** at the top of Browse logs.
 
-Add your own folders, for example a share with collected logs, under Settings > Folders.
+## Collect logs
+
+Collect logs copies the logs of this PC, or of another computer, into one zip. Use it when you have to send logs to someone, or attach them to a ticket, and do not want to hunt for the folders.
+
+![Collect logs](images/collect-vice.png)
+
+1. Select **Open > Collect logs**, **Collect logs for a case** on the start page, or **Collect logs** in Browse logs.
+2. Leave **Computer** empty for this PC. To collect from another computer, type its name. LogVice reads its admin shares, like Browse logs. To use another account, connect to the computer in Browse logs first.
+3. Choose the **Time range**: everything, or the last day, 7 days or 30 days. Files are chosen by the time they were last written. Event logs are always taken whole.
+4. Switch off what you do not need. Each kind shows how many files it holds and their size.
+5. Select **Collect** and choose where to save the zip. The name is `<computer>-logs-<date>-<time>.zip` in Documents. A progress bar shows the work, and **Cancel** stops it. The window stays usable.
+
+| Kind | What it takes |
+|---|---|
+| ConfigMgr client logs | `C:\Windows\CCM\Logs` and `C:\Windows\ccmsetup\Logs` |
+| Intune Management Extension logs | `C:\ProgramData\Microsoft\IntuneManagementExtension\Logs` |
+| Windows Update traces | The `.etl` files in `C:\Windows\Logs\WindowsUpdate` |
+| CBS and DISM logs | `C:\Windows\Logs\CBS` and `C:\Windows\Logs\DISM` |
+| Setup and upgrade logs | `C:\Windows\Panther` and `C:\Windows\Logs\MoSetup` |
+| Task sequence logs | `smsts*.log` and the `SMSTSLog` and `_SMSTaskSequence` folders |
+| Windows event logs | Application, System and the MDM, app deployment, Autopilot and Windows Update logs, as `.evtx` files. On this PC they are exported with `wevtutil`. On another computer the `.evtx` files are copied from its admin share. A log that is not there is named in the summary |
+| MDM diagnostics report | Only on this PC, and only when `MdmDiagnosticsTool.exe` is there: the report for enrollment, provisioning and Autopilot. It is off until you switch it on |
+
+Nothing on the computer is changed. Files that are in use are copied as they are at that moment. The zip has a folder for each kind, with the folder structure under it, and a file `LogVice-collect.txt` that lists what was collected, what was left out and why, the computer, the time and the LogVice version.
+
+![Collect logs: the result](images/collect-done-vice.png)
+
+When it is done:
+
+- **Open the zip in LogVice** unpacks the logs into your Temp folder and opens them merged by time. At most 300 logs are opened.
+- **Open folder** shows the zip in Explorer.
+- Some folders need administrator rights. LogVice leaves them out, names them, and offers **Restart as administrator**. Collect again after that.
 
 ## Event logs and ETL traces
 
@@ -130,6 +166,24 @@ Live view follows channels on this computer. Reading another computer's event lo
 
 ![Highlight rules in Settings](images/settings-highlights-vice.png)
 
+## Error timeline
+
+The strip under the counts shows when the errors and warnings are in the rows you see now. Each bar is a slice of time. Red is errors and yellow is warnings, stacked, and the busiest slice is the full height. The first and last time are at the edges.
+
+![The error timeline, with a time range chosen](images/timeline-vice.png)
+
+| To do this | Do this |
+|---|---|
+| See what is in a slice | Point at a bar. The tip shows the time range and the counts |
+| Jump to it | Click a bar. LogVice selects its first error, or its first warning, or its first row |
+| Show only that time | Drag over the bars. A time limit shows in the filter row, and the list holds only those rows |
+| Show all times again | Press Esc, or select **Clear filters**, or select the time limit in the filter row |
+| See where the selected row is | The line in the strip marks the time of the selected row |
+
+The strip follows your filters, so filter to one component and it shows only that component's errors. It is hidden for logs that have no times, such as plain text without timestamps. Turn it off under Settings > Log list > **Show the error timeline**.
+
+When the open logs cover more than one day, the **From** and **Until** buttons of a time limit show the date as well as the time.
+
 ## Error codes
 
 LogVice explains HRESULT, Win32, MSI, Windows Update and ConfigMgr codes.
@@ -141,6 +195,55 @@ LogVice explains HRESULT, Win32, MSI, Windows Update and ConfigMgr codes.
 **Lookup** (Ctrl+L) opens Error lookup for any code. Type a hex HRESULT (`0x87D00324`), a signed decimal as ConfigMgr prints it (`-2016410844`) or a Win32 or MSI exit code (`1603`). A code outside the built-in table is looked up in the Windows message tables on this computer.
 
 ![Error lookup](images/lookup-vice.png)
+
+## Bookmarks and notes
+
+Mark the rows that matter while you read, and say why.
+
+![A bookmark ribbon, a note bubble and the note in the detail pane](images/bookmarks-vice.png)
+
+| To do this | Do this |
+|---|---|
+| Bookmark the selected rows, or remove their bookmarks | Ctrl+F2, or **Bookmark** in the row menu |
+| Go to the next or previous bookmark | F2 and Shift+F2 |
+| Add or change a note | Ctrl+Shift+M, or **Add note** in the row menu. A note is one line to a few lines |
+| Change or remove a note | **Edit** or **Remove** on the note above the message in the detail pane |
+| Show only the bookmarked rows | Select the **Bookmarks** box above the list. Select it again to show every row |
+
+A bookmark shows as a ribbon in the margin of the list, and a row with a note as a bubble. A note makes the row a bookmark. A row needs a line number to be bookmarked.
+
+Bookmarks and notes belong to the logs you have open. They are kept in memory and saved in a [session](#saved-sessions-and-back-and-forward), so save a session to keep them. The note box says so: *Saved with the session.* They are lost when you open other logs, unless you saved them. Older sessions still open.
+
+[Copy for ticket](#copy-for-ticket) and the [HTML report](#export) put each note under its row. **Save > Copy bookmarked rows for ticket** copies only the bookmarked rows, with their notes.
+
+## Compare two logs
+
+Compare two logs lines up a log from a PC where it works (A) with a log from a PC where it fails (B), and shows what is different.
+
+![Two logs compared](images/compare-vice.png)
+
+1. Select **Open > Compare two logs**. Or open the menu of a recent entry on the start page and select **Compare with**, to use that entry as log A.
+2. For each of **Log A** and **Log B**, select **Choose** and pick a log file, the logs open now, or a recent entry. A side can be several logs, which are merged by time first.
+3. Select **Compare**. LogVice reads both and lines them up. **Cancel** stops it.
+
+![Choosing the two logs](images/compare-form-vice.png)
+
+The list that opens has one row for each step of the comparison, in order, and a **Side** column:
+
+| Side | Edge | Meaning |
+|---|---|---|
+| Only in A | Green | The row is in the log that works and not in the one that fails |
+| Only in B | Red | The row is in the log that fails and not in the one that works. This is usually what you look for |
+| Both | None | The same row is in both logs |
+
+The boxes above the list choose what shows: **All**, **Only differences**, **Only in A** and **Only in B**. LogVice opens on the first difference.
+
+- **How rows are lined up.** By their message and severity, after taking out what always differs between two runs: times, dates, GUIDs, addresses, process and thread numbers, numbers of four digits or more, and temp file names. Exit codes and error numbers stay, so `exitcode: 0` and `exitcode: 1603` are different rows. The same text as an error in one log and as information in the other is a difference too.
+- **Select a row** to see its lines in the detail pane. For a row that is in both logs you get both original lines, with their line numbers. For any other row you see its own line.
+- **Find, the filters and Copy for ticket** work as usual. Copy for ticket says which log each row is from.
+- **Large logs.** LogVice compares the first 200,000 rows of each log and says so. Very long stretches with nothing in common to line up on are shown as replaced, and the note says so.
+- **Times.** The timeline and the time limits are off in a comparison, because the rows are in the order of the comparison and not by time.
+- **Back to the logs** (or Alt+Left) returns to what you had open before. Opening other logs also ends the comparison.
 
 ## Follow an item
 
@@ -187,21 +290,38 @@ Copy for ticket puts the rows you need on the clipboard as plain text, with the 
 2. Press Ctrl+Shift+C, or use **Copy for ticket** in the row menu, in the detail pane or in the **Save** menu.
 3. Paste it into the ticket or e-mail.
 
-With one row selected, you also get the 5 rows before and after it, and the selected row is marked with `>`. At most 200 rows are copied. The text starts with the LogVice version, the computer, the logs and the filter, and ends with the error codes in the rows. For a JSON Lines row the line has the message only. **Save > Preview the text for a ticket** shows the text before you copy it.
+With one row selected, you also get the 5 rows before and after it, and the selected row is marked with `>`. At most 200 rows are copied. The text starts with the LogVice version, the computer, the logs and the filter, and ends with the error codes in the rows. A note on a row is printed under it. For a JSON Lines row the line has the message only. **Save > Preview the text for a ticket** shows the text before you copy it. **Save > Copy bookmarked rows for ticket** copies the bookmarked rows of the list instead of a selection. In a [comparison](#compare-two-logs) each row starts with its side: `A`, `B` or `A+B`.
 
 ```
-LogVice 2.0.0 · CONTOSO-LT0417 · copied 2026-11-24 21:40 (UTC+01:00)
+LogVice 2.1.0 · CONTOSO-LT0417 · copied 2026-12-05 21:40 (UTC+01:00)
 Logs: C:\Windows\CCM\Logs\AppEnforce.log, C:\Windows\CCM\Logs\AppDiscovery.log (merged by time)
 Filter: errors and warnings · component AppEnforce
 
-  2026-11-24 21:21:56.900  Info     AppEnforce  [1234]  Process 6944 terminated with exitcode: 1603
-> 2026-11-24 21:21:57.123  Error    AppEnforce  [1234]  Unmatched exit code (1603) is considered an execution failure.
+  2026-12-05 21:21:56.900  Info     AppEnforce  [1234]  Process 6944 terminated with exitcode: 1603
+> 2026-12-05 21:21:57.123  Error    AppEnforce  [1234]  Unmatched exit code (1603) is considered an execution failure.
+                                                      Note: Fails here. It works on CONTOSO-LT0388.
 
 Error codes in these lines
 1603 (0x00000643)  MSI: Fatal error during installation. Add /l*v to the msiexec command line ...
 ```
 
 ![The preview of the text for a ticket](images/ticket-vice.png)
+
+## Export
+
+**Save > Export rows as CSV** and **Save > Export rows as HTML report** write the rows you see now: the rows that pass the filters, with all columns. Use them to hand over a list, or to open it in Excel.
+
+![The Save menu with the export commands](images/export-vice.png)
+
+| | CSV | HTML report |
+|---|---|---|
+| File | UTF-8 with a byte order mark, so Excel reads it right. Comma separated, with a header row | One file with its own styles and no scripts. Made for reading and printing, in light colours |
+| Columns | Line, Time (ISO), Severity, Component, Thread, Log file, Message | The same, with the severity as a coloured edge on each row. The log file is shown when more than one log is open |
+| Top of the file | | A title, the logs, the filters, the computer, the number of rows, the time of the export and the LogVice version |
+| End of the file | | The error codes found in the rows, with what each means, like Copy for ticket |
+| Notes | Not included | Each note is printed under its row |
+
+Both write at most 100,000 rows. When the list has more, the file says so, and you can filter to fewer rows to export the rest. A CSV cell that starts with `=`, `+`, `-` or `@` gets a leading apostrophe, so a spreadsheet does not run it as a formula.
 
 ## JSON Lines logs
 
@@ -237,14 +357,16 @@ There are six themes: **Light**, **Dark**, **Vice** (the default for new install
 | Subject | What it holds |
 |---|---|
 | General | Theme, reopen the last logs at start, start with Live on |
-| Log list | Log text size, row spacing, tinted error and warning rows, line numbers |
+| Log list | Log text size, row spacing, tinted error and warning rows, line numbers, the error timeline |
 | Reading | Auto-merge of spanned logs, administrator rights (restart as administrator), default app for `.log` files |
 | Highlights | The highlight rules: add, examples, on or off, order, edit, delete |
 | Folders | The folders found on this computer, and your own folders |
 | Updates | The update check, Check now, Install, the release page and What's new |
-| Data and privacy | Clear recent files, where settings are kept, reset all settings, what LogVice writes |
+| Data and privacy | Clear recent files, where settings are kept, what LogVice writes and sends, **Send anonymous usage data**, **What is sent**, reset all settings |
 
 ![Settings](images/settings-vice.png)
+
+The usage data setting is described under [Privacy](#privacy).
 
 Settings are stored per user in `HKEY_CURRENT_USER\Software\LogVice`. Delete that key to reset everything. On first start, LogVice copies the settings from `HKEY_CURRENT_USER\Software\Trace Lens` if they are there.
 
@@ -291,7 +413,7 @@ The options work with files, event logs and sessions, alone or together. LogVice
 LogVice.exe "C:\ProgramData\Microsoft\IntuneManagementExtension\Logs\AppWorkload.log" --time "2026-11-24 21:21:57" --find "Contoso Timesheet" --theme vice
 ```
 
-For screenshots, `--shot <file.png>` with `--size WxH` saves a picture of the window and exits, and `--page <name>` shows a page instead, such as `welcome`, `browse`, `follow`, `lookup`, `settings`, `about`, `update`, `feedback` or `ticket`. A run with `--shot` saves no settings and makes no update check.
+For screenshots, `--shot <file.png>` with `--size WxH` saves a picture of the window and exits, and `--page <name>` shows a page instead, such as `welcome`, `browse`, `follow`, `lookup`, `settings`, `about`, `update`, `feedback`, `ticket`, `usage`, `collect`, `compare`, `bookmarks` or `timeline-range`. A run with `--shot` saves no settings, makes no update check and sends no usage data.
 
 ## Keyboard shortcuts
 
@@ -313,12 +435,15 @@ For screenshots, `--shot <file.png>` with `--size WxH` saves a picture of the wi
 | F8 / Shift+F8 | Next / previous error |
 | F7 / Shift+F7 | Next / previous highlighted row |
 | Ctrl+G | Go to a line of the log file |
+| Ctrl+F2 | Bookmark the selected rows, or remove their bookmarks |
+| F2 / Shift+F2 | Next / previous bookmark |
+| Ctrl+Shift+M | Add or edit a note on the selected row |
 | Up, Down, PgUp, PgDn, Home, End | Move through the rows. Hold Shift to select several |
 | Ctrl+C | Copy the selected rows |
 | Ctrl+A | Select all rows |
 | Ctrl+, | Settings |
 | F1 | The Help menu |
-| Esc | Clear the find box, leave the start page, or go back from Settings or Browse logs |
+| Esc | Clear the find box, show all times again after a time range was chosen in the error timeline, leave the start page, or go back from Settings or Browse logs |
 
 ## Updates, policies and deployment
 
@@ -342,8 +467,8 @@ The MSI installs per machine, needs no restart and upgrades any earlier version 
 | Setting | Value |
 |---|---|
 | Install command | `msiexec /i LogVice.msi /qn` |
-| Uninstall command | `msiexec /x {34EAA767-3B0B-4EAD-825C-7DB0C33F69FC} /qn` |
-| Detection | MSI product code `{34EAA767-3B0B-4EAD-825C-7DB0C33F69FC}` (version 2.0.0) |
+| Uninstall command | `msiexec /x {2C868B46-2894-45E7-8AF2-E4E7F2479A98} /qn` |
+| Detection | MSI product code `{2C868B46-2894-45E7-8AF2-E4E7F2479A98}` (version 2.1.0) |
 | Upgrade code | `{2A8DF866-E6D4-4A44-ABAC-C64CA0D367B3}` (the same for every version) |
 | Install context | System |
 
@@ -355,13 +480,67 @@ On managed devices, users without administrator rights cannot install the MSI fr
 |---|---|---|---|
 | `HKLM\SOFTWARE\Policies\LogVice` | `DisableUpdateCheck` | DWORD | `1` |
 
+The template has a second policy, **Turn off usage data**, for [anonymous usage data](#anonymous-usage-data).
+
 To check a download, see [Download and install](../README.md#download-and-install) in the README.
 
 ## Privacy
 
-LogVice reads your logs on your computer and sends nothing about you or them anywhere. Files are opened read-only. LogVice writes nothing else, except its settings, a temporary copy of an ETL file while it is read, the files of an update you choose to install, and the files you save, such as sessions.
+LogVice reads your logs on your computer. Files are opened read-only, so nothing in them is changed. LogVice writes nothing else, except its settings, a temporary copy of an ETL file while it is read, the files of an update you choose to install, and the files you save, such as sessions, exports and collected zips.
 
-The only internet calls LogVice makes are for updates. At most once a day it asks `api.github.com` for the latest release of this repository, and it sends nothing else. When you select **Install**, it downloads from `github.com`, and runs the file only if its SHA-256 checksum matches. Turn it off under Settings > Updates or with the policy above.
+| What | When | Where to | Turn it off |
+|---|---|---|---|
+| Update check | At most once a day at start | `api.github.com`, which version is the latest. When you select **Install**, the download comes from `github.com` | Settings > Updates, or the policy `DisableUpdateCheck` |
+| Anonymous usage data | Once a day, only after you turned it on | The author of LogVice, over HTTPS | Settings > Data and privacy, or the policy `DisableUsageData` |
+| Report a problem, Suggest a feature | Only when you send it | GitHub, or an e-mail to the author | Do not send. A page shows the text first |
+| Another computer | Only when you connect to it in Browse logs, Collect logs or Follow an item | That computer, through its admin shares and services | Do not connect |
+
+### Anonymous usage data
+
+LogVice is made by one person. Usage data shows how many people use it, on which versions and Windows builds, and which features matter most, so new versions fix and add what people need. **It is off until you turn it on.** Nothing is counted or sent before that.
+
+![The question on the start page](images/start-usage-vice.png)
+
+LogVice asks once, on the start page: **Turn on**, **No thanks** or **What is sent**. Either answer hides the question for good. You can change your mind under Settings > Data and privacy > **Send anonymous usage data**.
+
+![The setting under Data and privacy](images/settings-data-vice.png)
+
+**What is sent.** Once a day, 20 seconds after LogVice starts, for each earlier day that has not been sent. A message holds:
+
+| Part | What it is |
+|---|---|
+| Install ID | A random number made when you turn usage data on. It is not made from anything on your PC. It is deleted when you turn usage data off, and a new one is made if you turn it on again |
+| Version | The LogVice version, the day, and whether it was installed with the MSI or is the exe |
+| Windows | The build and version of Windows, such as `26100` and `24H2`, and the .NET Framework release number |
+| Look | The theme and the language of the user interface, such as `Vice` and `en-US` |
+| Counts for the day | How many times you started LogVice, opened logs of each format (CMTrace, SMS trace, CBS, ETL, event log, JSON, plain text), opened several logs merged or logs of another computer, used Browse, Follow, saved or opened a session, went Back or Forward, copied for a ticket, looked up an error, searched, filtered, edited a highlight rule, turned Live on, opened Settings, installed an update, looked around with the demo logs, exported to CSV or HTML, bookmarked a row, added a note, clicked or dragged in the timeline, collected logs or compared two logs. Only numbers, nothing about what was in the logs |
+| A crash | The next time LogVice starts after it crashed: the type of the exception, such as `System.NullReferenceException`, and the names of up to 8 LogVice methods in the stack, such as `LogVice.MainForm.ShowDetails` |
+| Other fields | `ai.location.ip` is always `0.0.0.0`, and the computer name field is `LogVice`, so no address and no computer name is stored |
+
+**What is never sent**: paths, file names, log text, search or filter text, names of computers, users or domains, IP addresses, the names of your recent files, and the text of an exception message. A test in the source checks that a message holds none of the computer name, user name, domain name, a drive path or a network path.
+
+**See it before it goes.** Settings > Data and privacy > **What is sent** shows the exact text of the next message, pretty printed, with your install ID.
+
+![What is sent: the exact text of the next message](images/usage-vice.png)
+
+**When nothing is sent**, even when it is on: in a run with `--shot`, when LogVice runs as SYSTEM, in Windows PE, during Windows setup or the Enrollment Status Page, and while a task sequence runs. This is the same rule that stops the update check.
+
+If sending fails, for example without internet, LogVice keeps the counts and tries again at the next start. Counts older than 7 days are dropped. The calls use the Windows proxy settings and wait at most 10 seconds, and a failure is silent.
+
+**Turn it off.**
+
+- For yourself: Settings > Data and privacy > **Send anonymous usage data**. LogVice then deletes the install ID, the counts and anything that was waiting to be sent.
+- For everyone, with Intune or Group Policy: import `policy/LogVice.admx` and `en-US/LogVice.adml` (see [Deploy with Intune or ConfigMgr](#deploy-with-intune-or-configmgr)) and enable **LogVice > Turn off usage data**. Or set the value yourself:
+
+| Key | Value | Type | Data |
+|---|---|---|---|
+| `HKLM\SOFTWARE\Policies\LogVice` | `DisableUsageData` | DWORD | `1` |
+
+With the policy set, LogVice does not count or send anything, does not ask the question, and Settings says that your organization has turned it off. There is no policy that turns usage data on for users.
+
+A build of LogVice that was made without a destination for the data has no usage data feature. Settings then says *Not available in this build*, and no question is asked.
+
+### Report a problem and Suggest a feature
 
 **Help > Report a problem** and **Help > Suggest a feature** show exactly what goes along before anything leaves: the LogVice, Windows and .NET versions, the theme, and the formats of the open logs. Paths, file names and log text are never added unless you type them. They open a [GitHub issue](https://github.com/Baldissera88/LogVice/issues) with the text filled in, or an e-mail to the author, or copy the text. You send it yourself.
 
@@ -378,6 +557,9 @@ The only internet calls LogVice makes are for updates. At most once a day it ask
 | SmartScreen warns on the first start | The exe and MSI are unsigned. Select **More info** and **Run anyway**. Check the download with `SHA256SUMS.txt` first. AppLocker and WDAC need the files signed with your own certificate |
 | The update does not install | Users without administrator rights cannot install the MSI. Deploy the new version with Intune or ConfigMgr and turn off the update check |
 | LogVice is slow to start | Start it once with `LogVice.exe --timing`, or with `--timing` after a log path. `%TEMP%\LogVice-start.txt` then shows how long each step took. A long time before LogVice's own code ran points at Windows, .NET or antivirus scanning the exe; a long time loading the logs points at the logs themselves. Send the file with Help > Report a problem |
+| The error timeline is not there | It is hidden for logs without times, and in a comparison. Check Settings > Log list > **Show the error timeline** |
+| Collect logs says some folders were left out | They need administrator rights, or are not on that computer. `LogVice-collect.txt` in the zip says which and why. Select **Restart as administrator** and collect again |
+| Settings says usage data is not available | The build has no destination for it, or your organization turned it off with the policy `DisableUsageData` |
 | The order of rows looks wrong | Merging sorts by the local time in each log, so logs from different time zones can interleave out of order |
 
 ### Known limitations

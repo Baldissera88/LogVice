@@ -232,6 +232,7 @@ namespace LogVice
         public event Action<RecentEntry> PinToggled, RecentRemoved;
         public event Action<LogLocation> OpenLocation;
         public event EventHandler OpenRequested, BrowseRequested, FollowRequested, DemoRequested, ResumeRequested, CollectRequested;
+        public event Action<string[]> CompareRequested;
         int recentY, locY, footY, emptyY, contentH, scrollY;
         bool searching = true;
         bool hasResume;
@@ -408,6 +409,7 @@ namespace LogVice
             ContextMenuStrip m = Menus.New(theme);
             Menus.Add(m, "Open", delegate { if (OpenRecent != null) OpenRecent(en.Paths); });
             Menus.Add(m, en.Pinned ? "Unpin" : "Pin to the top", delegate { if (PinToggled != null) PinToggled(en); });
+            Menus.Add(m, "Compare with\u2026", delegate { if (CompareRequested != null) CompareRequested(en.Paths); });
             Menus.Add(m, "Copy the paths", delegate { Menus.Copy(string.Join("\r\n", en.Paths)); });
             Menus.Separator(m);
             Menus.Add(m, "Remove from the list", delegate { if (RecentRemoved != null) RecentRemoved(en); });

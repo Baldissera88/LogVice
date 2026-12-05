@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <img alt="Version 2.0.3" src="https://img.shields.io/badge/version-2.0.3-005fb8">
+  <img alt="Version 2.1.0" src="https://img.shields.io/badge/version-2.1.0-005fb8">
   <a href="../../actions/workflows/build.yml"><img alt="Build" src="../../actions/workflows/build.yml/badge.svg"></a>
   <img alt="Windows 10, 11 and Server 2016 or later" src="https://img.shields.io/badge/Windows-10%20%7C%2011%20%7C%20Server%202016%2B-0078d4">
   <img alt=".NET Framework 4.8 included in Windows" src="https://img.shields.io/badge/.NET%20Framework-4.8%20(in%20Windows)-512bd4">
@@ -20,9 +20,29 @@
 
 ![LogVice showing demo logs of a made-up laptop, merged by time](docs/images/main-vice.png)
 
-LogVice is a log viewer for endpoint admins. It opens ConfigMgr and Intune logs the way CMTrace does, and also Windows logs, event logs and JSON Lines logs. It reads large files in the background, merges several logs into one timeline, follows them while they are written, and explains error codes. It is one small exe, read-only, and nothing leaves your computer. Free and open source under the MIT license.
+LogVice is a log viewer for endpoint admins. It opens ConfigMgr and Intune logs the way CMTrace does, and also Windows logs, event logs and JSON Lines logs. It is one small exe that reads your logs without changing them, and it is free and open source under the MIT license.
+
+## What you can do
+
+- **Read big logs fast.** Files open in the background, several logs merge into one timeline, and Live follows them as they are written.
+- **See where it went wrong.** Errors are red and warnings yellow. The [error timeline](docs/GUIDE.md#error-timeline) shows when they happened: click a bar to jump there, drag to show only that time.
+- **Understand error codes.** A code such as `1603` or `0x87D00324` is a link, and the detail pane says what it means and what to try.
+- **[Compare two logs](docs/GUIDE.md#compare-two-logs).** Put a log from a PC where it works next to one where it fails, and see only what is different.
+- **[Collect logs](docs/GUIDE.md#collect-logs) for a case.** One zip with the ConfigMgr, Intune, Windows Update, CBS, setup, task sequence and event logs of this PC or another one.
+- **[Follow an item](docs/GUIDE.md#follow-an-item).** Pick an app, update or package and see every client log line about it in one timeline.
+- **Mark and hand on.** [Bookmarks and notes](docs/GUIDE.md#bookmarks-and-notes), [Copy for ticket](docs/GUIDE.md#copy-for-ticket), and [Export](docs/GUIDE.md#export) to CSV or an HTML report.
+- **Pick up where you left off.** [Saved sessions](docs/GUIDE.md#saved-sessions-and-back-and-forward) keep the logs, filters, bookmarks and notes, and Back and Forward step through what you had open.
+- **Six themes**: Light, Dark, Vice, Terminal, Amber and Synthwave.
 
 <table>
+  <tr>
+    <td><img src="docs/images/compare-vice.png" alt="Two logs compared: rows only in the log that works, only in the log that fails, and in both"></td>
+    <td><img src="docs/images/timeline-vice.png" alt="The error timeline above the log list, with a time range chosen"></td>
+  </tr>
+  <tr>
+    <td align="center">Compare two logs</td>
+    <td align="center">Error timeline</td>
+  </tr>
   <tr>
     <td><img src="docs/images/main-light.png" alt="LogVice in the Light theme"></td>
     <td><img src="docs/images/main-terminal.png" alt="LogVice in the Terminal theme"></td>
@@ -33,11 +53,18 @@ LogVice is a log viewer for endpoint admins. It opens ConfigMgr and Intune logs 
   </tr>
 </table>
 
-There are six themes: Light, Dark, Vice, Terminal, Amber and Synthwave. LogVice is a companion to [TrackVice](https://github.com/Baldissera88/TrackVice) and [PolicyVice](https://github.com/Baldissera88/PolicyVice).
-
-> LogVice was called Trace Lens up to version 1.3.2. The MSI upgrades an installed Trace Lens, and your settings come along.
+LogVice is a companion to [TrackVice](https://github.com/Baldissera88/TrackVice) and [PolicyVice](https://github.com/Baldissera88/PolicyVice). It was called Trace Lens up to version 1.3.2. The MSI upgrades an installed Trace Lens, and your settings come along.
 
 **Full guide:** [docs/GUIDE.md](docs/GUIDE.md) explains every part of LogVice, one task at a time.
+
+## Quick start
+
+1. **Open or drop a log.** Press Ctrl+O, or drop one or more files on the window. Several files are merged by time. No log at hand? Select **Start** and then **Look around** for made-up logs.
+2. **Read the colours and counts.** Red rows are errors and yellow rows are warnings. The boxes at the top count entries, errors, warnings and information. Select one to show or hide those rows. The strip under them is the error timeline.
+3. **Find and filter.** Ctrl+F finds text, F3 goes to the next match and F8 to the next error. Type in the filter box to show only rows that contain the text.
+4. **Look up an error.** Select a row. A code in the message is a link, and the detail pane says what it means. Ctrl+L looks up any code.
+5. **Mark what matters.** Ctrl+F2 bookmarks the selected rows, and Ctrl+Shift+M adds a note.
+6. **Hand it on.** Ctrl+Shift+C copies the selected rows as plain text for a ticket. **Save** has the session, the CSV and the HTML report. **Open > Collect logs** makes the zip, and **Open > Compare two logs** compares two runs.
 
 ## Download and install
 
@@ -60,16 +87,6 @@ Get-FileHash .\LogVice.msi -Algorithm SHA256     # compare with SHA256SUMS.txt
 gh attestation verify .\LogVice.msi -R Baldissera88/LogVice
 ```
 
-## Quick start
-
-1. **Open or drop a log.** Press Ctrl+O, or drop one or more files on the window. Several files are merged by time. No log at hand? Select **Start** and then **Look around** for made-up logs.
-2. **Read the colours and counts.** Red rows are errors and yellow rows are warnings. The boxes at the top count entries, errors, warnings and information. Select one to show or hide those rows.
-3. **Find and filter.** Ctrl+F finds text, F3 goes to the next match and F8 to the next error. Type in the filter box to show only rows that contain the text.
-4. **Look up an error.** Select a row. A code in the message, such as 1603 or 0x87D00324, is a link, and the detail pane says what it means. Ctrl+L looks up any code.
-5. **Save or copy for a ticket.** Ctrl+S saves what you have open, with the filters, as a session. Ctrl+Shift+C copies the selected rows as plain text for a ticket or an e-mail.
-
-More in the [guide](docs/GUIDE.md): [Browse logs](docs/GUIDE.md#browse-logs), [Follow an item](docs/GUIDE.md#follow-an-item), [sessions](docs/GUIDE.md#saved-sessions-and-back-and-forward), [JSON Lines](docs/GUIDE.md#json-lines-logs), [Settings](docs/GUIDE.md#themes-and-settings) and the [command line](docs/GUIDE.md#open-logvice-from-scripts-trackvice-or-policyvice).
-
 ## What it reads
 
 | Kind of log | Examples |
@@ -81,16 +98,7 @@ More in the [guide](docs/GUIDE.md): [Browse logs](docs/GUIDE.md#browse-logs), [F
 | JSON Lines | One JSON object per line (`.jsonl`, `.ndjson`), or an array of objects (`.json`) |
 | Plain text | Any text log with timestamps. UTF-8, UTF-16 and ANSI are detected |
 
-Browse logs finds the usual folders for you, on this computer or another one:
-
-| Group | Folders |
-|---|---|
-| ConfigMgr | Site server and management point logs, `SMS_<site code>` shares, distribution point logs, console, client `CCM\Logs`, `ccmsetup\Logs`, task sequence `SMSTSLog`, WSUS |
-| Intune | `C:\ProgramData\Microsoft\IntuneManagementExtension\Logs` |
-| Windows | `C:\Windows\Logs\WindowsUpdate`, `C:\Windows\Logs` (CBS, DISM), Panther, `$WINDOWS.~BT`, `debug`, `Temp` |
-| Event logs | Common event log channels, and every channel that has events |
-
-The [guide](docs/GUIDE.md#browse-logs) has the full list of folders.
+**Browse logs** finds the usual folders for you, on this computer or another one. The [guide](docs/GUIDE.md#browse-logs) has the full list.
 
 ## Requirements
 
@@ -100,30 +108,31 @@ The [guide](docs/GUIDE.md#browse-logs) has the full list of folders.
 
 LogVice is compiled against the .NET Framework 4.5 API so the same exe runs on every .NET Framework 4.x a machine has. It does not need, or install, the retired 4.5 runtime.
 
-## Updates and policies
-
-Once a day at start, LogVice asks GitHub for its latest release. When it is newer, the status bar says so with **Install**. LogVice downloads the file, checks it against the release's checksums and installs it. Turn the check off under Settings > Updates, or for everyone with this policy value:
-
-| Key | Value | Type | Data |
-|---|---|---|---|
-| `HKLM\SOFTWARE\Policies\LogVice` | `DisableUpdateCheck` | DWORD | `1` |
-
-The administrative template is in [`policy/`](policy). For the MSI command lines and detection, see [Deploy with Intune or ConfigMgr](docs/GUIDE.md#deploy-with-intune-or-configmgr). In short:
+## Deploy, updates and policies
 
 | Setting | Value |
 |---|---|
 | Install command | `msiexec /i LogVice.msi /qn` |
-| Uninstall command | `msiexec /x {8FCC9B1E-38D7-4F37-8837-BABB53695AF3} /qn` |
-| Detection | MSI product code `{8FCC9B1E-38D7-4F37-8837-BABB53695AF3}` (version 2.0.3) |
+| Uninstall command | `msiexec /x {2C868B46-2894-45E7-8AF2-E4E7F2479A98} /qn` |
+| Detection | MSI product code `{2C868B46-2894-45E7-8AF2-E4E7F2479A98}` (version 2.1.0) |
 | Upgrade code | `{2A8DF866-E6D4-4A44-ABAC-C64CA0D367B3}` (the same for every version) |
 
-Each new version has a new product code, listed in the [changelog](CHANGELOG.md) and in the release notes.
+Each new version has a new product code, listed in the [changelog](CHANGELOG.md) and in the release notes. More in [Deploy with Intune or ConfigMgr](docs/GUIDE.md#deploy-with-intune-or-configmgr).
+
+Once a day at start, LogVice asks GitHub for its latest release. When it is newer, the status bar says so with **Install**. LogVice downloads the file, checks it against the release's checksums and installs it. Two policy values, set with the administrative template in [`policy/`](policy), turn features off for everyone:
+
+| Key | Value | Type | Data | Turns off |
+|---|---|---|---|---|
+| `HKLM\SOFTWARE\Policies\LogVice` | `DisableUpdateCheck` | DWORD | `1` | The daily update check and the update note |
+| `HKLM\SOFTWARE\Policies\LogVice` | `DisableUsageData` | DWORD | `1` | Anonymous usage data, and the question about it |
 
 ## Privacy
 
-LogVice reads your logs on your computer and sends nothing about you or them anywhere. Files are opened read-only with full sharing, so clients keep writing and rolling them. LogVice writes nothing else, except its settings in `HKEY_CURRENT_USER\Software\LogVice`, a temporary copy of an ETL file while it is read, the files of an update you choose to install, and the files you save, such as sessions.
+LogVice reads your logs on your computer. Files are opened read-only with full sharing, so clients keep writing and rolling them. LogVice writes nothing else, except its settings in `HKEY_CURRENT_USER\Software\LogVice`, a temporary copy of an ETL file while it is read, the files of an update you choose to install, and the files you save, such as sessions, exports and collected zips.
 
-The only internet calls LogVice makes are for updates: at most once a day it asks `api.github.com` for the latest release of this repository. **Report a problem** and **Suggest a feature** show exactly what goes along before anything leaves, and you send it yourself. More in the [guide](docs/GUIDE.md#privacy).
+- **Updates.** At most once a day LogVice asks `api.github.com` for the latest release of this repository. Turn it off under Settings > Updates, or with `DisableUpdateCheck`.
+- **Anonymous usage data.** Off until you turn it on. Then, once a day, LogVice sends the version, the Windows build, which features you used and how often, the log formats you opened, and the type of a crash, with a random install ID. Never paths, file names, log text, or computer, user or domain names. Settings > Data and privacy shows the exact text before anything is sent. Turn it off there, or for everyone with `DisableUsageData`. The [guide](docs/GUIDE.md#privacy) lists everything.
+- **Report a problem** and **Suggest a feature** show exactly what goes along before anything leaves, and you send it yourself.
 
 ## Building
 
@@ -147,7 +156,8 @@ The tests parse a set of small synthetic logs and compare the result with `tests
 | `src/Core.cs` | Log store, parsers for each format, loader and error code tables |
 | `src/Logs.*.cs` | Readers for ETL, event logs and JSON Lines, log discovery and Follow an item |
 | `src/Net.*.cs` | Connect as (SMB session) and the update check |
-| `src/Session.cs`, `src/Ticket.cs` | Sessions with Back and Forward, and Copy for ticket |
+| `src/Session.cs`, `src/Ticket.cs`, `src/Bookmarks.cs` | Sessions with Back and Forward, Copy for ticket, bookmarks and notes |
+| `src/Compare.cs`, `src/Collect.cs`, `src/Export.cs`, `src/Timeline.cs`, `src/Telemetry.cs` | Compare two logs, Collect logs, Export, the error timeline and usage data |
 | `src/Palettes.cs`, `src/Ui.*.cs` | The themes, the window, header, start page, log list, Settings and dialogs |
 | `src/Demo.cs` | The made-up logs of Look around and `--demo` |
 | `LogVice.wxs` | WiX source for the MSI |

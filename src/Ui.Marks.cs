@@ -210,9 +210,9 @@ namespace LogVice
             Graphics g = e.Graphics;
             g.Clear(Surface);
             RectangleF r = new RectangleF(0, 0, Width - 1, Height - Dpi.S(5));
-            Draw.Fill(g, r, Dpi.F(6), theme.AccentSoft);
-            Draw.Stroke(g, r, Dpi.F(6), Theme.Mix(theme.Card, theme.Accent, 0.5f), 1f);
-            Draw.Text(g, "Note", Fonts.SmallSemibold, new Rectangle(Dpi.S(14), Dpi.S(6), Dpi.S(120), bEdit.Height), theme.Accent, Draw.Line);
+            Draw.Fill(g, r, Dpi.F(6), Theme.Mix(theme.Card, theme.Marker, 0.14f));
+            Draw.Stroke(g, r, Dpi.F(6), Theme.Mix(theme.Card, theme.Marker, 0.55f), 1f);
+            Draw.Text(g, "Note", Fonts.SmallSemibold, new Rectangle(Dpi.S(14), Dpi.S(6), Dpi.S(120), bEdit.Height), theme.Marker, Draw.Line);
             int ty = Dpi.S(8) + Math.Max(bEdit.Height, Fonts.SmallSemibold.Height) + Dpi.S(2);
             Draw.Text(g, note, Fonts.Ui, new Rectangle(Dpi.S(14), ty, Width - Dpi.S(28), Math.Max(Fonts.Ui.Height + 2, Height - ty - Dpi.S(8))), theme.Text, Draw.Wrap);
         }
@@ -275,7 +275,7 @@ namespace LogVice
         void SyncTimeline()
         {
             if (timeline == null) return;
-            bool want = timelineOn && viewKind == ViewKind.Logs && !start.Visible && st.Sources.Count > 0 && !loading && viewCount > 0;
+            bool want = timelineOn && cmp == null && viewKind == ViewKind.Logs && !start.Visible && st.Sources.Count > 0 && !loading && viewCount > 0;
             if (want)
             {
                 long sel = Store.NoTime;

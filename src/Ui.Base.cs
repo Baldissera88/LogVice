@@ -35,7 +35,7 @@ namespace LogVice
         public Color Bg, Card, CardAlt, Stroke, Divider, Text, Text2, Text3;
         public Color Accent, AccentHover, OnAccent, AccentSoft;
         public Color Hover, Pressed, Field, FieldFocus, FieldStroke, FieldBottom;
-        public Color ErrBg, ErrFg, WarnBg, WarnFg, OkFg, Mark, OnMark, Thumb;
+        public Color ErrBg, ErrFg, WarnBg, WarnFg, OkFg, Mark, OnMark, Thumb, Marker;
         public Color Zebra, Header, Glow;
 
         public static Theme Light() { return From(Palettes.Light()); }
@@ -76,6 +76,7 @@ namespace LogVice
             t.WarnFg = Hex(p.WarnFg);
             t.OkFg = Hex(p.OkFg);
             t.Mark = Hex(p.Mark);
+            t.Marker = Hex(p.Marker);
             t.OnMark = Hex(p.OnMark);
             t.Thumb = Tint(p.ThumbTint, p.ThumbAlpha);
             t.Zebra = Hex(p.Zebra);
@@ -582,7 +583,7 @@ namespace LogVice
                 sb.Append(Path.GetFileName(paths[i]));
             }
             if (paths.Length > 3) sb.Append(", +").Append(paths.Length - 3);
-            detail = paths.Length + " files merged · " + dir;
+            detail = paths.Length + " files merged \u00B7 " + dir;
             return sb.ToString();
         }
     }

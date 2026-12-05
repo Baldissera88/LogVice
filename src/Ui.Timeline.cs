@@ -207,7 +207,7 @@ namespace LogVice
             if (selected != Store.NoTime && selected >= data.Start && selected <= data.End)
             {
                 float sx = bars.X + (selected - data.Start) * (float)bars.Width / Math.Max(1, data.End - data.Start);
-                using (Pen p = new Pen(theme.Accent, Math.Max(1f, Dpi.F(1.5f))))
+                using (Pen p = new Pen(theme.Marker, Math.Max(1.5f, Dpi.F(2f))))
                     g.DrawLine(p, sx, c.Y + Dpi.F(2), sx, c.Bottom - Dpi.F(2));
             }
         }

@@ -298,7 +298,7 @@ namespace LogVice
             long rec = e.RecordId ?? 0;
             if (rec > src.LastRecord) src.LastRecord = rec;
             src.CurLine = (int)Math.Min(int.MaxValue, Math.Max(0, rec));
-            string source = "Event ID " + id.ToString(CultureInfo.InvariantCulture) + (string.IsNullOrEmpty(task) ? "" : "  ·  " + task);
+            string source = "Event ID " + id.ToString(CultureInfo.InvariantCulture) + (string.IsNullOrEmpty(task) ? "" : "  \u00B7  " + task);
             st.Add(src, msg, t, bias, sev, st.CompId(e.ProviderName ?? "Event log"), e.ThreadId ?? -1, st.CFileId(source));
         }
 

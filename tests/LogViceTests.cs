@@ -107,6 +107,15 @@ namespace LogVice.Tests
             CollectFilesInUse();
             CollectSkipsAndCancel();
             CollectNamesAndUnpack();
+            CompareNormalizing();
+            CompareIdentical();
+            CompareExtraError();
+            CompareReordered();
+            CompareAlignment();
+            CompareCap();
+            CompareWithDemoLogs();
+            CompareNames();
+            TimeLimitLabels();
 
             Console.WriteLine(failed == 0 ? "ALL TESTS PASSED" : failed + " TEST(S) FAILED");
             return failed == 0 ? 0 : 1;
@@ -477,7 +486,7 @@ namespace LogVice.Tests
             foreach (Palette p in Palettes.All())
             {
                 int[] rgb = { p.Bg, p.Card, p.CardAlt, p.Stroke, p.Divider, p.Text, p.Text2, p.Text3, p.Accent, p.AccentHover, p.OnAccent, p.AccentSoft,
-                    p.Field, p.FieldFocus, p.FieldStroke, p.FieldBottom, p.ErrBg, p.ErrFg, p.WarnBg, p.WarnFg, p.OkFg, p.Mark, p.OnMark, p.Zebra, p.Header, p.Glow };
+                    p.Field, p.FieldFocus, p.FieldStroke, p.FieldBottom, p.ErrBg, p.ErrFg, p.WarnBg, p.WarnFg, p.OkFg, p.Mark, p.OnMark, p.Zebra, p.Header, p.Glow, p.Marker };
                 // Black is a real colour for Stroke in some themes, so a value is only unset when the palette name is empty.
                 foreach (int c in rgb) if (c < 0 || c > 0xFFFFFF) colours = false;
                 if (p.Name.Length == 0 || p.Bg == p.Text || p.Card == p.Text || p.Accent == p.OnAccent || p.Mark == p.OnMark) colours = false;
@@ -486,6 +495,14 @@ namespace LogVice.Tests
                 if (hv.A == 0 || Theme.From(p).Pressed.A == 0 || th.A == 0 || mk.A != 255 || Theme.From(p).Bg.A != 255) alpha = false;
                 if (Palettes.Contrast(p.Text, p.Card) < 4.5 || Palettes.Contrast(p.OnAccent, p.Accent) < 4.5 || Palettes.Contrast(p.OnMark, p.Mark) < 4.5 || Palettes.Contrast(p.Text3, p.Bg) < 3.0) { contrast = false; worst += p.Name + " "; }
             }
+            bool marker = true;
+            string markerWorst = "";
+            foreach (Palette p in Palettes.All())
+            {
+                // The marker is seen against the card and the error bars, and differs from the error colour, the text and the accent.
+                if (Palettes.Contrast(p.Marker, p.Card) < 3.0 || Palettes.Distance(p.Marker, p.ErrFg) < 110 || Palettes.Distance(p.Marker, p.Text) < 110 || Palettes.Distance(p.Marker, p.WarnFg) < 90) { marker = false; markerWorst += p.Name + " "; }
+            }
+            Check(marker, "the bookmark and selected-row marker stands out in every palette" + (markerWorst.Length > 0 ? " (check " + markerWorst.Trim() + ")" : ""));
             Check(colours, "every palette has all its colours set");
             Check(alpha, "every palette has hover, pressed and scroll thumb alpha, and the theme keeps it");
             Check(contrast, "text, accent text and find marks are readable in every palette" + (worst.Length > 0 ? " (check " + worst.Trim() + ")" : ""));

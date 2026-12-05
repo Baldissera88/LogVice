@@ -171,10 +171,35 @@ namespace LogVice
             FluentButton b = from ? bFrom : bTo;
             b.Visible = !none;
             if (none) return;
-            string label = Fmt.Time(ticks);
-            label = label.Length >= 12 ? label.Substring(11) : label;
-            b.Text = (from ? "From " : "Until ") + label;
+            b.Text = (from ? "From " : "Until ") + LimitLabel(ticks);
             b.Checked = false;
+        }
+
+        // The time of a limit: with its date when the logs cover more than one day, else the time alone.
+        string LimitLabel(long ticks)
+        {
+            return Fmt.LimitLabel(ticks, SpansDays(st));
+        }
+
+        Store spanStore;
+        int spanCount = -1;
+        bool spanDays;
+
+        bool SpansDays(Store s)
+        {
+            if (s == spanStore && s.Count == spanCount) return spanDays;
+            spanStore = s;
+            spanCount = s.Count;
+            spanDays = Fmt.SpansDays(s.Time, s.Count);
+            return spanDays;
+        }
+
+        // The limit buttons follow the rows: they show dates when the logs now open cover more than one day.
+        void RefreshLimitLabels()
+        {
+            if (fromK != long.MinValue) SetTimeLimit(true, fromK);
+            if (toK != long.MaxValue) SetTimeLimit(false, toK);
+            filterBar.PerformLayout();
         }
 
         // ---------- open, save ----------
@@ -282,7 +307,7 @@ namespace LogVice
         // The open logs are about to change: keep how they are now.
         void RecordHistory()
         {
-            if (navigating || st.Sources.Count == 0) return;
+            if (navigating || st.Sources.Count == 0 || cmp != null) return;
             history.Push(Snapshot());
             UpdateNav();
         }
@@ -453,6 +478,7 @@ namespace LogVice
             input.Now = DateTime.Now;
             input.Version = Program.Version;
             input.State = Snapshot();
+            if (cmp != null) { input.Compare = cmp; input.State.Sources.Clear(); }
             string text = Ticket.Build(input);
             rows = r.Length;
             List<uint> all = new List<uint>();

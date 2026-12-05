@@ -70,6 +70,74 @@ namespace LogVice
             return list.ToArray();
         }
 
+        // The two AppEnforce logs of the Compare screenshot: the same install on a PC where it works and on one where it
+        // fails with 1603. They are in folders named after the PCs, so the two names differ.
+        public static void WriteCompare(string folder, DateTime day, out string works, out string fails)
+        {
+            works = CompareLog(Path.Combine(folder, "CONTOSO-LT0388"), day.AddDays(-1).AddHours(9).AddMinutes(14), true);
+            fails = CompareLog(Path.Combine(folder, "CONTOSO-LT0417"), day.AddHours(10).AddMinutes(41), false);
+        }
+
+        static string CompareLog(string dir, DateTime start, bool ok)
+        {
+            Directory.CreateDirectory(dir);
+            string app = "ScopeId_8B1F6A2C-4D3E-4F50-9A6B-7C8D9E0F1A2B/Application_5c1e9d0a";
+            string pid = ok ? "4312" : "7788";
+            string tmp = ok ? "ContosoTimesheet42_5F3A.log" : "ContosoTimesheet42_C91D.log";
+            List<string[]> rows = new List<string[]>();
+            Action<string, string> add = delegate (string type, string msg) { rows.Add(new string[] { type, msg }); };
+            add("1", "Entering ExecutionManager for application Contoso Timesheet 4.2 (" + app + ") and deployment type MSI");
+            add("1", "Application Contoso Timesheet 4.2 is required to be installed");
+            add("1", "Prepared working directory: C:\\Windows\\CCM\\Cache\\" + "ab12cd34");
+            add("1", "Content for Contoso Timesheet 4.2 was found in the cache");
+            add("1", "Performing detection of app deployment type Contoso Timesheet 4.2 for system.");
+            add("1", "    +++ Application not discovered. [AppDT Id: " + app + "]");
+            add("1", "Executing Command line: \"msiexec.exe\" /i \"ContosoTimesheet42.msi\" /qn /norestart /l*v \"C:\\Windows\\Temp\\" + tmp + "\"");
+            add("1", "Working directory is C:\\Windows\\CCM\\Cache\\" + "ab12cd34");
+            add("1", "Post install behavior is BasedOnExitCode");
+            add("1", "Waiting for process " + pid + " to finish");
+            if (ok)
+            {
+                add("1", "Process " + pid + " terminated with exitcode: 0");
+                add("1", "Looking for exit code 0 in exit codes table...");
+                add("1", "Matched exit code 0 to a Success entry in exit codes table.");
+            }
+            else
+            {
+                add("1", "MSI: Installing Contoso Timesheet 4.2 (version 4.2.0)");
+                add("3", "Custom action CheckRuntime failed: the .NET desktop runtime 8 is missing");
+                add("3", "Process " + pid + " terminated with exitcode: 1603");
+                add("1", "Looking for exit code 1603 in exit codes table...");
+                add("3", "Unmatched exit code (1603) is considered an execution failure.");
+            }
+            add("1", "Performing detection of app deployment type Contoso Timesheet 4.2 for system.");
+            if (ok) add("1", "    +++ Application discovered. [AppDT Id: " + app + "]");
+            else add("1", "    +++ Application not discovered. [AppDT Id: " + app + "]");
+            if (ok) add("1", "App enforcement completed (13 seconds) for App DT \"Contoso Timesheet 4.2\" ApplicationDeliveryType - " + app + ", Revision - 3, ContentPath - C:\\Windows\\CCM\\Cache\\ab12cd34, Execution Context - System");
+            else add("3", "App enforcement completed (9 seconds) for App DT \"Contoso Timesheet 4.2\" ApplicationDeliveryType - " + app + ", Revision - 3, ContentPath - C:\\Windows\\CCM\\Cache\\ef56ab78, Execution Context - System");
+            add("1", "Sending state message: the install of Contoso Timesheet 4.2 " + (ok ? "succeeded" : "failed"));
+            StringBuilder sb = new StringBuilder();
+            DateTime t = start;
+            int n = 0;
+            int offset = (int)TimeZoneInfo.Local.GetUtcOffset(t).TotalMinutes;
+            string bias = (-offset < 0 ? "-" : "+") + Math.Abs(-offset).ToString("000", CultureInfo.InvariantCulture);
+            foreach (string[] r in rows)
+            {
+                t = t.AddSeconds(r[1].StartsWith("Waiting", StringComparison.Ordinal) ? 1.1 : 0.2 + (n % 3) * 0.7).AddMilliseconds(n * 13);
+                if (r[1].StartsWith("MSI: Installing", StringComparison.Ordinal)) t = t.AddSeconds(5);
+                else if (r[1].StartsWith("Process", StringComparison.Ordinal) && ok) t = t.AddSeconds(9);
+                n++;
+                sb.Append("<![LOG[").Append(r[1]).Append("]LOG]!><time=\"")
+                  .Append(t.ToString("HH:mm:ss.fff", CultureInfo.InvariantCulture)).Append(bias)
+                  .Append("\" date=\"").Append(t.ToString("MM-dd-yyyy", CultureInfo.InvariantCulture))
+                  .Append("\" component=\"AppEnforce\" context=\"\" type=\"").Append(r[0])
+                  .Append("\" thread=\"").Append(ok ? "4128" : "5096").Append("\" file=\"\">\r\n");
+            }
+            string path = Path.Combine(dir, "AppEnforce.log");
+            File.WriteAllText(path, sb.ToString(), new UTF8Encoding(false));
+            return path;
+        }
+
         public static string[] Write(string folder, DateTime day)
         {
             Directory.CreateDirectory(folder);

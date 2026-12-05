@@ -326,7 +326,7 @@ namespace LogVice
                     string v = Format(s, info, map, ptrSize, inType, outType, len, ref cur, ref left);
                     if (v == null) { left = -1; break; }
                     vals.Add(v);
-                    if (vals.Count >= 64) { vals.Add("…"); break; }
+                    if (vals.Count >= 64) { vals.Add("\u2026"); break; }
                 }
                 names.Add(pname);
                 values.Add(array ? "[" + string.Join(", ", vals.ToArray()) + "]" : (vals.Count > 0 ? vals[0] : ""));

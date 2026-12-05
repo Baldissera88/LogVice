@@ -581,8 +581,8 @@ namespace LogVice
             ClearItems();
             List<SettingDef> hits = SettingsCatalog.Search(text);
             SettingsHeader h = new SettingsHeader("Search", hits.Count == 0
-                ? "No setting matches “" + text + "”."
-                : hits.Count + (hits.Count == 1 ? " setting matches “" : " settings match “") + text + "”. Enter opens the first.");
+                ? "No setting matches \u201C" + text + "\u201D."
+                : hits.Count + (hits.Count == 1 ? " setting matches \u201C" : " settings match \u201C") + text + "\u201D. Enter opens the first.");
             h.Reset.Visible = false;
             results.Add(h);
             foreach (SettingDef d in hits)
@@ -801,7 +801,7 @@ namespace LogVice
                 string path = loc.Path;
                 FlatButton bRemove = SmallButton("Remove", delegate { RemoveFolder(path); });
                 tips.SetToolTip(bRemove, "Remove this folder from LogVice. The folder itself is not changed.");
-                SettingRow row = new SettingRow(Glyph.Folder, loc.Name, loc.Path + (loc.FileCount > 0 ? "  ·  " + loc.Summary : "  ·  no logs found"), bRemove);
+                SettingRow row = new SettingRow(Glyph.Folder, loc.Name, loc.Path + (loc.FileCount > 0 ? "  \u00B7  " + loc.Summary : "  \u00B7  no logs found"), bRemove);
                 row.MonoDesc = false;
                 l.Add(row);
             }
@@ -814,7 +814,7 @@ namespace LogVice
             {
                 if (loc.Custom) continue;
                 n++;
-                SettingRow row = new SettingRow(loc.Glyph, loc.Group + "  ·  " + loc.Name, loc.Where, null);
+                SettingRow row = new SettingRow(loc.Glyph, loc.Group + "  \u00B7  " + loc.Name, loc.Where, null);
                 row.Value = loc.Summary;
                 l.Add(row);
             }

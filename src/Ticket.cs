@@ -101,6 +101,8 @@ namespace LogVice
         public Dictionary<int, string> Notes;
         // The rows are the bookmarked rows, not a selection.
         public bool BookmarkedOnly;
+        // Two compared logs: the rows say which side they are from.
+        public CompareResult Compare;
     }
 
     public static class Ticket
@@ -195,6 +197,8 @@ namespace LogVice
             sb.Append(" \u00B7 copied ").Append(input.Now.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)).Append(" (").Append(Utc(input.Now)).Append(")\r\n");
 
             string[] paths = input.State != null ? input.State.Paths() : new string[0];
+            CompareResult cmp = input.Compare;
+            if (cmp != null) sb.Append("Compare: A is ").Append(cmp.NameA).Append(", B is ").Append(cmp.NameB).Append(" (rows lined up by their messages)\r\n");
             if (paths.Length > 0)
             {
                 List<string> names = new List<string>();
@@ -223,6 +227,7 @@ namespace LogVice
                 int i = input.Rows[r];
                 StringBuilder line = new StringBuilder();
                 if (marks) line.Append(r == input.Marked ? "> " : "  ");
+                if (cmp != null) line.Append(CompareResult.SideTag(cmp.Side[i]).PadRight(3)).Append("  ");
                 line.Append(st.Time[i] == Store.NoTime ? new string(' ', 23) : Fmt.Time(st.Time[i])).Append("  ");
                 line.Append(Level(st.Sev[i]).PadRight(7)).Append("  ");
                 if (compW > 0)

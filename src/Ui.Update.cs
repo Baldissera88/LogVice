@@ -22,12 +22,12 @@ namespace LogVice
         public static UpdateInfo DemoInfo()
         {
             UpdateInfo r = new UpdateInfo();
-            r.Latest = "2.1.0";
+            r.Latest = "2.2.0";
             r.Newer = true;
-            r.Url = Updates.ReleasesUrl + "/tag/v2.1.0";
-            r.MsiUrl = Updates.ReleasesUrl + "/download/v2.1.0/LogVice.msi";
-            r.ExeUrl = Updates.ReleasesUrl + "/download/v2.1.0/LogVice.exe";
-            r.SumsUrl = Updates.ReleasesUrl + "/download/v2.1.0/SHA256SUMS.txt";
+            r.Url = Updates.ReleasesUrl + "/tag/v2.2.0";
+            r.MsiUrl = Updates.ReleasesUrl + "/download/v2.2.0/LogVice.msi";
+            r.ExeUrl = Updates.ReleasesUrl + "/download/v2.2.0/LogVice.exe";
+            r.SumsUrl = Updates.ReleasesUrl + "/download/v2.2.0/SHA256SUMS.txt";
             r.CheckedUtc = DateTime.UtcNow.AddMinutes(-3);
             r.Notes = "### What's new\n\n- Open a log at a line or a time from the command line.\n- The log list keeps its columns readable in a narrow window.\n- Error codes in a Copy for ticket come with what to do next.\n\n### What changed\n\n- The detail pane scrolls when the window is low.";
             return r;
@@ -120,7 +120,7 @@ namespace LogVice
                 blocked = Updates.Blocked;
                 if (blocked != null) { show(); return; }
                 b.Enabled = false;
-                row.Desc = "Checking GitHub…";
+                row.Desc = "Checking GitHub\u2026";
                 row.Invalidate();
                 Updates.CheckAsync(delegate (UpdateInfo res)
                 {
@@ -183,7 +183,7 @@ namespace LogVice
             Draw.Text(g, Text, Fonts.Small, new Rectangle(x, 0, tw + 2, Height), T.Text2, Draw.Line);
             if (working) return;
             x += tw + Dpi.S(8);
-            Draw.Text(g, "·", Fonts.Small, new Rectangle(x, 0, Dpi.S(10), Height), T.Text3, Draw.Line);
+            Draw.Text(g, "\u00B7", Fonts.Small, new Rectangle(x, 0, Dpi.S(10), Height), T.Text3, Draw.Line);
             Font f = hover ? new Font(Fonts.SmallSemibold, FontStyle.Underline) : Fonts.SmallSemibold;
             try { Draw.Text(g, action, f, new Rectangle(x + Dpi.S(14), 0, Math.Max(0, Width - x - Dpi.S(14)), Height), T.Accent, Draw.Line); }
             finally { if (hover) f.Dispose(); }
@@ -311,12 +311,12 @@ namespace LogVice
             if (a == DialogResult.No) { UpdatesUi.OpenUrl(r.Url); return; }
             if (a != DialogResult.Yes) return;
             installingUpdate = true;
-            if (updateNote != null) updateNote.Say("Downloading LogVice " + r.Latest + "…", null);
+            if (updateNote != null) updateNote.Say("Downloading LogVice " + r.Latest + "\u2026", null);
             string[] reopen = OpenPaths();
             Task.Factory.StartNew(delegate
             {
                 string file = null, err = null;
-                try { file = Updates.Prepare(r, delegate (int pct) { SafeInvoke(delegate { if (updateNote != null) updateNote.Say("Downloading LogVice " + r.Latest + "… " + pct + " %", null); }); }); }
+                try { file = Updates.Prepare(r, delegate (int pct) { SafeInvoke(delegate { if (updateNote != null) updateNote.Say("Downloading LogVice " + r.Latest + "\u2026 " + pct + " %", null); }); }); }
                 catch (Exception ex) { err = ex.Message; }
                 SafeInvoke(delegate
                 {
@@ -325,7 +325,7 @@ namespace LogVice
                     {
                         try
                         {
-                            if (updateNote != null) updateNote.Say("Installing LogVice " + r.Latest + "…", null);
+                            if (updateNote != null) updateNote.Say("Installing LogVice " + r.Latest + "\u2026", null);
                             Telemetry.Count("update_installed");
                             Telemetry.Exit();
                             Updates.Launch(file, reopen);

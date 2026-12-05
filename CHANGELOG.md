@@ -6,7 +6,8 @@ All versions of LogVice, newest first. LogVice was called Trace Lens up to versi
 
 | Version | Highlights | Upgrade |
 |---|---|---|
-| **2.0.3** (latest) | A release is offered only once its files are attached, so Install is always there | Run the MSI, or select Install in the status bar when LogVice says a new version is out. It replaces Trace Lens and any earlier version |
+| **2.1.0** (latest) | Compare two logs, collect the logs of a PC into one zip, an error timeline, bookmarks and notes, export to CSV or an HTML report, and anonymous usage data that is off until you turn it on | Run the MSI, or select Install in the status bar when LogVice says a new version is out. It replaces Trace Lens and any earlier version |
+| 2.0.3 | A release is offered only once its files are attached, so Install is always there | |
 | 2.0.2 | Starts at once even when the recent list has logs on computers that are off | |
 | 2.0.1 | Start-up timing log to find out why LogVice starts slowly on a PC | |
 | 2.0.0 | New look with six themes, Settings, Help and updates like TrackVice, saved sessions with Back and Forward, Copy for ticket, open at a line from the command line, JSON Lines logs | |
@@ -25,6 +26,44 @@ All versions of LogVice, newest first. LogVice was called Trace Lens up to versi
 | 1.1.0 | Windows 11 style with light and dark themes | |
 
 ![LogVice in the Vice theme](docs/images/main-vice.png)
+
+## LogVice 2.1.0
+
+5 December 2026.
+
+| | |
+|---|---|
+| Product code | `{2C868B46-2894-45E7-8AF2-E4E7F2479A98}` |
+| Upgrade code | `{2A8DF866-E6D4-4A44-ABAC-C64CA0D367B3}` (unchanged) |
+| Files | `LogVice.msi`, `LogVice.exe`, `SHA256SUMS.txt` |
+
+LogVice 2.1.0 helps you find what went wrong and hand it on: compare a log that works with one that fails, see where the errors are in time, mark the rows that matter, and collect or export what you found.
+
+### New in 2.1.0
+
+- **Compare two logs**: pick a log from a PC where it works (A) and one from a PC where it fails (B), from **Open > Compare two logs**, or from **Compare with** in the menu of a recent entry. LogVice lines the rows up by their messages and leaves out what always differs between two runs: times, dates, GUIDs, addresses, process and thread numbers, long numbers and temp file names. Exit codes and error numbers stay, because they are the point.
+    - One list shows every row with its side. Rows only in A have a green edge, rows only in B a red edge, and rows in both are plain. The chips **All**, **Only differences**, **Only in A** and **Only in B** choose what shows.
+    - Select a row in both logs to see both original lines in the detail pane. Find works, and Copy for ticket says which side each row is from.
+    - LogVice compares the first 200,000 rows of each log and says so when there are more. **Back to the logs** returns to what you had open.
+- **Collect logs**: **Open > Collect logs**, a button on the start page and in Browse logs copy the logs of this PC, or of another computer through its admin shares, into one zip for a ticket. Choose what to take: ConfigMgr client logs, Intune Management Extension logs, Windows Update traces, CBS and DISM, setup and upgrade logs, task sequence logs, Windows event logs and, on this PC, an MDM diagnostics report. Choose everything or the last 1, 7 or 30 days. Files that are in use are copied as they are. The zip has a folder for each kind and `LogVice-collect.txt`, which says what was collected, what was left out and why. A progress bar and **Cancel** keep the window usable, and **Open the zip in LogVice** opens its logs merged. If some folders need administrator rights, LogVice names them and offers to restart as administrator.
+- **Error timeline**: a thin strip under the counts shows where the errors (red) and warnings (yellow) are in time, for the rows shown now. Point at a bar for the time range and counts, click it to jump to its first error, and drag over bars to show only that time. Esc or **Clear filters** shows all times again. A line marks the time of the selected row. Turn the strip off under Settings > Log list. It is hidden for logs without times.
+- **Bookmarks and notes**: Ctrl+F2 bookmarks the selected rows, and F2 and Shift+F2 go to the next and previous bookmark. **Add note** in the row menu, or Ctrl+Shift+M, adds a note to a row. A bookmark shows as a ribbon in the margin of the list, a note as a bubble, and the detail pane shows the note above the message. The **Bookmarks** box above the list counts them and shows only those rows. Sessions keep bookmarks and notes, and older sessions still open. Copy for ticket and the HTML report include the notes, and **Save > Copy bookmarked rows for ticket** copies only the bookmarked rows.
+- **Export**: **Save > Export rows as CSV** and **Export rows as HTML report** write the rows shown now, after the filters. The CSV is UTF-8 with a header row and ISO times, and opens in Excel. The HTML report is one file with no scripts, made for reading and printing: the logs, the filters, the computer and the time at the top, a table with a coloured edge for each severity, and the error codes found with what they mean at the end. Both write at most 100,000 rows and say so.
+- **Anonymous usage data**: off until you turn it on. When it is on, LogVice sends once a day the version, the Windows build, which features you used and how often, the log formats you opened, and the type of a crash, with a random install ID. Never paths, file names, log text, or computer, user or domain names. The start page asks once. Settings > Data and privacy turns it on or off and **What is sent** shows the exact text of the next message. The policy value `DisableUsageData` = 1 turns it off for everyone and hides the question, and there is no policy that turns it on. It is never sent as SYSTEM, in Windows PE, during Windows setup or the Enrollment Status Page, while a task sequence runs, or from a screenshot run. See [Privacy](docs/GUIDE.md#privacy) in the guide.
+- **Policy template**: `policy/LogVice.admx` and `en-US/LogVice.adml` have the new policy **Turn off usage data**.
+
+### Changed in 2.1.0
+
+- The **From** and **Until** buttons of a time limit show the date as well as the time when the open logs cover more than one day.
+- Bookmark ribbons, note bubbles and the line for the selected row in the timeline have a colour of their own in every theme, so they stand out from the error colour and the text.
+- The margin before the message in the log list is wider, to make room for the bookmark ribbon and the note bubble.
+- Help > Keyboard shortcuts lists the new shortcuts.
+- The README and the guide are rewritten, with new pictures.
+
+### Fixed in 2.1.0
+
+- An exported CSV cell that starts with `=`, `+`, `-` or `@` gets a leading apostrophe, so a spreadsheet does not run it as a formula.
+- The guide no longer repeats the sentences under Browse logs, and has the product code of the current version.
 
 ## LogVice 2.0.3
 
@@ -416,13 +455,14 @@ LogVice needs Windows 10, Windows 11 or Windows Server 2016 or later. It runs on
 
 | Package | How to upgrade from an earlier version |
 | --- | --- |
-| LogVice.msi | Run the 2.0.3 MSI. It replaces Trace Lens or an earlier LogVice in place, with no uninstall needed |
+| LogVice.msi | Run the 2.1.0 MSI. It replaces Trace Lens or an earlier LogVice in place, with no uninstall needed |
 | LogVice.exe (portable) | Delete TraceLens.exe and use LogVice.exe. Your settings are copied on first start |
 
 | MSI setting | Value |
 | --- | --- |
 | Install command | `msiexec /i LogVice.msi /qn` |
-| Uninstall command | `msiexec /x {8FCC9B1E-38D7-4F37-8837-BABB53695AF3} /qn` |
+| Uninstall command | `msiexec /x {2C868B46-2894-45E7-8AF2-E4E7F2479A98} /qn` |
+| Product code (2.1.0) | `{2C868B46-2894-45E7-8AF2-E4E7F2479A98}` |
 | Product code (2.0.3) | `{8FCC9B1E-38D7-4F37-8837-BABB53695AF3}` |
 | Product code (2.0.2) | `{BF7D840B-7789-4B37-AAE5-B0B1A78380EE}` |
 | Product code (2.0.1) | `{0EF13C5B-E19D-44F6-940C-94D37FB65E1A}` |
@@ -447,7 +487,7 @@ LogVice needs Windows 10, Windows 11 or Windows Server 2016 or later. It runs on
 | Install context | System, per machine |
 | Restart | Not needed |
 
-In Intune or ConfigMgr, add 2.0.3 as a new app that supersedes the earlier version and detects the new product code. Devices then upgrade without an uninstall step.
+In Intune or ConfigMgr, add 2.1.0 as a new app that supersedes the earlier version and detects the new product code. Devices then upgrade without an uninstall step.
 
 ## Known limitations
 

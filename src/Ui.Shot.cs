@@ -122,6 +122,12 @@ namespace LogVice
             }
             else if (page == "welcome-usage") { ShotWelcomeData(); ShowWelcome(); }
             else if (page == "usage") ShowShotPage(ShotUsage(), true);
+            else if (page == "compare") ShotCompare();
+            else if (page == "compare-form")
+            {
+                CompareForm.DemoMode = true;
+                ShowShotPage(new CompareForm(theme, null, null, null), true);
+            }
             else if (page == "collect" || page == "collect-done")
             {
                 CollectForm.DemoMode = true;

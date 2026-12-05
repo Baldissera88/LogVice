@@ -978,7 +978,7 @@ namespace LogVice
             int[] xs = { c.Name, c.Mod, c.Size };
             for (int k = 0; k < 3; k++)
             {
-                string h = heads[k] + (sortCol == k ? (sortDesc ? "  ↓" : "  ↑") : "");
+                string h = heads[k] + (sortCol == k ? (sortDesc ? "  \u2193" : "  \u2191") : "");
                 TextFormatFlags f = Draw.Line | (k == 2 ? TextFormatFlags.Right : TextFormatFlags.Left);
                 int w = k == 0 ? c.NameW : k == 1 ? Dpi.S(190) : Dpi.S(90);
                 Draw.Text(g, h, Fonts.SmallSemibold, new Rectangle(xs[k] + Dpi.S(8), 0, w - Dpi.S(16), HeadH), sortCol == k ? theme.Text : theme.Text2, f);

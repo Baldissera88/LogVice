@@ -18,6 +18,9 @@ namespace LogVice
         // surface instead, see HoverTint below.
         public int Hover, Pressed, Field, FieldStroke;
         public int ErrBg, ErrFg, WarnBg, WarnFg, OkFg, Zebra, Header;
+        // The colour of bookmarks, notes and the line of the selected row in the error timeline. It differs from the
+        // error colour, the text and the accent in every theme, so it stands out on a row and on a bar.
+        public int Marker;
         // Used by the log list and the text fields: the focused field, the line under a field, the find match
         // and the text on it, the scroll thumb and its alpha, the glow behind the start page title, and the
         // translucent tint of a hovered or pressed control (tint colour and alpha 0-255).
@@ -67,6 +70,7 @@ namespace LogVice
         {
             Palette t = new Palette();
             t.Name = "Light";
+            t.Marker = 0x005FB8;
             t.Bg = 0xEEF1F6;
             t.Card = 0xFFFFFF;
             t.CardAlt = 0xF5F7FA;
@@ -108,6 +112,7 @@ namespace LogVice
         {
             Palette t = new Palette();
             t.Name = "Dark";
+            t.Marker = 0x60CDFF;
             t.IsDark = true;
             t.Bg = 0x191B20;
             t.Card = 0x24272D;
@@ -149,6 +154,7 @@ namespace LogVice
         {
             Palette t = new Palette();
             t.Name = "Vice";
+            t.Marker = 0x6CB6FF;
             t.IsDark = true;
             t.Bg = 0x120D26;
             t.Card = 0x1C1535;
@@ -192,6 +198,7 @@ namespace LogVice
         {
             Palette t = new Palette();
             t.Name = "Terminal";
+            t.Marker = 0xD66BFF;
             t.IsDark = true;
             t.Corners = 0f;
             t.MonoNumbers = true;
@@ -236,6 +243,7 @@ namespace LogVice
         {
             Palette t = new Palette();
             t.Name = "Amber";
+            t.Marker = 0x6EC3FF;
             t.IsDark = true;
             t.Corners = 0f;
             t.MonoNumbers = true;
@@ -280,6 +288,7 @@ namespace LogVice
         {
             Palette t = new Palette();
             t.Name = "Synthwave";
+            t.Marker = 0x2DE2FF;
             t.IsDark = true;
             t.Bg = 0x170A2B;
             t.Card = 0x22103D;
@@ -328,6 +337,13 @@ namespace LogVice
         {
             int x = (a >> shift) & 0xFF, y = (b >> shift) & 0xFF;
             return (int)Math.Round(x + (y - x) * t);
+        }
+
+        // The distance of two colours in RGB, 0 to about 441.
+        public static double Distance(int a, int b)
+        {
+            int dr = ((a >> 16) & 0xFF) - ((b >> 16) & 0xFF), dg = ((a >> 8) & 0xFF) - ((b >> 8) & 0xFF), db = (a & 0xFF) - (b & 0xFF);
+            return Math.Sqrt(dr * dr + dg * dg + db * db);
         }
 
         // WCAG relative luminance and contrast ratio.

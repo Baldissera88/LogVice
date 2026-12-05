@@ -13,6 +13,28 @@ namespace LogVice
             return t == Store.NoTime ? "" : new DateTime(t).ToString("yyyy-MM-dd HH:mm:ss.fff", CultureInfo.InvariantCulture);
         }
 
+        // The time of a From or Until limit: with its date when the rows cover more than one day, else the time alone.
+        public static string LimitLabel(long ticks, bool withDate)
+        {
+            string label = Time(ticks);
+            if (label.Length < 19) return label;
+            return withDate ? label.Substring(0, 19) : label.Substring(11, 8);
+        }
+
+        // True when the rows with a time are not all on one day.
+        public static bool SpansDays(long[] times, int count)
+        {
+            long lo = long.MaxValue, hi = long.MinValue;
+            for (int i = 0; i < count && i < times.Length; i++)
+            {
+                long v = times[i];
+                if (v == Store.NoTime) continue;
+                if (v < lo) lo = v;
+                if (v > hi) hi = v;
+            }
+            return lo != long.MaxValue && new DateTime(lo).Date != new DateTime(hi).Date;
+        }
+
         public static string Size(long b)
         {
             if (b < 1048576) return (b / 1024.0).ToString("0.0", CultureInfo.InvariantCulture) + " KB";
@@ -49,7 +71,7 @@ namespace LogVice
             string s = nl >= 0 ? m.Substring(0, nl).TrimEnd('\r') : m;
             if (s.IndexOf('\t') >= 0) s = s.Replace("\t", "    ");
             if (s.Length > 400) s = s.Substring(0, 400);
-            if (nl >= 0 && !fields) s += "  ↵";
+            if (nl >= 0 && !fields) s += "  \u21B5";
             return s;
         }
     }
@@ -62,6 +84,8 @@ namespace LogVice
         public bool MultiFile;
         public bool ShowLines = true;
         public byte[] Marks;
+        // The compare view: which side each row is from. Null when two logs are not compared.
+        public CompareResult Cmp;
         // Bookmarks and notes of the open logs, drawn in the gutter next to the severity icon.
         public Bookmarks Bm;
         public HighlightRule[] MarkRules = new HighlightRule[0];
@@ -369,7 +393,7 @@ namespace LogVice
             Draw.Text(g, "Component", f, new Rectangle(c.Comp + pad, 0, c.W[0] - pad * 2, headH), fg, Draw.Line);
             Draw.Text(g, c.W[1] < TimeFull ? "Time" : "Date / time", f, new Rectangle(c.Time + pad, 0, c.W[1] - pad * 2, headH), fg, Draw.Line);
             Draw.Text(g, "Thread", f, new Rectangle(c.Thr + pad, 0, c.W[2] - pad * 2, headH), fg, Draw.Line | TextFormatFlags.Right);
-            if (MultiFile) Draw.Text(g, "Log file", f, new Rectangle(c.File + pad, 0, c.W[3] - pad * 2, headH), fg, Draw.Line);
+            if (MultiFile) Draw.Text(g, Cmp != null ? "Side" : "Log file", f, new Rectangle(c.File + pad, 0, c.W[3] - pad * 2, headH), fg, Draw.Line);
             using (Pen p = new Pen(theme.Divider))
             {
                 g.DrawLine(p, Dpi.S(8), headH - 1, Width - Dpi.S(8), headH - 1);
@@ -388,8 +412,10 @@ namespace LogVice
             if (bg != theme.Card)
                 using (SolidBrush b = new SolidBrush(bg)) g.FillRectangle(b, 1, y, Width - 2, rowH);
             Color bar = hr != null ? hr.Color : sv == 3 ? theme.ErrFg : sv == 2 ? theme.WarnFg : Color.Empty;
+            byte side = Cmp != null && i < Cmp.Side.Length ? Cmp.Side[i] : LogCompare.Both;
+            if (Cmp != null) bar = side == LogCompare.OnlyA ? theme.OkFg : side == LogCompare.OnlyB ? theme.ErrFg : Color.Empty;
             if (bar != Color.Empty)
-                using (SolidBrush b = new SolidBrush(bar)) g.FillRectangle(b, 1, y, Dpi.S(3), rowH);
+                using (SolidBrush b = new SolidBrush(bar)) g.FillRectangle(b, 1, y, Dpi.S(Cmp != null ? 4 : 3), rowH);
             bool inSel = cur >= 0 && p >= lo && p <= hi;
             Color rowBg = bg;
             RectangleF pill = new RectangleF(Dpi.S(4), y + 1, Width - Dpi.S(8), rowH - 2);
@@ -450,7 +476,8 @@ namespace LogVice
             }
             int th = Data.Thread[i];
             if (th >= 0) Draw.Text(g, th.ToString(CultureInfo.InvariantCulture), Fonts.Mono, new Rectangle(c.Thr + pad, y, c.W[2] - pad * 2, rowH), theme.Text2, Draw.Line | TextFormatFlags.Right);
-            if (MultiFile) Draw.Text(g, Data.Sources[Data.Src[i]].Name, Fonts.Ui, new Rectangle(c.File + pad, y, c.W[3] - pad * 2, rowH), theme.Text2, Draw.Line);
+            if (Cmp != null) Draw.Text(g, CompareResult.SideName(side), Fonts.Ui, new Rectangle(c.File + pad, y, c.W[3] - pad * 2, rowH), side == LogCompare.OnlyA ? theme.OkFg : side == LogCompare.OnlyB ? theme.ErrFg : theme.Text2, Draw.Line);
+            else if (MultiFile) Draw.Text(g, Data.Sources[Data.Src[i]].Name, Fonts.Ui, new Rectangle(c.File + pad, y, c.W[3] - pad * 2, rowH), theme.Text2, Draw.Line);
         }
 
         // A bookmark is a ribbon. A bookmark with a note is a speech bubble.
@@ -458,15 +485,15 @@ namespace LogVice
         {
             System.Drawing.Drawing2D.SmoothingMode old = g.SmoothingMode;
             g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
-            using (SolidBrush b = new SolidBrush(theme.Accent))
+            using (SolidBrush b = new SolidBrush(theme.Marker))
             {
                 if (note)
                 {
                     float w = Dpi.F(10), h = Dpi.F(8);
                     float ty = y + (rowH - h - Dpi.F(2)) / 2f;
-                    Draw.Fill(g, new RectangleF(x, ty, w, h), Dpi.F(2), theme.Accent);
+                    Draw.Fill(g, new RectangleF(x, ty, w, h), Dpi.F(2), theme.Marker);
                     g.FillPolygon(b, new PointF[] { new PointF(x + Dpi.F(2), ty + h - 0.5f), new PointF(x + Dpi.F(2), ty + h + Dpi.F(2.5f)), new PointF(x + Dpi.F(5), ty + h - 0.5f) });
-                    using (Pen p = new Pen(theme.OnAccent, Math.Max(1f, Dpi.F(1f))))
+                    using (Pen p = new Pen(theme.Card, Math.Max(1f, Dpi.F(1f))))
                     {
                         g.DrawLine(p, x + Dpi.F(2), ty + Dpi.F(2.5f), x + w - Dpi.F(2), ty + Dpi.F(2.5f));
                         g.DrawLine(p, x + Dpi.F(2), ty + Dpi.F(5), x + w - Dpi.F(4), ty + Dpi.F(5));
