@@ -458,7 +458,7 @@ Once a day at start, LogVice asks GitHub (`api.github.com`) for its latest relea
 3. It runs the file only if its SHA-256 checksum matches. A small **Updating LogVice** window shows each step, and LogVice opens again with your logs.
 4. **What's new** shows what changed.
 
-**Settings > Updates** turns the check on or off and has **Check now**. Both calls use the Windows proxy settings. Pre-releases are not offered. There is no check, and no install, when LogVice runs as SYSTEM, in Windows PE, during Windows setup or the Autopilot enrollment status page, while a task sequence runs, or with `--shot`.
+**Settings > Updates** turns the check on or off and has **Check now**. Both calls use the Windows proxy settings. Pre-releases are not offered. There is no check, and no install, when LogVice runs as SYSTEM, in Windows PE, during Windows setup or the Autopilot Enrollment Status Page, while a task sequence runs, or with `--shot`.
 
 ### Deploy with Intune or ConfigMgr
 

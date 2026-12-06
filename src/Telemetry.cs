@@ -809,7 +809,7 @@ namespace LogVice
         public const string What = "Once a day LogVice sends the version, the Windows build, which features you used and how often, the log formats you opened, and the type of a crash. Never paths, file names, log text, or computer, user or domain names.";
         public const string Off = "You can turn it off at any time in Settings > Data and privacy.";
         public const string Question = Why + " " + What + " " + Off;
-        public const string Setting = "Helps decide what comes next in LogVice: how many people use it, on which versions and Windows builds, and which features matter most. Nothing that identifies you, your PC, your organisation or your logs.";
+        public const string Setting = "Helps decide what comes next in LogVice: how many people use it, on which versions and Windows builds, and which features matter most. Nothing that identifies you, your PC, your organization or your logs.";
         public const string SettingMore = What + " It is off until you turn it on. Administrators can turn it off for everyone with the DWORD DisableUsageData = 1 under HKLM\\SOFTWARE\\Policies\\LogVice. Never on the command line for screenshots, as SYSTEM, in Windows PE, during Windows setup or the ESP, or while a task sequence runs.";
         public const string Short = "Usage data is off until you turn it on under Settings > Data and privacy. Then LogVice sends the version, the Windows build, which features you used and the type of a crash, once a day, to the author of LogVice. Never paths, file names, log text or names of computers, users or domains.";
     }

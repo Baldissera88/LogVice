@@ -79,7 +79,7 @@ PublisherSupportUrl: https://github.com/$repo/issues
 Author: Daniel L. Baldissera
 PackageName: LogVice
 PackageUrl: https://github.com/$repo
-License: MIT
+License: Vice Tools License (free to use)
 LicenseUrl: https://github.com/$repo/blob/main/LICENSE
 Copyright: Copyright (c) 2026 Daniel L. Baldissera
 ShortDescription: Log viewer for ConfigMgr, Intune and Windows logs, in the spirit of CMTrace.

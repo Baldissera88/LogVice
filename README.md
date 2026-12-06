@@ -14,13 +14,13 @@
   <img alt="Windows 10, 11 and Server 2016 or later" src="https://img.shields.io/badge/Windows-10%20%7C%2011%20%7C%20Server%202016%2B-0078d4">
   <img alt=".NET Framework 4.8 included in Windows" src="https://img.shields.io/badge/.NET%20Framework-4.8%20(in%20Windows)-512bd4">
   <img alt="No dependencies" src="https://img.shields.io/badge/dependencies-none-0f7b0f">
-  <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-6b4fbb"></a>
+  <a href="LICENSE"><img alt="Vice Tools License" src="https://img.shields.io/badge/license-Vice%20Tools%20License-6b4fbb"></a>
 </p>
 
 
 ![LogVice showing demo logs of a made-up laptop, merged by time](docs/images/main-vice.png)
 
-LogVice is a log viewer for endpoint admins. It opens ConfigMgr and Intune logs the way CMTrace does, and also Windows logs, event logs and JSON Lines logs. It is one small exe that reads your logs without changing them, and it is free and open source under the MIT license.
+LogVice is a log viewer for endpoint admins. It opens ConfigMgr and Intune logs the way CMTrace does, and also Windows logs, event logs and JSON Lines logs. It is one small exe that reads your logs without changing them, and it is free to use.
 
 ## What you can do
 
@@ -173,11 +173,13 @@ See [CHANGELOG.md](CHANGELOG.md) for every version.
 
 ## Contributing
 
-Bug reports, log samples that do not parse well, and ideas are welcome in [Issues](../../issues). Remove computer names, user names and other private data from logs before you attach them. Pull requests are welcome too. Please keep to C# 5 and the .NET Framework 4.5 API level, so the same exe keeps running on the .NET Framework 4.6.2, 4.8 and 4.8.1 built into supported Windows versions.
+Bug reports, log samples that do not parse well, and ideas are welcome in [Issues](../../issues). Remove computer names, user names and other private data from logs before you attach them. Code changes are not taken as pull requests; describe the change in an issue instead.
 
 ## License
 
-LogVice is released under the [MIT license](LICENSE). You may use, change and share it freely, also at work and for customers.
+LogVice is free to use, also at work and for customers, under the [Vice Tools License](LICENSE). The source code is public so you can see what LogVice does, but it may not be copied, changed or shared without permission. Versions up to 2.1.0 keep the MIT license they were released with.
+
+For other uses or questions, write to [dbal.itx@gmail.com](mailto:dbal.itx@gmail.com).
 
 ## Author
 

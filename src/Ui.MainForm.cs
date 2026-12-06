@@ -15,7 +15,7 @@ namespace LogVice
     {
         const string HelpText = "Select a row to see the full entry. Error codes in the message are links to Error lookup.\r\n\r\n" +
             "Ctrl+O  open logs          Ctrl+Shift+O  merge in\r\n" +
-            "Ctrl+B  browse logs        Ctrl+,         settings and about\r\n" +
+            "Ctrl+B  browse logs        Ctrl+,         settings\r\n" +
             "Ctrl+F  find               F3 / Shift+F3  next / previous match\r\n" +
             "F8      next error         Shift+F8       previous error\r\n" +
             "F7      next highlight     Shift+F7       previous highlight\r\n" +
