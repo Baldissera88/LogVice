@@ -78,6 +78,7 @@ namespace LogVice
         {
             "starts", "open_cmtrace", "open_smstrace", "open_cbs", "open_etl", "open_event", "open_json", "open_plain",
             "open_merged", "open_remote", "browse", "follow", "session_saved", "session_opened", "nav", "ticket_copy",
+            "names_signin", "names_lookup", "watch_open", "watch_alert", "watch_goto",
             "error_lookup", "find", "filter", "highlight_edit", "live_on", "settings", "update_installed", "demo",
             "findings_open", "finding_rows", "finding_first", "view_open", "view_save", "view_manage", "view_import", "view_export",
             "export_csv", "export_html", "bookmark", "note", "timeline_click", "timeline_drag", "collect_logs", "compare"

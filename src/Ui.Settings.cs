@@ -268,13 +268,13 @@ namespace LogVice
     }
 
     // Settings: a list of subjects on the left, one page on the right, and a search box over all of them.
-    public sealed class SettingsDialog : PageForm
+    public sealed partial class SettingsDialog : PageForm
     {
         public event EventHandler SettingsChanged, FoldersChanged, RecentCleared, HighlightsChanged, ElevateRequested, BrowseRequested, WhatsNewRequested;
         // Off for screenshots, so the subject shown is not saved.
         public static bool RememberPage = true;
 
-        static readonly Glyph[] PageGlyphs = { Glyph.Gear, Glyph.Rows, Glyph.File, Glyph.Highlight, Glyph.Folder, Glyph.Reload, Glyph.Shield };
+        static readonly Glyph[] PageGlyphs = { Glyph.Gear, Glyph.Rows, Glyph.File, Glyph.Highlight, Glyph.Folder, Glyph.Text, Glyph.Watch, Glyph.Reload, Glyph.Shield };
 
         readonly ISettingStore store = new PrefsSettingStore();
         readonly SubjectList subjects;
@@ -460,6 +460,8 @@ namespace LogVice
                 case SettingsCatalog.Reading: BuildReading(l); break;
                 case SettingsCatalog.Highlights: BuildHighlights(l); break;
                 case SettingsCatalog.Folders: BuildFolders(l); break;
+                case SettingsCatalog.Names: BuildNames(l); break;
+                case SettingsCatalog.Watch: BuildWatch(l); break;
                 case SettingsCatalog.Updates: BuildUpdates(l); break;
                 case SettingsCatalog.Data: BuildData(l); break;
             }

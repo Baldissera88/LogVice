@@ -574,7 +574,7 @@ namespace LogVice
                     };
                     Cm(f, t, c, th, 1, idle[i % idle.Length]);
                 }
-                Cm(f, 1900, c, th, 2, "[Win32App] Policy " + Guid(13) + " could not be downloaded in 30 seconds. The next check-in will try again.");
+                Cm(f, 1900, c, th, 2, "[Win32App] Policy " + DemoNames.Fixed(13, Guid(13)) + " could not be downloaded in 30 seconds. The next check-in will try again.");
                 Cm(f, 5470, c, th, 2, "[StatusService] The local reporting store is " + (62 + rnd.Next(9)) + "% full. Old entries will be removed.");
             }
 
@@ -650,7 +650,7 @@ namespace LogVice
                 const string f = "AgentExecutor.log";
                 const string c = "AgentExecutor";
                 int th = 6012;
-                string s1 = Guid(15), s2 = Guid(16);
+                string s1 = DemoNames.Fixed(15, Guid(15)), s2 = DemoNames.Fixed(16, Guid(16));
                 double t = 410;
                 Cm(f, t, c, th, 1, "Adding argument powershell with value C:\\Program Files (x86)\\Microsoft Intune Management Extension\\Policies\\Scripts\\" + s1 + ".ps1 to the named argument list.");
                 Cm(f, t += 0.4, c, th, 1, "Running script Map-NetworkDrives.ps1 as the system account, execution policy Bypass");
@@ -669,7 +669,7 @@ namespace LogVice
                 Cm("IntuneManagementExtension.log", t + 0.6, "IntuneManagementExtension", 7120, 1, "[HealthScripts] Result for policy " + s2 + " reported: remediated");
                 // A script that fails.
                 t = 3710;
-                string s3 = Guid(17);
+                string s3 = DemoNames.Fixed(17, Guid(17));
                 Cm(f, t, c, th, 1, "Adding argument powershell with value C:\\Program Files (x86)\\Microsoft Intune Management Extension\\Policies\\Scripts\\" + s3 + ".ps1 to the named argument list.");
                 Cm(f, t += 0.4, c, th, 1, "Running script Set-BitLockerPolicy.ps1 as the system account, execution policy Bypass");
                 Cm(f, t += 2.5, c, th, 3, "Script error: Access is denied. (Exception from HRESULT: 0x80070005 (E_ACCESSDENIED))\r\nAt Set-BitLockerPolicy.ps1:14 char:5\r\n+     Set-ItemProperty -Path $key -Name RecoveryKey -Value 1\r\n+     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~");

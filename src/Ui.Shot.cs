@@ -143,6 +143,8 @@ namespace LogVice
             else if (page == "bookmarks") ShotBookmarks();
             else if (page == "findings" || page == "findings-rows") ShotFindings(page == "findings-rows");
             else if (page != null && page.StartsWith("views")) ShotViews(page);
+            else if (page == "watch") ShotWatch();
+            else if (page == "signin") ShowShotPage(new SignInForm(theme, null, true), true);
             else if (page == "save-menu") SaveMenu().Show(bSave, new Point(0, bSave.Height));
             else if (page == "export-html" || page == "export-csv")
             {

@@ -450,7 +450,7 @@ namespace LogVice
                 int ln = i < Data.Line.Length ? Data.Line[i] : 0;
                 if (ln > 0) Draw.Text(g, ln.ToString(CultureInfo.InvariantCulture), Fonts.Mono, new Rectangle(c.Line, y, c.LineW - Dpi.S(4), rowH), theme.Text3, Draw.Line | TextFormatFlags.Right);
             }
-            string msg = Fmt.Display(Data.Msg[i], Data.Sources[Data.Src[i]].Format == JsonLogs.Id);
+            string msg = IdNames.Display(Fmt.Display(Data.Msg[i], Data.Sources[Data.Src[i]].Format == JsonLogs.Id));
             Rectangle mr = new Rectangle(c.Msg + pad, y, c.MsgW - pad * 2, rowH);
             bool hit = Hits != null && Highlight != null && i < Hits.Length && Hits[i] != 0;
             if (hit) PaintHighlighted(g, Draw.Ellipsis(msg, Fonts.Mono, mr.Width), mr);

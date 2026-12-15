@@ -46,11 +46,12 @@ namespace LogVice
     {
         public const string Back = "Back", Forward = "Forward", Start = "Start", Open = "Open", Browse = "Browse", Follow = "Follow",
             Live = "Live", Views = "Views", Save = "Save", Stop = "Stop", Reload = "Reload", Lookup = "Lookup", Theme = "Theme", Settings = "Settings", Help = "Help";
+        public const string Watch = "Watch";
 
-        public static readonly string[] Order = { Back, Forward, Start, Open, Views, Browse, Follow, Live, Save, Stop, Reload, Lookup, Theme, Settings, Help };
+        public static readonly string[] Order = { Back, Forward, Start, Open, Views, Browse, Follow, Live, Watch, Save, Stop, Reload, Lookup, Theme, Settings, Help };
 
         // The first to fold first. Back, Forward, Start, Open, Settings, Help and Stop always stay.
-        public static readonly string[] FoldOrder = { Reload, Lookup, Follow, Save, Browse, Live, Views, Theme };
+        public static readonly string[] FoldOrder = { Reload, Lookup, Follow, Save, Browse, Watch, Live, Views, Theme };
 
         // names and widths run in step: the buttons that are shown, with their margins. Returns the names that fold, first to go first.
         public static List<string> Folded(string[] names, int[] widths, int moreWidth, int room)

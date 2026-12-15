@@ -190,6 +190,8 @@ namespace LogVice
         public string View;
         // --errors: only errors and warnings.
         public bool Errors;
+        // --watch: open the logs, start watching and keep the window minimised.
+        public bool Watch;
         // Options that were ignored, each with the reason. The window says so in its status bar.
         public readonly List<string> Ignored = new List<string>();
 
@@ -240,6 +242,7 @@ namespace LogVice
                 if (low == "--demo") o.Demo = true;
                 else if (low == "--timing") { }
                 else if (low == "--errors") o.Errors = true;
+                else if (low == "--watch") o.Watch = true;
                 else if (low == "--shot" && more) o.Shot = args[++i];
                 else if (low == "--theme" && more) o.Theme = args[++i];
                 else if (low == "--page" && more) o.Page = args[++i];

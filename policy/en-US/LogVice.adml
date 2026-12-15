@@ -7,6 +7,7 @@
       <string id="LogVice">LogVice</string>
       <string id="SUPPORTED_LogVice_1_5">LogVice 1.5.0 or later</string>
       <string id="SUPPORTED_LogVice_2_1">LogVice 2.1.0 or later</string>
+      <string id="SUPPORTED_LogVice_2_2">LogVice 2.2.0 or later</string>
       <string id="DisableUpdateCheck">Turn off the update check</string>
       <string id="DisableUpdateCheck_Help">LogVice checks GitHub once a day for a newer version and says so in the status bar when one is available. From version 1.5.2 the user can install the new version from LogVice: it downloads it from GitHub, checks it against the release's SHA-256 checksums and runs it. It sends nothing about the user or the logs.
 
@@ -19,6 +20,27 @@ If you disable or do not configure this policy, users can turn the check on or o
 If you enable this policy, LogVice does not count or send usage data, does not ask the user about it, and the user cannot turn it on. Settings says that your organization has turned it off.
 
 If you disable or do not configure this policy, usage data stays off until the user turns it on. There is no policy that turns it on for users.</string>
+      <string id="DisableGraphSignIn">Turn off names from Intune</string>
+      <string id="DisableGraphSignIn_Help">From version 2.2.0, a user can sign in to Microsoft Entra ID under Settings > Intune names, so that LogVice shows the name of an app, script, policy or group next to the ID in Intune logs. The sign-in is read only. LogVice sends only IDs to Microsoft Graph, never log text, and asks for the permissions DeviceManagementApps.Read.All, DeviceManagementConfiguration.Read.All, DeviceManagementScripts.Read.All and Group.Read.All.
+
+If you enable this policy, LogVice does not offer the sign-in and does not ask Microsoft Graph for names. Names that the logs themselves contain are still shown.
+
+If you disable or do not configure this policy, users can sign in under Settings > Intune names.</string>
+      <string id="GraphClientId">Client ID for the sign-in to Intune</string>
+      <string id="GraphClientId_Help">By default LogVice signs in to Microsoft Graph with the Microsoft Graph Command Line Tools app (client ID 14d82eec-204b-4c2f-b7e8-296a70dab67e). Use this policy to make LogVice sign in with an app registration of your own organization instead.
+
+The app needs the delegated permissions DeviceManagementApps.Read.All, DeviceManagementConfiguration.Read.All, DeviceManagementScripts.Read.All and Group.Read.All, the redirect address http://localhost under Mobile and desktop applications, and public client flows turned on.
+
+If you enable this policy, LogVice uses this client ID, and the client ID that users can set under Settings > Intune names is not used. The value must be an ID such as 00000000-0000-0000-0000-000000000000; anything else is ignored.
+
+If you disable or do not configure this policy, users can set their own client ID, and otherwise LogVice uses the Microsoft Graph Command Line Tools app.</string>
     </stringTable>
+    <presentationTable>
+      <presentation id="GraphClientId">
+        <textBox refId="GraphClientId">
+          <label>Client ID</label>
+        </textBox>
+      </presentation>
+    </presentationTable>
   </resources>
 </policyDefinitionResources>
