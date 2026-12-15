@@ -94,6 +94,7 @@ namespace LogVice
     {
         public const string General = "general", List = "list", Reading = "reading", Highlights = "highlights",
             Folders = "folders", Updates = "updates", Data = "data";
+        public const string Names = "names", Watch = "watch";
 
         // The subject Settings opened on last.
         public const string LastPagePref = "SettingsPage";
@@ -105,6 +106,8 @@ namespace LogVice
             P(Reading, "Reading", "How LogVice opens logs and which rights it uses."),
             P(Highlights, "Highlights", "Rules that colour rows by their message or component."),
             P(Folders, "Folders", "Where LogVice looks for logs."),
+            P(Names, "Intune names", "Names for the IDs in Intune logs."),
+            P(Watch, "Watch", "The Watch window and its alerts."),
             P(Updates, "Updates", "The version you have and the newest one on GitHub."),
             P(Data, "Data and privacy", "What LogVice keeps on this PC and what it sends."),
         };
@@ -152,6 +155,29 @@ namespace LogVice
                 "browse discover locations client ccm intune"),
             D("addfolder", Folders, "Add a folder", "Add your own log folder. It appears on the start page and in Browse logs.",
                 "For example a share with collected logs. Removing a folder here does not change the folder.", "custom share path remove", "Folders", null),
+
+            // Intune names
+            D("namesshow", Names, "Show names next to IDs", "Show the name of an app, script, policy or group next to its ID in the log list, and list the IDs of an entry in the detail pane.",
+                "Names come from the logs themselves, from the names saved on this PC and from Intune once you have signed in. Find and Filter match the names too.",
+                "id guid name app script policy remediation group intune chip", IdNames.ShowPref, "1"),
+            D("namesaccount", Names, "Intune account", "Sign in to ask Intune for the names of the IDs. The sign-in is read only and is not saved.",
+                "LogVice asks for read-only permissions for apps, scripts, configuration and groups. Only IDs are sent to Microsoft Graph, never log text. The sign-in stays in memory until LogVice closes. Administrators can hide this with the DWORD DisableGraphSignIn = 1 under HKLM\\SOFTWARE\\Policies\\LogVice.",
+                "sign in sign out entra microsoft graph account login user"),
+            D("namestenant", Names, "Tenant", "The tenant whose saved names are used.", "Names are saved for each tenant on its own.", "entra directory organization tid"),
+            D("namesrefresh", Names, "Refresh names", "Read the names again from Intune.", "LogVice reads the lists of apps, scripts, remediations, profiles, policies and groups with their names only, for the IDs in the open logs.", "update reload graph lookup"),
+            D("namescache", Names, "Clear the cache", "Remove the names saved on this PC.", "Saved names are kept for 7 days in %LOCALAPPDATA%\\LogVice\\names.json, for each tenant.", "delete forget remove names.json local"),
+            D("namesclient", Names, "Client ID", "The app registration LogVice signs in with. Empty uses the Microsoft Graph Command Line Tools app.",
+                "Your own app needs the delegated permissions DeviceManagementApps.Read.All, DeviceManagementConfiguration.Read.All, DeviceManagementScripts.Read.All and Group.Read.All, the redirect address http://localhost under Mobile and desktop applications, and public client flows turned on. Administrators can set it for everyone with the value GraphClientId under HKLM\\SOFTWARE\\Policies\\LogVice, which takes the place of this one.",
+                "app registration application id graph policy", SignInConfig.ClientIdPref, null),
+
+            // Watch
+            D("watcherrors", Watch, "Alert on errors", "Show a Windows notification when a new error row arrives while LogVice watches.",
+                "At most one notification in 10 seconds, with the log name and the start of the message, and \"and N more\" for the ones held back. Click it to open LogVice at that row.", "notification balloon toast tray new row", "WatchErrors", "1"),
+            D("watchwarnings", Watch, "Alert on warnings", "Also show a notification for a new warning row.", null, "notification balloon toast tray", "WatchWarnings", "0"),
+            D("watchhighlights", Watch, "Alert on highlight matches", "Also show a notification when a new row matches a highlight rule.", "Rules are set under Highlights.", "notification balloon toast rule colour", "WatchHighlights", "0"),
+            D("watchsound", Watch, "Play a sound with an alert", "Play the Windows notification sound when an alert is shown.", null, "audio beep ding", "WatchSound", "0"),
+            D("watchrows", Watch, "Rows in the Watch window", "How many of the newest rows the window shows, from 3 to 20.", "A small window shows fewer when they do not fit.", "lines size height window", "WatchRows", "8"),
+            D("watchtray", Watch, "Start minimised to the tray", "With --watch, hide the LogVice window and keep only the icon in the notification area.", "Click the icon to show LogVice. Without this, the window starts minimised in the taskbar.", "command line startup hidden notification area", "WatchTray", "0"),
 
             // Updates
             D("updatecheck", Updates, "Check for updates", "Once a day at start, LogVice asks GitHub for the latest version.",

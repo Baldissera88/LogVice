@@ -90,9 +90,9 @@ namespace LogVice
                     continue;
                 }
                 ToolStripMenuItem mi = Menus.Add(m, text, delegate { button.PerformClick(); });
-                mi.Checked = b.Checked && b.Name == HeaderFold.Live;
+                mi.Checked = b.Checked && (b.Name == HeaderFold.Live || b.Name == HeaderFold.Watch);
                 mi.Enabled = b.Enabled;
-                if (b.Name == HeaderFold.Live) m.ShowCheckMargin = true;
+                if (b.Name == HeaderFold.Live || b.Name == HeaderFold.Watch) m.ShowCheckMargin = true;
                 if (!string.IsNullOrEmpty(tip)) mi.ToolTipText = tip;
             }
             return m;

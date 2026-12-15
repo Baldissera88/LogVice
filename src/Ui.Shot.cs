@@ -141,6 +141,8 @@ namespace LogVice
                 if (timeline.RangeForShot(0.30, 0.46, out from, out to)) LimitTime(from, to);
             }
             else if (page == "bookmarks") ShotBookmarks();
+            else if (page == "watch") ShotWatch();
+            else if (page == "signin") ShowShotPage(new SignInForm(theme, null, true), true);
             else if (page == "save-menu") SaveMenu().Show(bSave, new Point(0, bSave.Height));
             else if (page == "export-html" || page == "export-csv")
             {

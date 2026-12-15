@@ -78,7 +78,7 @@ namespace LogVice
         static readonly Regex RxDt = new Regex("App DT \"([^\"]+)\" ApplicationDeliveryType - (ScopeId_[^/\\s]+/DeploymentType_[0-9A-Fa-f-]{36}), Revision - (\\d+)", RegexOptions.Compiled);
         static readonly Regex RxUpdate = new Regex(@"Update \((Site_[^/\s]+/SUM_([0-9A-Fa-f-]{36}))\) Name \((.*?)\) ArticleID \((\d+)\)", RegexOptions.Compiled);
         static readonly Regex RxProgram = new Regex(@"package ([A-Z0-9]{3}[0-9A-F]{5}) program (.+?) state change", RegexOptions.Compiled | RegexOptions.IgnoreCase);
-        static readonly Regex RxIme = new Regex("\\\\?\"Id\\\\?\"\\s*:\\s*\\\\?\"([0-9a-fA-F-]{36})\\\\?\"\\s*,\\s*\\\\?\"Name\\\\?\"\\s*:\\s*\\\\?\"((?:[^\"\\\\]|\\\\[^\"])+)\\\\?\"", RegexOptions.Compiled);
+        internal static readonly Regex RxIme = new Regex("\\\\?\"Id\\\\?\"\\s*:\\s*\\\\?\"([0-9a-fA-F-]{36})\\\\?\"\\s*,\\s*\\\\?\"Name\\\\?\"\\s*:\\s*\\\\?\"((?:[^\"\\\\]|\\\\[^\"])+)\\\\?\"", RegexOptions.Compiled);
         static readonly Regex RxProductCode = new Regex("ProductCode[\\\\\"]*\\s*:\\s*[\\\\\"]*\\{?(" + GuidRx + ")", RegexOptions.Compiled);
         static readonly Regex RxMsiUninstall = new Regex("msiexec(?:\\.exe)?\\s+/x\\s*[\\\\\"]*\\{(" + GuidRx + ")\\}", RegexOptions.Compiled | RegexOptions.IgnoreCase);
         static readonly Regex RxPackageId = new Regex("PackageIdentifier[\\\\\"]*\\s*:\\s*[\\\\\"]*([A-Za-z0-9][A-Za-z0-9._-]{2,})", RegexOptions.Compiled);

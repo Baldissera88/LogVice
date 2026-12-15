@@ -592,6 +592,7 @@ namespace LogVice
     {
         None, Open, Merge, Reload, Live, Lookup, Search, Filter, Up, Down, ErrUp, ErrDown, Copy, Moon, Sun, Close, Chevron, Recent, Folder, Stop, Check,
         Gear, Back, Computer, File, Server, Plus, Info, Browse, Palette, Text, Rows, Warning, Home, User, Highlight, Shield, Events,
+        Watch,
         Forward, Help, Pin, Keyboard, Code, More, Follow, Github, Save, Session
     }
 
@@ -1028,6 +1029,11 @@ namespace LogVice
                         g.DrawArc(p, 5.8f, 4.4f, 4.4f, 4.2f, 180, 235);
                         g.DrawLine(p, 8f, 8.6f, 8f, 9.6f);
                         g.FillEllipse(b, 7.2f, 10.6f, 1.6f, 1.6f);
+                        break;
+                    case Glyph.Watch:
+                        g.DrawBezier(p, P(1.4f, 8f), P(4f, 3.4f), P(12f, 3.4f), P(14.6f, 8f));
+                        g.DrawBezier(p, P(14.6f, 8f), P(12f, 12.6f), P(4f, 12.6f), P(1.4f, 8f));
+                        g.DrawEllipse(p, 5.9f, 5.9f, 4.2f, 4.2f);
                         break;
                     case Glyph.Pin:
                         g.DrawLines(p, new PointF[] { P(5.4f, 2.2f), P(10.6f, 2.2f), P(9.8f, 7.4f), P(12f, 9.4f), P(4f, 9.4f), P(6.2f, 7.4f), P(5.4f, 2.2f) });

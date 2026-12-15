@@ -455,7 +455,7 @@ namespace LogVice.Tests
         static void HeaderWithSave()
         {
             string[] names = HeaderFold.Order;
-            Check(Array.IndexOf(names, "Save") == Array.IndexOf(names, "Live") + 1, "Save sits after Live in the header");
+            Check(Array.IndexOf(names, "Watch") == Array.IndexOf(names, "Live") + 1 && Array.IndexOf(names, "Save") == Array.IndexOf(names, "Watch") + 1, "Watch sits after Live and Save after Watch in the header");
             Check(Array.IndexOf(HeaderFold.FoldOrder, "Save") > Array.IndexOf(HeaderFold.FoldOrder, "Follow") && Array.IndexOf(HeaderFold.FoldOrder, "Save") < Array.IndexOf(HeaderFold.FoldOrder, "Browse"), "Save folds into More after Follow and before Browse");
             Check(Fmt.Display("a\nb") == "a  \u21b5", "a message with several lines shows its first line and a mark");
         }

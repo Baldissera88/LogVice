@@ -216,6 +216,8 @@ namespace LogVice
             noteTimer.Tick += delegate { noteTimer.Stop(); UpdateStatus(); };
 
             InitSessions();
+            InitNames();
+            InitWatch();
             Resize += delegate { FitRows(); FitDetail(); };
             FitRows();
             FormClosing += delegate { if (!eggMode) SaveWindow(); };
@@ -300,7 +302,7 @@ namespace LogVice
             bTheme = Flat(HeaderFold.Theme, Glyph.Palette, "", "Change the theme", delegate { CycleTheme(); });
             bSettings = Flat(HeaderFold.Settings, Glyph.Gear, "", "Settings (Ctrl+,)", delegate { OpenSettings(null); });
             bHelp = Flat(HeaderFold.Help, Glyph.Help, "", "Help: the start page, what's new, keyboard shortcuts, the command line and About LogVice (F1)", delegate { HelpMenu().Show(bHelp, new Point(bHelp.Width, bHelp.Height), ToolStripDropDownDirection.BelowLeft); });
-            header.AddButtons(bBack, bForward, bHome, bOpen, bBrowse, bFollow, bLive, bSave, bStop, bReload, bLookup, bTheme, bSettings, bHelp);
+            header.AddButtons(bBack, bForward, bHome, bOpen, bBrowse, bFollow, bLive, MakeWatchButton(), bSave, bStop, bReload, bLookup, bTheme, bSettings, bHelp);
             header.More.Click += Safe.Wrap(delegate { MoreMenu().Show(header.More, new Point(header.More.Width, header.More.Height), ToolStripDropDownDirection.BelowLeft); });
             tips.SetToolTip(header.More, "More: the buttons that do not fit in the window");
             SetLive(Settings.GetBool("Live", true));
@@ -757,6 +759,7 @@ namespace LogVice
             if (IsHandleCreated) NativeMethods.StyleWindow(Handle, t);
             NativeMethods.ScrollTheme(tMsg, t.IsDark);
             if (lookup != null && !lookup.IsDisposed) lookup.ApplyTheme(t);
+            ThemeNames(t);
             Invalidate(true);
             if (mHl != null) ShowDetails();
         }
@@ -817,6 +820,7 @@ namespace LogVice
                 Application.Idle += idle;
             }
             ShotAtStart();
+            WatchAtStart();
             if (eggMode) StartEgg();
             else if (Program.Options.SessionPath != null) OpenSession(Program.Options.SessionPath, Landing.From(Program.Options));
             else if (Program.Options.Demo) { landing = Landing.From(Program.Options); OpenDemo(); }
@@ -966,6 +970,7 @@ namespace LogVice
                 case Keys.F2: if (viewKind == ViewKind.Logs) { NextBookmark(1); return true; } break;
                 case Keys.Shift | Keys.F2: if (viewKind == ViewKind.Logs) { NextBookmark(-1); return true; } break;
                 case Keys.Control | Keys.Shift | Keys.M: if (viewKind == ViewKind.Logs) { AddNote(); return true; } break;
+                case Keys.Control | Keys.Shift | Keys.W: ToggleWatchWindow(); return true;
                 case Keys.F1: HelpMenu().Show(bHelp, new Point(bHelp.Width, bHelp.Height), ToolStripDropDownDirection.BelowLeft); return true;
                 case Keys.Escape:
                     if (timeline != null && timeline.Dragging) { timeline.CancelDrag(); return true; }
@@ -1534,6 +1539,8 @@ namespace LogVice
             UpdateCompButton();
             RebuildView(true);
             RebuildMarks();
+            NamesLearn(0);
+            WatchAfterLoad();
             if (bLive.Checked) tailTimer.Start();
             if (notes.Length > 0) Note(notes.ToString().Trim());
             else if (partsAdded > 0 && !reloading) Note(string.Format("Auto-merge added {0} more part{1} of the same log.", partsAdded, partsAdded == 1 ? "" : "s"));
@@ -1617,6 +1624,8 @@ namespace LogVice
         {
             st.AppendOrder(from);
             MarkRange(from, st.Count);
+            NamesLearn(from);
+            WatchRows(from);
             bLive.Pulse();
             RefreshCounts();
             RefreshFilesUi();
@@ -1814,7 +1823,7 @@ namespace LogVice
             if (string.IsNullOrEmpty(text)) return null;
             try
             {
-                return new Regex(bRegex.Checked ? text : Regex.Escape(text), RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled);
+                return IdNames.Widen(new Regex(bRegex.Checked ? text : Regex.Escape(text), RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled));
             }
             catch (ArgumentException)
             {
@@ -2183,6 +2192,7 @@ namespace LogVice
                 tMsg.Text = loading ? "" : HelpText;
                 tMsg.ForeColor = theme.Text3;
                 codes.Visible = false;
+                ShowIdNames(null);
                 ShowNoteCard(-1);
                 return;
             }
@@ -2223,6 +2233,7 @@ namespace LogVice
             List<uint> found = Codes.Find(msg);
             codes.SetCodes(found);
             codes.Visible = found.Count > 0;
+            ShowIdNames(msg);
             FitDetail();
         }
 

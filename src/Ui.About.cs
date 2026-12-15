@@ -114,6 +114,7 @@ namespace LogVice
             new string[] { "Ctrl+F2", "Bookmark the selected rows, or remove their bookmarks" },
             new string[] { "F2 / Shift+F2", "Next / previous bookmark" },
             new string[] { "Ctrl+Shift+M", "Add or edit a note on the selected row. Notes are saved with the session" },
+            new string[] { "Ctrl+Shift+W", "Open or hide the Watch window, a small window that follows the open logs live. In it: Up and Down pick a row, Enter opens LogVice on it, Esc hides the window" },
             new string[] { "Up, Down, PgUp, PgDn, Home, End", "Move through the rows. Hold Shift to select several" },
             new string[] { "Ctrl+C", "Copy the selected rows" },
             new string[] { "Ctrl+A", "Select all rows" },
@@ -135,12 +136,13 @@ namespace LogVice
             new string[] { "--find <text>", "Search for the text, starting from the selected row. Use --line or --time to choose the row first" },
             new string[] { "--filter <text>", "Only show rows that contain the text" },
             new string[] { "--errors", "Only show errors and warnings" },
+            new string[] { "--watch", "Open the logs, turn Live on and start watching them with the LogVice window minimised. New errors show a Windows notification. The icon in the notification area shows LogVice again" },
             new string[] { "--demo", "Open made-up ConfigMgr, Intune and agent logs of CONTOSO-LT0417, merged by time. Nothing on this PC is read" },
             new string[] { "--theme <name>", "Use this theme for this run only: Light, Dark, Vice, Terminal, Amber or Synthwave. System follows Windows" },
             new string[] { "--timing", "Write how long each step of the start took to %TEMP%\\LogVice-start.txt, to find out why LogVice starts slowly" },
             new string[] { "Example", "LogVice.exe \"C:\\ProgramData\\Microsoft\\IntuneManagementExtension\\Logs\\AppWorkload.log\" --time \"2026-11-24 21:21:57\" --find \"Contoso Timesheet\" --theme vice" },
             new string[] { "--shot <file.png> [--size WxH]", "Save a picture of the window and exit. Nothing is saved in this run" },
-            new string[] { "--page <name> [--select <text>]", "With --shot: show a page: welcome, about, shortcuts, commandline, ticket, history, collect, bookmarks or timeline-drag. --select picks a row by its text" }
+            new string[] { "--page <name> [--select <text>]", "With --shot: show a page: welcome, about, shortcuts, commandline, ticket, history, collect, bookmarks, timeline-drag, watch, signin or settings-names. --select picks a row by its text" }
         };
     }
 
