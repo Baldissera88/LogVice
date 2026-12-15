@@ -33,7 +33,7 @@ namespace LogVice
 
         protected override void OnMouseWheel(MouseEventArgs e)
         {
-            StartPage sp = Parent as StartPage;
+            IScrollHost sp = Parent as IScrollHost;
             if (sp != null) sp.ScrollBy(e.Delta);
             base.OnMouseWheel(e);
         }
@@ -149,7 +149,7 @@ namespace LogVice
 
         protected override void OnMouseWheel(MouseEventArgs e)
         {
-            StartPage sp = Parent as StartPage;
+            IScrollHost sp = Parent as IScrollHost;
             if (sp != null) sp.ScrollBy(e.Delta);
             base.OnMouseWheel(e);
         }
@@ -211,7 +211,7 @@ namespace LogVice
     }
 
     // The page shown when nothing is open and for Start: four ways to begin, the recent entries and the folders found here.
-    public sealed partial class StartPage : FluentControl
+    public sealed partial class StartPage : FluentControl, IScrollHost
     {
         public const string HeadTitle = "Welcome to LogVice";
         public const string HeadDesc = "Read ConfigMgr, Intune and Windows logs. They are opened read-only and stay on this computer. How do you want to start?";
@@ -222,6 +222,8 @@ namespace LogVice
         readonly WelcomeCard cOpen, cBrowse, cFollow, cLook;
         public readonly FlatButton ResumeButton;
         readonly FlatButton bCollect;
+        // "Try the new UI": fixed at the top right, it does not scroll.
+        readonly FlatButton bTry;
         readonly FluentTextBox search;
         // The question about usage data. Null when it is not asked.
         UsagePrompt usage;
@@ -233,6 +235,7 @@ namespace LogVice
         public event Action<LogLocation> OpenLocation;
         public event EventHandler OpenRequested, BrowseRequested, FollowRequested, DemoRequested, ResumeRequested, CollectRequested;
         public event Action<string[]> CompareRequested;
+        public event EventHandler TryNewLayout;
         int recentY, locY, footY, emptyY, contentH, scrollY;
         bool searching = true;
         bool hasResume;
@@ -257,6 +260,10 @@ namespace LogVice
             bCollect = new FlatButton("Collect logs for a case\u2026", Glyph.Save);
             bCollect.Outline = true;
             bCollect.Click += delegate { if (CollectRequested != null) CollectRequested(this, EventArgs.Empty); };
+            bTry = new FlatButton("Try the new UI", Glyph.Rows);
+            bTry.Outline = true;
+            bTry.Visible = false;
+            bTry.Click += delegate { if (TryNewLayout != null) TryNewLayout(this, EventArgs.Empty); };
             search = new FluentTextBox(Glyph.Search, "Search recent files");
             search.Width = Dpi.S(260);
             search.TextChanged += delegate { Refill(); };
@@ -268,6 +275,7 @@ namespace LogVice
             Controls.Add(ResumeButton);
             Controls.Add(bCollect);
             Controls.Add(search);
+            Controls.Add(bTry);
             InitViews();
             if (Telemetry.CanAsk) AddUsageQuestion();
             ThemedScroll.Attach(this, new PageScroll(this), delegate { return theme; });
@@ -307,8 +315,20 @@ namespace LogVice
                 yield return cLook;
                 yield return ResumeButton;
                 yield return bCollect;
+                yield return bTry;
                 foreach (Control b in ViewButtons()) yield return b;
                 if (usage != null) foreach (Control b in usage.Buttons) yield return b;
+            }
+        }
+
+        // Whether the button for the new layout is offered. It is not when a policy fixes the layout or the new layout is on.
+        public bool TryShown
+        {
+            get { return bTry.Visible; }
+            set
+            {
+                bTry.Visible = value;
+                PerformLayout();
             }
         }
 
@@ -461,6 +481,12 @@ namespace LogVice
         {
             base.OnLayout(e);
             if (cOpen == null || Width <= 0) return;
+            if (bTry.Visible)
+            {
+                bTry.AutoWidth();
+                bTry.Location = new Point(Width - bTry.Width - Dpi.S(20), Dpi.S(16));
+                bTry.BringToFront();
+            }
             int cw = ColumnWidth();
             int x0 = (Width - cw) / 2;
             int cols = cw >= Dpi.S(560) ? 2 : 1;

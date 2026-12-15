@@ -31,6 +31,7 @@ $sources = @(
 )
 $sources += @('src\Findings.cs', 'src\Ui.Findings.cs', 'src\Views.cs', 'src\Ui.Views.cs')
 $sources += @('src\ScrollMath.cs', 'src\Ui.ThemedScroll.cs')
+$sources += @('src\ShellModel.cs', 'src\CommandSearch.cs', 'src\Ui.ShellContract.cs', 'src\Ui.Shell.cs', 'src\Ui.ShellHost.cs', 'src\Ui.CommandPalette.cs', 'src\Ui.Commands.cs', 'src\Ui.V3Home.cs', 'src\Ui.V3Findings.cs', 'src\Ui.V3Views.cs', 'src\Ui.V3Recent.cs', 'src\Ui.V3Settings.cs')
 
 $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
 if (-not (Test-Path -Path $csc)) {
@@ -42,7 +43,7 @@ if (-not (Test-Path -Path $csc)) {
 
 $cscArgs = @(
     '/nologo', '/target:winexe', '/platform:anycpu', '/optimize+', '/langversion:5',
-    '/reference:System.dll', '/reference:System.Core.dll', '/reference:System.Management.dll', '/reference:System.Drawing.dll', '/reference:System.Windows.Forms.dll', '/reference:System.IO.Compression.dll', '/reference:System.IO.Compression.FileSystem.dll',
+    '/reference:System.dll', '/reference:System.Core.dll', '/reference:System.Management.dll', '/reference:System.Drawing.dll', '/reference:System.Windows.Forms.dll', '/reference:Accessibility.dll', '/reference:System.IO.Compression.dll', '/reference:System.IO.Compression.FileSystem.dll',
     '/win32icon:LogVice.ico', '/resource:LogVice.ico,LogVice.ico', '/resource:CHANGELOG.md,CHANGELOG.md', '/out:LogVice.exe'
 ) + $sources
 

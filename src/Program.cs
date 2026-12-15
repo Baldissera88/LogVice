@@ -192,10 +192,14 @@ namespace LogVice
         public bool Errors;
         // --watch: open the logs, start watching and keep the window minimised.
         public bool Watch;
+        // --layout new|classic: the layout for this run only. Null when not given.
+        public string Layout;
+        // --fold: start with the sidebar folded (the new layout).
+        public bool Fold;
         // Options that were ignored, each with the reason. The window says so in its status bar.
         public readonly List<string> Ignored = new List<string>();
 
-        static readonly string[] WithValue = { "--shot", "--theme", "--page", "--select", "--scale", "--size", "--line", "--time", "--find", "--filter", "--view" };
+        static readonly string[] WithValue = { "--shot", "--theme", "--page", "--select", "--scale", "--size", "--line", "--time", "--find", "--filter", "--view", "--layout" };
         static readonly string[] TimeFormats =
         {
             "yyyy-MM-dd HH:mm:ss.fffffff", "yyyy-MM-dd HH:mm:ss.ffffff", "yyyy-MM-dd HH:mm:ss.fffff", "yyyy-MM-dd HH:mm:ss.ffff",
@@ -243,6 +247,7 @@ namespace LogVice
                 else if (low == "--timing") { }
                 else if (low == "--errors") o.Errors = true;
                 else if (low == "--watch") o.Watch = true;
+                else if (low == "--fold") o.Fold = true;
                 else if (low == "--shot" && more) o.Shot = args[++i];
                 else if (low == "--theme" && more) o.Theme = args[++i];
                 else if (low == "--page" && more) o.Page = args[++i];
@@ -251,6 +256,13 @@ namespace LogVice
                 else if (low == "--find" && more) o.Find = args[++i];
                 else if (low == "--filter" && more) o.Filter = args[++i];
                 else if (low == "--view" && more) o.View = args[++i];
+                else if (low == "--layout" && more)
+                {
+                    string v = args[++i];
+                    string lv = v.ToLowerInvariant();
+                    if (lv == "new" || lv == "classic") o.Layout = lv;
+                    else o.Ignored.Add("--layout " + v + " (use new or classic)");
+                }
                 else if (low == "--size" && more)
                 {
                     string[] wh = args[++i].ToLowerInvariant().Split('x');

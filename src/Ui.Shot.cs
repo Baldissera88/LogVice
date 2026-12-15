@@ -80,12 +80,14 @@ namespace LogVice
         {
             // Mono draws a text cursor in the read-only message box while it keeps its selection visible; a picture shows none.
             tMsg.HideSelection = true;
+            // The pointer starts in the middle of the screen, which would show a row of a page as hovered.
+            try { Cursor.Position = new Point(Screen.PrimaryScreen.Bounds.Right - 2, Screen.PrimaryScreen.Bounds.Bottom - 2); } catch (Exception) { }
             grid.Focus();
             string sel = Program.Options.Select;
             // A demo screenshot opens on the failed install, so the detail pane shows something worth reading.
             StartOptions so = Program.Options;
             bool placed = so.Line > 0 || so.Time != Store.NoTime || so.Find != null || so.SessionPath != null;
-            if (sel == null && so.Demo && !placed) sel = "Unmatched exit code (1603)";
+            if ((sel == null || so.Page == "palette") && so.Demo && !placed) sel = "Unmatched exit code (1603)";
             if (!string.IsNullOrEmpty(sel) && viewKind == ViewKind.Logs)
             {
                 for (int p = 0; p < viewCount; p++)
@@ -98,7 +100,9 @@ namespace LogVice
                 }
             }
             string page = Program.Options.Page;
-            if (page == "welcome") { ShotWelcomeData(); ShowWelcome(); }
+            if (newLayout && ShellPlaces.Is(page)) { ShotShell(); return; }
+            if (page == "palette") ShotPalette();
+            else if (page == "welcome") { ShotWelcomeData(); ShowWelcome(); }
             else if (page == AboutForm.AboutPart || page == AboutForm.ShortcutsPart || page == AboutForm.CommandLinePart)
                 ShowShotPage(MakeAbout(page), true);
             else if (SettingsDialog.IsShotPage(page))
@@ -107,19 +111,7 @@ namespace LogVice
                 if (page == "settings-" + SettingsCatalog.Updates) UpdatesUi.Demo = UpdatesUi.DemoInfo();
                 ShowShotPage(f, Program.Options.Select != "narrow");
             }
-            else if (page == "browse")
-            {
-                // The first folder is the folder of the made-up logs, so its list has files.
-                localLocations = DemoLocations();
-                try
-                {
-                    string[] all = Demo.Write();
-                    localLocations[0].Path = Path.GetDirectoryName(all[0]);
-                    localLocations[0].FileCount = Directory.GetFiles(localLocations[0].Path, "*.log").Length;
-                }
-                catch (Exception) { }
-                OpenBrowse(localLocations[0]);
-            }
+            else if (page == "browse") OpenBrowse(ShotBrowseData());
             else if (page == "welcome-usage") { ShotWelcomeData(); ShowWelcome(); }
             else if (page == "usage") ShowShotPage(ShotUsage(), true);
             else if (page == "compare") ShotCompare();
@@ -328,6 +320,47 @@ namespace LogVice
             catch (Exception) { }
             List<LogLocation> locs = DemoLocations();
             start.SetLocations(locs);
+        }
+
+        // The first folder is the folder of the made-up logs, so its list has files.
+        LogLocation ShotBrowseData()
+        {
+            localLocations = DemoLocations();
+            try
+            {
+                string[] all = Demo.Write();
+                localLocations[0].Path = Path.GetDirectoryName(all[0]);
+                localLocations[0].FileCount = Directory.GetFiles(localLocations[0].Path, "*.log").Length;
+            }
+            catch (Exception) { }
+            return localLocations[0];
+        }
+
+        // Made-up recent entries, for the Home and Recent pages of the new layout.
+        void ShotRecentData()
+        {
+            try
+            {
+                string[] all = Demo.Write();
+                string[] cm = Demo.CmPaths(all);
+                List<RecentEntry> list = new List<RecentEntry>();
+                RecentEntry merged = new RecentEntry();
+                merged.Paths = cm;
+                merged.Pinned = true;
+                RecentEntry cbs = new RecentEntry();
+                cbs.Paths = new string[] { Array.Find(all, delegate (string p) { return Path.GetFileName(p) == "CBS.log"; }) };
+                RecentEntry app = new RecentEntry();
+                app.Paths = new string[] { "evt:Application" };
+                RecentEntry one = new RecentEntry();
+                one.Paths = new string[] { cm[0] };
+                list.Add(one);
+                list.Add(merged);
+                list.Add(cbs);
+                list.Add(app);
+                shotRecent = list;
+            }
+            catch (Exception) { shotRecent = new List<RecentEntry>(); }
+            localLocations = DemoLocations();
         }
 
         void ShotSave()

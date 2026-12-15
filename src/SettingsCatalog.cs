@@ -93,7 +93,7 @@ namespace LogVice
     public static class SettingsCatalog
     {
         public const string General = "general", List = "list", Reading = "reading", Highlights = "highlights",
-            Folders = "folders", Updates = "updates", Data = "data";
+            Folders = "folders", Updates = "updates", Data = "data", Appearance = "appearance";
         public const string Names = "names", Watch = "watch";
 
         // The subject Settings opened on last.
@@ -102,6 +102,7 @@ namespace LogVice
         public static readonly SettingPage[] Pages =
         {
             P(General, "General", "The theme, and what LogVice does when it opens."),
+            P(Appearance, "Appearance", "The layout of the window and the sidebar."),
             P(List, "Log list", "How the log list and the detail pane look."),
             P(Reading, "Reading", "How LogVice opens logs and which rights it uses."),
             P(Highlights, "Highlights", "Rules that colour rows by their message or component."),
@@ -122,6 +123,13 @@ namespace LogVice
                 "A command line with files, or --demo, is opened instead.", "start open last recent", "ReopenLast", "0"),
             D("live", General, "Start with Live on", "Follow new lines as they are written, from the moment LogVice starts.",
                 "You can switch Live on and off in the header at any time.", "follow tail new lines paused", "Live", "1"),
+
+            // Appearance
+            D("layout", Appearance, "Use the new layout", "The new layout has a sidebar with Home, Logs, Findings, Views, Browse and Recent, a command palette and a top bar with the open logs. The classic layout is the one LogVice has always had.",
+                "You can switch back at any time. Nothing is read again. Administrators can fix the choice for everyone with the value Layout (Classic or New) under HKLM\\SOFTWARE\\Policies\\LogVice.",
+                "new layout classic sidebar redesign try new ui back to classic policy layout", "Layout", "classic"),
+            D("sidebar", Appearance, "Fold the sidebar", "Show only the icons of the sidebar. It also folds by itself when the window is narrower than 1200 pixels.",
+                "Ctrl+B folds or unfolds it in the new layout.", "sidebar fold icons narrow collapse", "SidebarFolded", "0"),
 
             // Log list
             D("textsize", List, "Log text size", "Size of the text in the log list and the detail pane.",

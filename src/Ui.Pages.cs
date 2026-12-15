@@ -39,6 +39,9 @@ namespace LogVice
         protected readonly Panel footer = new Panel();
         readonly List<Control> items = new List<Control>();
         protected readonly FlatButton bClose = new FlatButton("Close", Glyph.None);
+        // Embedded in a page of the main window (new layout): Close and Esc ask the page to leave instead.
+        bool embedded, ending;
+        public event EventHandler LeaveRequested;
 
         public PageForm(string title, Theme t)
         {
@@ -79,6 +82,49 @@ namespace LogVice
             HandleCreated += delegate { NativeMethods.StyleWindow(Handle, theme); };
             HookWheel(scroll);
             ThemedScroll.Attach(scroll, delegate { return theme; });
+        }
+
+        public bool Embedded
+        {
+            get { return embedded; }
+        }
+
+        protected void RaiseLeaveRequested()
+        {
+            if (LeaveRequested != null) LeaveRequested(this, EventArgs.Empty);
+        }
+
+        // Shows the form inside a control of the main window, filling it.
+        public void EmbedIn(Control host)
+        {
+            embedded = true;
+            TopLevel = false;
+            FormBorderStyle = FormBorderStyle.None;
+            Dock = DockStyle.Fill;
+            bClose.Visible = false;
+            bool other = false;
+            foreach (Control c in footer.Controls) if (c.Visible) other = true;
+            footer.Visible = other;
+            host.Controls.Add(this);
+            Show();
+        }
+
+        // Takes the embedded form down for good.
+        public void EndEmbedded()
+        {
+            ending = true;
+            Close();
+        }
+
+        protected override void OnFormClosing(FormClosingEventArgs e)
+        {
+            if (embedded && !ending)
+            {
+                e.Cancel = true;
+                RaiseLeaveRequested();
+                return;
+            }
+            base.OnFormClosing(e);
         }
 
         public Theme CurrentTheme
@@ -223,7 +269,8 @@ namespace LogVice
         {
             if (keyData == Keys.Escape)
             {
-                Close();
+                if (embedded) RaiseLeaveRequested();
+                else Close();
                 return true;
             }
             return base.ProcessCmdKey(ref msg, keyData);

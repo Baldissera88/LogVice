@@ -285,6 +285,8 @@ namespace LogVice
     {
         readonly ViewStore store;
         string status;
+        // The Views page of the new layout sets this: each view gets an Open button first.
+        public event Action<SavedView> OpenRequested;
 
         public ViewsForm(Theme t, ViewStore store) : base("Manage views", t)
         {
@@ -304,7 +306,7 @@ namespace LogVice
             {
                 SavedView v = all[i];
                 if (!v.BuiltIn) continue;
-                Add(Row(v, i, new ButtonStrip(Small("Copy", delegate { Copy(v); }))));
+                Add(Row(v, i, Strip(v, Small("Copy", delegate { Copy(v); }))));
             }
             Add(new SectionTitle("Yours"));
             if (store.User.Count == 0)
@@ -323,7 +325,7 @@ namespace LogVice
                 down.Click += Safe.Wrap(delegate { if (store.Move(v, 1)) Build(); });
                 up.ApplyTheme(theme);
                 down.ApplyTheme(theme);
-                ButtonStrip strip = new ButtonStrip(up, down, Small("Edit", delegate { Edit(v); }), Small("Copy", delegate { Copy(v); }), Small("Export", delegate { Export(v); }), Small("Remove", delegate { store.Remove(v); Build(); }));
+                ButtonStrip strip = Strip(v, up, down, Small("Edit", delegate { Edit(v); }), Small("Copy", delegate { Copy(v); }), Small("Export", delegate { Export(v); }), Small("Remove", delegate { store.Remove(v); Build(); }));
                 Add(Row(v, pos, strip));
             }
             Relayout();
@@ -332,6 +334,19 @@ namespace LogVice
         FlatButton Small(string text, EventHandler click)
         {
             return SmallButton(text, click);
+        }
+
+        // The buttons of a row, with Open first when a handler wants it.
+        ButtonStrip Strip(SavedView v, params Control[] buttons)
+        {
+            if (OpenRequested == null) return new ButtonStrip(buttons);
+            List<Control> l = new List<Control>();
+            FlatButton open = Small("Open", delegate { if (OpenRequested != null) OpenRequested(v); });
+            open.Outline = false;
+            open.Primary = true;
+            l.Add(open);
+            l.AddRange(buttons);
+            return new ButtonStrip(l.ToArray());
         }
 
         SettingRow Row(SavedView v, int index, Control strip)
@@ -424,6 +439,8 @@ namespace LogVice
     {
         readonly List<FlatButton> buttons = new List<FlatButton>();
         public event Action<SavedView> Chosen;
+        // Off on the Home page of the new layout, which draws its own label.
+        public bool ShowLabel = true;
 
         public ViewsStrip()
         {
@@ -438,11 +455,19 @@ namespace LogVice
 
         public void SetViews(List<SavedView> list)
         {
+            SetViews(list, false);
+        }
+
+        // keys: the text of a button ends with the Ctrl+number that opens the view.
+        public void SetViews(List<SavedView> list, bool keys)
+        {
             foreach (FlatButton b in buttons) { Controls.Remove(b); b.Dispose(); }
             buttons.Clear();
+            int n = 0;
             foreach (SavedView v in list)
             {
-                FlatButton b = new FlatButton(v.Name, Glyph.None);
+                FlatButton b = new FlatButton(keys && n < 9 ? v.Name + "  Ctrl+" + (n + 1).ToString(System.Globalization.CultureInfo.InvariantCulture) : v.Name, Glyph.None);
+                n++;
                 b.Compact = true;
                 b.Outline = true;
                 b.AutoWidth();
@@ -458,7 +483,7 @@ namespace LogVice
 
         int LabelH
         {
-            get { return Fonts.SmallSemibold.Height + Dpi.S(8); }
+            get { return ShowLabel ? Fonts.SmallSemibold.Height + Dpi.S(8) : 0; }
         }
 
         public override void ApplyTheme(Theme t)
@@ -500,7 +525,7 @@ namespace LogVice
         protected override void OnPaint(PaintEventArgs e)
         {
             e.Graphics.Clear(Surface);
-            Draw.Text(e.Graphics, "Views", Fonts.SmallSemibold, new Rectangle(0, 0, Width, Fonts.SmallSemibold.Height + 2), theme.Text3, Draw.Line);
+            if (ShowLabel) Draw.Text(e.Graphics, "Views", Fonts.SmallSemibold, new Rectangle(0, 0, Width, Fonts.SmallSemibold.Height + 2), theme.Text3, Draw.Line);
         }
     }
 
@@ -703,6 +728,7 @@ namespace LogVice
 
         void ManageViews()
         {
+            if (newLayout) { ShowPlace(ShellPlaces.Views, null, true); return; }
             Telemetry.Count("view_manage");
             using (ViewsForm f = new ViewsForm(theme, viewStore)) f.ShowDialog(this);
         }

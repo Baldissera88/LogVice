@@ -270,11 +270,16 @@ namespace LogVice
     // Settings: a list of subjects on the left, one page on the right, and a search box over all of them.
     public sealed partial class SettingsDialog : PageForm
     {
+        // The layout the window shows now, and the one the Appearance page has picked (null until it is picked).
+        public string LayoutNow, LayoutPicked;
+        // True when a policy fixes the layout.
+        readonly bool layoutFixed;
+        public event EventHandler LayoutChanged, SidebarChanged, PageShown;
         public event EventHandler SettingsChanged, FoldersChanged, RecentCleared, HighlightsChanged, ElevateRequested, BrowseRequested, WhatsNewRequested;
         // Off for screenshots, so the subject shown is not saved.
         public static bool RememberPage = true;
 
-        static readonly Glyph[] PageGlyphs = { Glyph.Gear, Glyph.Rows, Glyph.File, Glyph.Highlight, Glyph.Folder, Glyph.Text, Glyph.Watch, Glyph.Reload, Glyph.Shield };
+        static readonly Glyph[] PageGlyphs = { Glyph.Gear, Glyph.Palette, Glyph.Rows, Glyph.File, Glyph.Highlight, Glyph.Folder, Glyph.Text, Glyph.Watch, Glyph.Reload, Glyph.Shield };
 
         readonly ISettingStore store = new PrefsSettingStore();
         readonly SubjectList subjects;
@@ -294,8 +299,14 @@ namespace LogVice
         bool quiet;
         readonly ToolTip tips = new ToolTip();
 
-        public SettingsDialog(Theme t, string page, List<LogLocation> found) : base("LogVice settings", t)
+        public SettingsDialog(Theme t, string page, List<LogLocation> found) : this(t, page, found, null)
         {
+        }
+
+        public SettingsDialog(Theme t, string page, List<LogLocation> found, string layoutNow) : base("LogVice settings", t)
+        {
+            LayoutNow = LayoutChoice.Normalized(layoutNow) ?? LayoutChoice.Normalized(Settings.Get(LayoutChoice.PrefKey)) ?? LayoutChoice.Classic;
+            layoutFixed = LayoutChoice.FromPolicy(new LiveRegistry()) != null;
             rules = HighlightRule.Load();
             locations = found ?? new List<LogLocation>();
             Size = new Size(Dpi.S(1000), Dpi.S(720));
@@ -344,6 +355,29 @@ namespace LogVice
         }
 
         const string SearchLabel = "Search";
+
+        // For the Settings page of the new layout, which sits in the window and keeps the search box in the top bar's reach.
+        public bool SearchHasText
+        {
+            get { return search.Text.Length > 0; }
+        }
+
+        public void ClearSearch()
+        {
+            search.Text = "";
+        }
+
+        public void FocusSearch()
+        {
+            search.Focus();
+            search.SelectAll();
+        }
+
+        // The window's theme changed outside the dialog.
+        public void Follow(Theme t)
+        {
+            ApplyNewTheme(t);
+        }
 
         public string CurrentPage
         {
@@ -430,6 +464,7 @@ namespace LogVice
             RefreshMarks();
             Relayout();
             if (RememberPage) Settings.Set(SettingsCatalog.LastPagePref, id);
+            if (PageShown != null) PageShown(this, EventArgs.Empty);
             SettingRow row;
             Control card;
             if (highlight != null && rows.TryGetValue(highlight, out row) && cards.TryGetValue(highlight, out card))
@@ -456,6 +491,7 @@ namespace LogVice
             switch (id)
             {
                 case SettingsCatalog.General: BuildGeneral(l); break;
+                case SettingsCatalog.Appearance: BuildAppearance(l); break;
                 case SettingsCatalog.List: BuildList(l); break;
                 case SettingsCatalog.Reading: BuildReading(l); break;
                 case SettingsCatalog.Highlights: BuildHighlights(l); break;
@@ -552,9 +588,18 @@ namespace LogVice
             if (MessageBox.Show(this, "Put back the default of " + what + "?", "Reset " + SettingsCatalog.Page(page).Title, MessageBoxButtons.OKCancel, MessageBoxIcon.Question) != DialogResult.OK) return;
             bool themeChanged = changed.Contains(SettingsCatalog.Find("theme"));
             SettingsCatalog.Reset(page, store);
+            if (page == SettingsCatalog.Appearance) AfterAppearanceReset();
             Remake(page);
             if (themeChanged) ApplyNewTheme(Theme.Named(Theme.SavedName()));
             if (SettingsChanged != null) SettingsChanged(this, EventArgs.Empty);
+        }
+
+        // The saved layout and sidebar are back to their defaults: the window follows.
+        void AfterAppearanceReset()
+        {
+            LayoutPicked = LayoutChoice.Picked(LayoutNow, Settings.Get(LayoutChoice.PrefKey));
+            if (LayoutChanged != null) LayoutChanged(this, EventArgs.Empty);
+            if (SidebarChanged != null) SidebarChanged(this, EventArgs.Empty);
         }
 
         // Makes a page again, so its controls show what is saved now.
@@ -645,6 +690,37 @@ namespace LogVice
             l.Add(Bind("theme", new SettingRow(Glyph.Palette, "Theme", null, pick)));
             l.Add(Bind("reopen", new SettingRow(Glyph.Reload, "Reopen the last logs at start", null, Toggle("ReopenLast", false, null))));
             l.Add(Bind("live", new SettingRow(Glyph.Live, "Start with Live on", null, Toggle("Live", true, null))));
+        }
+
+        void BuildAppearance(List<Control> l)
+        {
+            Segmented seg = new Segmented("Classic", "New");
+            seg.SetSilently(LayoutNow == LayoutChoice.New ? 1 : 0);
+            if (!layoutFixed)
+            {
+                seg.Changed += Safe.Wrap(delegate
+                {
+                    string v = seg.Selected == 1 ? LayoutChoice.New : LayoutChoice.Classic;
+                    Settings.Set(LayoutChoice.PrefKey, v);
+                    LayoutPicked = LayoutChoice.Picked(LayoutNow, v);
+                    RefreshMarks();
+                    if (LayoutChanged != null) LayoutChanged(this, EventArgs.Empty);
+                });
+            }
+            else seg.Enabled = false;
+            SettingRow layout = new SettingRow(layoutFixed ? Glyph.Shield : Glyph.Rows, "Use the new layout", layoutFixed ? "Set by your organization with the policy value Layout." : null, seg);
+            l.Add(Bind("layout", layout));
+            if (Embedded && !layoutFixed) layout.Desc = layout.Desc + " The window changes when you pick.";
+            FluentToggle fold = new FluentToggle();
+            fold.SetSilently(Settings.GetBool("SidebarFolded", false));
+            fold.Changed += Safe.Wrap(delegate
+            {
+                Settings.SetBool("SidebarFolded", fold.On);
+                RefreshMarks();
+                if (SidebarChanged != null) SidebarChanged(this, EventArgs.Empty);
+                Changed();
+            });
+            l.Add(Bind("sidebar", new SettingRow(Glyph.Rows, "Fold the sidebar", null, fold)));
         }
 
         void BuildList(List<Control> l)
@@ -950,6 +1026,7 @@ namespace LogVice
         {
             if (MessageBox.Show(this, "Reset all settings? Recent files, your own folders and your highlight rules are removed too.", "LogVice", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
             Settings.ResetAll();
+            AfterAppearanceReset();
             rules = new List<HighlightRule>();
             Theme.Override = null;
             Theme t = Theme.Chosen();
@@ -997,13 +1074,37 @@ namespace LogVice
     {
         SettingsDialog settingsOpen;
 
-        // Settings is a dialog of its own. The window follows what changes in it while it is open.
+        // Settings is a dialog of its own. The window follows what changes in it while it is open. In the new layout it is a place.
         void OpenSettings(string page)
         {
+            OpenSettings(page, null);
+        }
+
+        void OpenSettings(string page, string setting)
+        {
+            if (newLayout)
+            {
+                ShowPlace(ShellPlaces.Settings, PlaceState.Make("page", page, "setting", setting), true);
+                return;
+            }
             if (settingsOpen != null && !settingsOpen.IsDisposed) { settingsOpen.Activate(); return; }
             Telemetry.Count("settings");
-            SettingsDialog d = new SettingsDialog(theme, page, localLocations);
+            SettingsDialog d = new SettingsDialog(theme, page, localLocations, newLayout ? LayoutChoice.New : LayoutChoice.Classic);
             settingsOpen = d;
+            WireSettings(d);
+            if (setting != null) d.Shown += delegate { d.ShowPage(SettingsCatalog.Find(setting) != null ? SettingsCatalog.Find(setting).Page : page, setting); };
+            try { d.ShowDialog(this); }
+            finally
+            {
+                settingsOpen = null;
+                AfterSettings(d);
+                d.Dispose();
+            }
+        }
+
+        // What the window does when something changes in a Settings dialog, in either layout.
+        void WireSettings(SettingsDialog d)
+        {
             d.SettingsChanged += delegate { ApplySettings(); };
             d.FoldersChanged += delegate { Discover(); };
             d.BrowseRequested += delegate { BeginInvoke((MethodInvoker)delegate { OpenBrowse(null); }); };
@@ -1016,33 +1117,39 @@ namespace LogVice
                 if (hlFilter > 0) hlFilter = -1;
                 RebuildMarks();
             };
-            try { d.ShowDialog(this); }
-            finally
-            {
-                settingsOpen = null;
-                d.Dispose();
-            }
+            // Embedded in the window: the layout changes when the choice is made. The classic dialog applies it when it closes.
+            d.LayoutChanged += delegate { if (d.Embedded && d.LayoutPicked != null) SetLayoutLater(d.LayoutPicked == LayoutChoice.New, true); };
+            d.SidebarChanged += delegate { if (newLayout) FitSidebar(); };
+        }
+
+        void AfterSettings(SettingsDialog d)
+        {
             ApplySettings();
+            if (d.Embedded) return;
+            string pick = LayoutChoice.Picked(newLayout ? LayoutChoice.New : LayoutChoice.Classic, Settings.Get(LayoutChoice.PrefKey));
+            if (pick != null && LayoutChoice.CanSwitch(layoutPolicy)) SetLayoutLater(pick == LayoutChoice.New, false);
         }
 
         // Add highlight from the selected row: Settings opens on the rule editor.
         void OpenSettingsWithRule(HighlightRule seed)
         {
             if (settingsOpen != null && !settingsOpen.IsDisposed) return;
-            SettingsDialog d = new SettingsDialog(theme, SettingsCatalog.Highlights, localLocations);
-            settingsOpen = d;
-            d.SettingsChanged += delegate { ApplySettings(); };
-            d.HighlightsChanged += delegate
+            if (newLayout)
             {
-                rules = new List<HighlightRule>(d.Rules);
-                if (hlFilter > 0) hlFilter = -1;
-                RebuildMarks();
-            };
+                ShowPlace(ShellPlaces.Settings, PlaceState.Make("page", SettingsCatalog.Highlights), true);
+                SettingsDialog e = settingsOpen;
+                if (e != null) e.BeginInvoke((MethodInvoker)delegate { e.AddRule(seed); });
+                return;
+            }
+            SettingsDialog d = new SettingsDialog(theme, SettingsCatalog.Highlights, localLocations, LayoutChoice.Classic);
+            settingsOpen = d;
+            WireSettings(d);
             d.Shown += delegate { d.BeginInvoke((MethodInvoker)delegate { d.AddRule(seed); }); };
             try { d.ShowDialog(this); }
             finally
             {
                 settingsOpen = null;
+                AfterSettings(d);
                 d.Dispose();
             }
         }

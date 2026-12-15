@@ -397,6 +397,7 @@ namespace LogVice
             cmpBar.SetResult(r);
             tips.SetToolTip(cmpBar, r.Summary());
             Check(bLive, false);
+            SyncShell();
             bLive.Enabled = false;
             Store s = r.Store;
             st = s;
