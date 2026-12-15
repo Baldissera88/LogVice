@@ -609,17 +609,42 @@ namespace LogVice
                 Note("View: " + v.Name + ".");
                 return;
             }
-            ViewPlan plan = new ViewPlan();
-            if (paths != null) plan.Paths.AddRange(paths);
-            else
+            if (paths != null)
             {
-                if (demoMode || Program.Options.Demo && st.Sources.Count == 0)
-                {
-                    try { Demo.Write(); }
-                    catch (Exception ex) { Note("The demo logs could not be written: " + ex.Message); return; }
-                }
-                plan = ViewPaths.Resolve(v, EnvForView());
+                ViewPlan given = new ViewPlan();
+                given.Paths.AddRange(paths);
+                OpenViewPlan(v, l, given);
+                return;
             }
+            if (demoMode || Program.Options.Demo && st.Sources.Count == 0)
+            {
+                try { Demo.Write(); }
+                catch (Exception ex) { Note("The demo logs could not be written: " + ex.Message); return; }
+            }
+            if (viewResolving) { Note("Still looking for the logs of the last view."); return; }
+            // The paths are looked up in the background: a computer that does not answer must not freeze the window.
+            viewResolving = true;
+            status.Progress = 0.5f;
+            status.LeftText = "Looking for the logs of " + v.Name + "...";
+            status.Invalidate();
+            noteTimer.Stop();
+            ViewResolver.Start(v, EnvForView(), delegate (ViewPlan found)
+            {
+                SafeInvoke(delegate
+                {
+                    viewResolving = false;
+                    status.Progress = -1f;
+                    UpdateStatus();
+                    OpenViewPlan(v, l, found);
+                });
+            });
+        }
+
+        bool viewResolving;
+
+        // Opens what a view found, on the UI thread.
+        void OpenViewPlan(SavedView v, Landing l, ViewPlan plan)
+        {
             if (plan.Paths.Count == 0)
             {
                 string where = string.IsNullOrEmpty(plan.Computer) ? "this PC" : plan.Computer;

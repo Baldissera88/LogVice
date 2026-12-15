@@ -17,6 +17,10 @@ All logs, names and computers in the pictures are made up.
 - [Bookmarks and notes](#bookmarks-and-notes)
 - [Compare two logs](#compare-two-logs)
 - [Follow an item](#follow-an-item)
+- [Findings](#findings)
+- [Saved views](#saved-views)
+- [Names for Intune IDs](#names-for-intune-ids)
+- [Watch window](#watch-window)
 - [Saved sessions and Back and Forward](#saved-sessions-and-back-and-forward)
 - [Copy for ticket](#copy-for-ticket)
 - [Export](#export)
@@ -34,8 +38,9 @@ All logs, names and computers in the pictures are made up.
 
 | Part | What it does |
 |---|---|
-| Header | The title, and under it what is open. Then the buttons: Back, Forward, Start, Open, Browse, Follow, Live, Save, Reload, Lookup, the theme button, Settings and Help. In a narrow window the less used buttons move into a **More** menu |
-| Counts | Entries, errors, warnings and information. Select a box to show or hide those rows. **Entries** shows all rows again. A **Bookmarks** box appears when you have bookmarks. The find box is on the same row, with buttons for the previous and next match and error |
+| Header | The title, and under it what is open. Then the buttons: Back, Forward, Start, Open, Views, Browse, Follow, Live, Watch, Save, Reload, Lookup, the theme button, Settings and Help. In a narrow window the less used buttons move into a **More** menu |
+| Counts | Entries, errors, warnings and information. Select a box to show or hide those rows. **Entries** shows all rows again. A **Bookmarks** box appears when you have bookmarks, and a **Findings** box when LogVice found known problems (see [Findings](#findings)). The find box is on the same row, with buttons for the previous and next match and error |
+| Findings panel | At the right of the list, with F6. It lists the known problems LogVice found in the open logs. See [Findings](#findings) |
 | Error timeline | A thin strip under the counts that shows when the errors and warnings happened. See [Error timeline](#error-timeline) |
 | Filter row | The filter text, **Exclude**, the regex button, components, highlights, thread, any time limits and **Clear filters** |
 | Log list | One row per entry: severity, line number, message, component, date and time, thread and log file. Error rows are red and warning rows are yellow. A bookmark shows as a ribbon and a note as a bubble in the margin. Drag a column edge to change its width |
@@ -271,6 +276,197 @@ Intune does not write the names of remediations and platform scripts to the devi
 
 ![Follow an item](images/follow-vice.png)
 
+## Findings
+
+LogVice knows a number of common problems in ConfigMgr, Intune and Windows logs. After a log is read, it looks through every row for them and lists what it found. A finding says what the problem is, what it usually means and what to check next, so you do not have to know that `0x87D1041C` is a detection problem or that `1603` hides its cause in another log.
+
+![The Findings panel next to the log list](images/findings-vice.png)
+
+1. Open one or more logs. The **Findings** box in the counts row shows how many problems LogVice found. It is not there when it found none.
+2. Press F6, or select the **Findings** box, to open the panel at the right of the list. Press F6 again, or select the cross, to close it. Drag its left edge to change its width.
+3. Read a card. It has the severity, how many times it happened, the first and last time, **What it means** and **Check next**.
+4. Select **Show rows** to show only the rows of this finding. The filter row says *Finding: ...*. **Clear filters** shows every row again.
+5. Select **Go to first**, or the card itself, to select the first row of the finding in the list.
+
+When you select a row that is part of a finding, the detail pane shows a *Finding* line with its title. Select it to open the card. **Copy for ticket** and the HTML report add a Findings section for the findings that touch the rows they hold.
+
+LogVice looks at all rows, not only the rows shown after a filter. It reads in the background, so the window stays usable, and with Live on it looks at new rows as they come. Rows that follow each other closely (within four lines or two seconds) count as one time. A finding holds at most 5,000 rows. Findings only read the rows. The rules are part of LogVice and cannot be edited. Turn the scan off under Settings > Reading > **Look for known problems**.
+
+There are three severities. A **Problem** is a failure. A **Warning** is something that went wrong but is often tried again or can be harmless. A **Hint** is not a failure by itself.
+
+| Finding | What it finds | Severity |
+|---|---|---|
+| MSI install failed with 1603 | Windows Installer stopped with the general fatal error 1603. The cause is in the MSI log | Problem |
+| Another installation was in progress (1618) | Windows Installer was busy, so the install could not start | Warning |
+| Restart needed, or a newer version is installed | The installer returned 3010, 1641 or 1638 | Hint |
+| Install ended with an unexpected exit code | An install command ended with a code the deployment type does not list as a success | Problem |
+| The app was not detected after a successful install | The installer succeeded and the detection method still did not find the app | Problem |
+| Content download failed or was tried again | The client could not download the content of a deployment from a distribution point | Warning |
+| No distribution point or boundary group for the content | No distribution point answered the request for content | Problem |
+| Access denied (0x80070005) | Windows refused to read, write or run something | Warning |
+| Not enough disk space (0x80070070) | Windows reported that the disk is full | Problem |
+| An Intune app install timed out | The Intune Management Extension stopped waiting for a Win32 app install | Problem |
+| A Win32 app was not detected after its install | The Intune Management Extension ran the install and the detection rule did not find the app (0x87D1041C) | Problem |
+| An Intune app or policy download failed | The Intune Management Extension could not download an app, a script or a policy | Warning |
+| A PowerShell script or remediation failed | A script that Intune ran ended with an exit code other than 0 | Problem |
+| A task sequence step failed | A step of the task sequence ended with an error | Problem |
+| A Windows update failed with 0x800f0922 | Servicing could not finish installing an update | Problem |
+| The files for a Windows update were not found (0x800f081f) | Windows could not find the files for an update or a feature | Problem |
+| A file is missing in the component store (0x80073712) | Servicing found a missing or damaged file in the component store | Problem |
+| Damaged files in the Windows component store | Servicing found damaged or missing files and could not repair them | Problem |
+| A certificate problem for the ConfigMgr client | The client could not get, check or use a certificate for the management point | Warning |
+| A WMI error | A WMI query or provider failed, for example 0x80041001 or 0x80041013 | Problem |
+
+A finding is a hint to where to look, not a verdict. A certificate message, for example, is normal on a site that uses HTTP only, which is why that finding is a Warning.
+
+## Saved views
+
+A view is a set of logs with a filter, a time limit and a Live setting, saved under a name. It saves you from opening the same four logs and typing the same filter each time you look at a failed app install. LogVice has five built-in views, and you can save your own.
+
+![The Views menu](images/views-vice.png)
+
+**Open a view**
+
+1. Select **Views** in the header, or one of the buttons in the Views row of the start page.
+2. Choose a view. LogVice looks for its logs on this PC, opens the ones it finds and sets its filter. A log that is not there is skipped, and the status bar says which.
+
+Looking for the logs happens in the background, with a progress bar in the status bar, so a slow computer does not freeze the window. Ctrl+1 to Ctrl+9 open the first nine views in the order of the menu: the built-in views first, then yours.
+
+When a computer other than this PC is open, a view reads its logs from that computer's admin shares (for example `\\PC0123\C$\Windows\CCM\Logs`). Open one of its logs first, for example from [Browse logs](#browse-logs), and then choose the view. A view with no logs of its own works on the logs that are open.
+
+**The built-in views** cannot be changed, but **Copy** in Manage views makes a copy you can edit. File names may use `*` and `?`. LogVice takes the 20 newest files of each name.
+
+| View | Logs | Rows |
+|---|---|---|
+| App install failures | The ConfigMgr client logs AppEnforce, AppDiscovery, AppIntentEval, CAS and ContentTransferManager, and the Intune logs AppWorkload and IntuneManagementExtension | Errors and warnings |
+| Task sequence errors | Every smsts log in the places LogVice looks: the client log folder, `_SMSTaskSequence` and `SMSTSLog` | Errors |
+| Windows Update problems | The Windows Update ETL traces, CBS, and the client logs WUAHandler, UpdatesDeployment and UpdatesHandler | Errors and warnings |
+| Intune policy and scripts | IntuneManagementExtension, AppWorkload, AgentExecutor and HealthScripts, and the device management event log | Errors, warnings and information |
+| Client health | ClientIDManagerStartup, CcmMessaging, LocationServices and CcmExec | Errors |
+
+**Save your own view**
+
+1. Open the logs and set the filter, the time limit and Live the way you want them.
+2. Select **Views** and **Save the current view**.
+3. Type a name. The logs, the filter text, the severities and the time limit are filled in from what is open. Change what you like, then select **Save**.
+
+A view can also have a component, a thread, one highlight rule, and a limit such as *Only the last 4 hours*. The limit is counted back from the newest row of the logs, so it also works for logs that were written a while ago. The paths are saved with `%WINDIR%` and `%ProgramData%` where they start with those folders, so a view also works on another PC.
+
+![Manage views](images/views-manage-vice.png)
+
+**Manage views** (in the Views menu) lists your views and the built-in ones. For each of your views you can move it up or down, **Edit**, **Copy**, **Export** and **Remove**. **New view** starts an empty one, and **Import** adds a view from a file.
+
+**Share a view.** **Export** writes a `.logviceview` file, which is plain JSON. Send it to a colleague, who selects **Import** in Manage views. LogVice reads at most 4 MB from such a file. A view from someone else can list paths on other computers, so read the logs line of an imported view before you open it, as you would check a path before you type it in Open.
+
+**From the command line**, `--view "<name>"` opens a view. File names after it replace the logs of the view:
+
+```powershell
+LogVice.exe --view "App install failures"
+LogVice.exe --view "Client health" \\PC0123\C$\Windows\CCM\Logs\CcmExec.log
+```
+
+Your views are stored in the registry value `Views` under `HKEY_CURRENT_USER\Software\LogVice`.
+
+## Names for Intune IDs
+
+Intune logs refer to apps, scripts, policies and groups by ID, such as `d1e2f3a4-b5c6-4d7e-8f90-a1b2c3d4e5f6`. LogVice shows the name next to the ID, so you can tell which app a line is about without looking the ID up in the Intune admin center.
+
+![An ID with its name in the log list and the detail pane](images/names-vice.png)
+
+In the log list an ID shows as its first eight characters, three dots and the name: `d1e2f3a4... · Woodgrove VPN Client 5.2`. The detail pane has an **IDs in this entry** list with each full ID, its name and where the name came from. Find and Filter match the names too, so you can type the name of an app and see every row about it.
+
+**Where names come from.** LogVice tries these in order:
+
+1. **The log itself.** Some Intune logs write the name next to the ID, for example the list of apps in the Intune Management Extension log. This needs no sign-in.
+2. **The names saved on this PC.** Names you got earlier are kept for 7 days.
+3. **Microsoft Graph.** After you sign in, LogVice asks Intune for the names of the IDs in the open logs.
+
+Without a sign-in you still get the names from the logs and the cache. The sign-in is optional.
+
+**Sign in to get all names**
+
+1. Open an Intune log, such as `IntuneManagementExtension.log` or `AppWorkload.log`, and select a row that has an ID.
+2. In the detail pane, select **Name the IDs**. Or open Settings (Ctrl+,) > **Intune names** and select **Sign in**.
+3. LogVice opens your browser at the Microsoft sign-in page. Sign in with an account in your tenant. On a PC joined to Microsoft Entra ID it often signs you in by itself.
+4. The browser comes back to this PC on `http://localhost`. LogVice then reads the names, and they appear in the list.
+
+If the browser cannot be used, select **Sign in with a code instead**, open the address shown and type the code.
+
+![The sign-in window](images/signin-vice.png)
+
+**What LogVice asks for.** The sign-in is read only, and LogVice changes nothing in Intune. It asks for these permissions on your behalf, only to read names:
+
+| Permission | Why |
+|---|---|
+| `DeviceManagementApps.Read.All` | The names of apps |
+| `DeviceManagementConfiguration.Read.All` | The names of configuration profiles, settings catalog policies, compliance policies and remediations |
+| `DeviceManagementScripts.Read.All` | The names of platform scripts |
+| `Group.Read.All` | The names of groups |
+| `openid`, `profile`, `offline_access` | Who is signed in and the tenant, and a way to renew the sign-in while LogVice is open |
+
+Your tenant may have to approve these permissions for the app LogVice signs in with. If the sign-in says it needs approval, ask an administrator, or use your own app registration (see the policy **Client ID for the sign-in to Intune** below).
+
+**What is sent to Microsoft.** LogVice talks only to `login.microsoftonline.com` and `graph.microsoft.com`, over HTTPS. To name apps, scripts, remediations, profiles and policies it reads their lists from Intune, with only the ID and the name of each. To name groups it sends the IDs of the groups it found in the open logs, in batches of 100. **Only IDs are sent, never log text, file names, computer names or user names.** The sign-in is not saved: the tokens stay in memory and are gone when LogVice closes.
+
+**The cache.** The names are saved for 7 days, for each tenant on its own, in `%LOCALAPPDATA%\LogVice\names.json`. The file holds the ID, the name, the kind and the time, and nothing from the logs. To remove it, select **Clear the cache** under Settings > Intune names, or delete the file. **Refresh names** reads the names again from Intune. Names that Intune does not know are not asked for again until their 7 days run out.
+
+**Settings > Intune names**
+
+| Setting | What it does |
+|---|---|
+| Show names next to IDs | Turns the names in the list and the **IDs in this entry** list on or off |
+| Intune account | **Sign in** and **Sign out** |
+| Tenant | The tenant whose saved names are used |
+| Refresh names | Reads the names again from Intune |
+| Clear the cache | Removes the saved names |
+| Client ID | The app registration to sign in with. Empty uses the Microsoft Graph Command Line Tools app |
+
+**Two policies** control this feature for everyone. Import `policy/LogVice.admx` and `en-US/LogVice.adml` (see [Deploy with Intune or ConfigMgr](#deploy-with-intune-or-configmgr)) and set:
+
+| Key | Value | Type | Data | What it does |
+|---|---|---|---|---|
+| `HKLM\SOFTWARE\Policies\LogVice` | `DisableGraphSignIn` | DWORD | `1` | **Turn off names from Intune.** No sign-in is offered and Graph is not asked. Names in the logs are still shown |
+| `HKLM\SOFTWARE\Policies\LogVice` | `GraphClientId` | String | A client ID | **Client ID for the sign-in to Intune.** LogVice signs in with your own app registration. It needs the permissions above as delegated permissions, the redirect address `http://localhost` under *Mobile and desktop applications*, and public client flows turned on |
+
+## Watch window
+
+The Watch window is a small window that stays on top of your other windows and follows the open logs while they are written. Use it to keep an eye on a log, for example while an app installs, and work in another window.
+
+![The Watch window](images/watch-vice.png)
+
+1. Open the logs you want to follow.
+2. Select **Watch** in the header, or press Ctrl+Shift+W. LogVice turns Live on and opens the window. An icon appears in the notification area of the taskbar.
+3. Read the window. It shows the names of the logs, the number of errors and warnings since it opened, the last hour as bars, and the newest rows (red for errors, yellow for warnings).
+4. When something happens while you work elsewhere, LogVice shows a Windows notification. Select it to open LogVice at that row.
+5. Select **Stop watching** when you are done.
+
+In the window, the pin keeps it on top (select it again to let other windows cover it). **Open in LogVice** shows the selected row in the main window. Click a row, or press Up and Down, to pick one. Enter or a double-click opens it in LogVice. Esc or Ctrl+Shift+W closes the window. Closing it does not stop watching: the tray icon keeps working. LogVice remembers where you put the window.
+
+**The tray icon** has four items: **Show LogVice**, **Show the watch window**, **Pause alerts** and **Stop watching**.
+
+**Alerts.** An alert is a Windows notification with the log name and the start of the message. LogVice shows at most one in 10 seconds, and says "and 3 more" for the ones it held back. They are set under Settings > **Watch**:
+
+| Setting | What it does | Default |
+|---|---|---|
+| Alert on errors | A notification when a new error row arrives | On |
+| Alert on findings | A notification when [Findings](#findings) finds a new problem. Needs **Look for known problems** | On |
+| Alert on warnings | A notification for a new warning row too | Off |
+| Alert on highlight matches | A notification when a new row matches a highlight rule | Off |
+| Play a sound with an alert | The Windows notification sound | Off |
+| Rows in the Watch window | How many of the newest rows the window shows: 3, 5, 8, 12 or 20 | 8 |
+| Start minimised to the tray | With `--watch`, hide the LogVice window and keep only the icon | Off |
+
+![Settings > Watch](images/settings-watch-vice.png)
+
+**From the command line**, `--watch` opens the logs, turns Live on and starts watching, with the LogVice window minimised. Give it a log or an event log:
+
+```powershell
+LogVice.exe --watch "C:\Windows\CCM\Logs\AppEnforce.log"
+LogVice.exe --watch evt:Application
+```
+
+Click the tray icon, or **Show LogVice**, to bring the window back.
+
 ## Saved sessions and Back and Forward
 
 A session is a `.logvice` file with the logs you have open, the filters, the search and the selected row.
@@ -358,11 +554,13 @@ There are six themes: **Light**, **Dark**, **Vice** (the default for new install
 |---|---|
 | General | Theme, reopen the last logs at start, start with Live on |
 | Log list | Log text size, row spacing, tinted error and warning rows, line numbers, the error timeline |
-| Reading | Auto-merge of spanned logs, administrator rights (restart as administrator), default app for `.log` files |
+| Reading | Auto-merge of spanned logs, **Look for known problems** ([Findings](#findings)), administrator rights (restart as administrator), default app for `.log` files |
 | Highlights | The highlight rules: add, examples, on or off, order, edit, delete |
 | Folders | The folders found on this computer, and your own folders |
+| Intune names | Show names next to IDs, sign in and out, the tenant, refresh and clear the saved names, the client ID. See [Names for Intune IDs](#names-for-intune-ids) |
+| Watch | Which alerts to show, the rows in the Watch window, start minimised to the tray. See [Watch window](#watch-window) |
 | Updates | The update check, Check now, Install, the release page and What's new |
-| Data and privacy | Clear recent files, where settings are kept, what LogVice writes and sends, **Send anonymous usage data**, **What is sent**, reset all settings |
+| Data and privacy | Clear recent files, where settings are kept, what LogVice writes and sends (also the saved names and the Graph sign-in), **Send anonymous usage data**, **What is sent**, reset all settings |
 
 ![Settings](images/settings-vice.png)
 
@@ -403,6 +601,8 @@ LogVice.exe C:\Temp\CONTOSO-LT0417.logvice
 | `--find <text>` | Searches for the text, starting from the selected row. Use `--line` or `--time` to choose the row first |
 | `--filter <text>` | Only shows rows that contain the text |
 | `--errors` | Only shows errors and warnings |
+| `--view "<name>"` | Opens a saved view: its logs, filter, time limit and Live setting. File names after it replace the logs of the view. See [Saved views](#saved-views) |
+| `--watch` | Opens the logs, turns Live on and starts watching with the LogVice window minimised. See [Watch window](#watch-window) |
 | `--theme <name>` | Uses this theme for this run only: Light, Dark, Vice, Terminal, Amber, Synthwave or System |
 | `--demo` | Opens made-up ConfigMgr, Intune and agent logs of CONTOSO-LT0417, merged by time. Nothing on this PC is read |
 | `--timing` | Writes how long each step of the start took to `%TEMP%\LogVice-start.txt`, to find out why LogVice starts slowly |
@@ -413,7 +613,7 @@ The options work with files, event logs and sessions, alone or together. LogVice
 LogVice.exe "C:\ProgramData\Microsoft\IntuneManagementExtension\Logs\AppWorkload.log" --time "2026-11-24 21:21:57" --find "Contoso Timesheet" --theme vice
 ```
 
-For screenshots, `--shot <file.png>` with `--size WxH` saves a picture of the window and exits, and `--page <name>` shows a page instead, such as `welcome`, `browse`, `follow`, `lookup`, `settings`, `about`, `update`, `feedback`, `ticket`, `usage`, `collect`, `compare`, `bookmarks` or `timeline-range`. A run with `--shot` saves no settings, makes no update check and sends no usage data.
+For screenshots, `--shot <file.png>` with `--size WxH` saves a picture of the window and exits, and `--page <name>` shows a page instead, such as `welcome`, `browse`, `follow`, `lookup`, `settings`, `about`, `update`, `feedback`, `ticket`, `usage`, `collect`, `compare`, `bookmarks`, `timeline-range`, `findings`, `findings-rows`, `views`, `views-manage`, `views-edit`, `watch`, `signin` or `settings-names`. A run with `--shot` saves no settings, makes no update check and sends no usage data.
 
 ## Keyboard shortcuts
 
@@ -427,6 +627,7 @@ For screenshots, `--shot <file.png>` with `--size WxH` saves a picture of the wi
 | Ctrl+Shift+C | Copy the selected rows for a ticket |
 | Ctrl+B | Browse logs on this computer or another one. Press it again to go back |
 | Ctrl+I | Follow an item through every client log |
+| Ctrl+1 to Ctrl+9 | Open the first nine saved views: the built-in views first, then yours |
 | F5 | Read the open files again |
 | Ctrl+L | Error lookup |
 | Ctrl+F | Find |
@@ -434,10 +635,12 @@ For screenshots, `--shot <file.png>` with `--size WxH` saves a picture of the wi
 | F3 / Shift+F3 | Next / previous match |
 | F8 / Shift+F8 | Next / previous error |
 | F7 / Shift+F7 | Next / previous highlighted row |
+| F6 | Show or hide the Findings panel |
 | Ctrl+G | Go to a line of the log file |
 | Ctrl+F2 | Bookmark the selected rows, or remove their bookmarks |
 | F2 / Shift+F2 | Next / previous bookmark |
 | Ctrl+Shift+M | Add or edit a note on the selected row |
+| Ctrl+Shift+W | Open or hide the Watch window. In it: Up and Down pick a row, Enter opens LogVice on it, Esc hides the window |
 | Up, Down, PgUp, PgDn, Home, End | Move through the rows. Hold Shift to select several |
 | Ctrl+C | Copy the selected rows |
 | Ctrl+A | Select all rows |
@@ -467,8 +670,8 @@ The MSI installs per machine, needs no restart and upgrades any earlier version 
 | Setting | Value |
 |---|---|
 | Install command | `msiexec /i LogVice.msi /qn` |
-| Uninstall command | `msiexec /x {2C868B46-2894-45E7-8AF2-E4E7F2479A98} /qn` |
-| Detection | MSI product code `{2C868B46-2894-45E7-8AF2-E4E7F2479A98}` (version 2.1.0) |
+| Uninstall command | `msiexec /x {60035680-64E9-461A-83FB-89EC7F4656F8} /qn` |
+| Detection | MSI product code `{60035680-64E9-461A-83FB-89EC7F4656F8}` (version 2.2.0) |
 | Upgrade code | `{2A8DF866-E6D4-4A44-ABAC-C64CA0D367B3}` (the same for every version) |
 | Install context | System |
 
@@ -480,18 +683,19 @@ On managed devices, users without administrator rights cannot install the MSI fr
 |---|---|---|---|
 | `HKLM\SOFTWARE\Policies\LogVice` | `DisableUpdateCheck` | DWORD | `1` |
 
-The template has a second policy, **Turn off usage data**, for [anonymous usage data](#anonymous-usage-data).
+The template has three more policies: **Turn off usage data** for [anonymous usage data](#anonymous-usage-data), and **Turn off names from Intune** and **Client ID for the sign-in to Intune** for [Names for Intune IDs](#names-for-intune-ids).
 
 To check a download, see [Download and install](../README.md#download-and-install) in the README.
 
 ## Privacy
 
-LogVice reads your logs on your computer. Files are opened read-only, so nothing in them is changed. LogVice writes nothing else, except its settings, a temporary copy of an ETL file while it is read, the files of an update you choose to install, and the files you save, such as sessions, exports and collected zips.
+LogVice reads your logs on your computer. Files are opened read-only, so nothing in them is changed. LogVice writes nothing else, except its settings, the names of Intune IDs if you use that feature, a temporary copy of an ETL file while it is read, the files of an update you choose to install, and the files you save, such as sessions, views, exports and collected zips.
 
 | What | When | Where to | Turn it off |
 |---|---|---|---|
 | Update check | At most once a day at start | `api.github.com`, which version is the latest. When you select **Install**, the download comes from `github.com` | Settings > Updates, or the policy `DisableUpdateCheck` |
 | Anonymous usage data | Once a day, only after you turned it on | The author of LogVice, over HTTPS | Settings > Data and privacy, or the policy `DisableUsageData` |
+| Names for Intune IDs | Only after you sign in under Settings > Intune names, and when names are looked up | `login.microsoftonline.com` and `graph.microsoft.com`. Only the IDs of Intune items go to Graph, never log text. The names are saved on this PC for 7 days in `%LOCALAPPDATA%\LogVice\names.json` | Do not sign in, or the policy `DisableGraphSignIn`. **Clear the cache** removes the saved names. See [Names for Intune IDs](#names-for-intune-ids) |
 | Report a problem, Suggest a feature | Only when you send it | GitHub, or an e-mail to the author | Do not send. A page shows the text first |
 | Another computer | Only when you connect to it in Browse logs, Collect logs or Follow an item | That computer, through its admin shares and services | Do not connect |
 
@@ -513,7 +717,7 @@ LogVice asks once, on the start page: **Turn on**, **No thanks** or **What is se
 | Version | The LogVice version, the day, and whether it was installed with the MSI or is the exe |
 | Windows | The build and version of Windows, such as `26100` and `24H2`, and the .NET Framework release number |
 | Look | The theme and the language of the user interface, such as `Vice` and `en-US` |
-| Counts for the day | How many times you started LogVice, opened logs of each format (CMTrace, SMS trace, CBS, ETL, event log, JSON, plain text), opened several logs merged or logs of another computer, used Browse, Follow, saved or opened a session, went Back or Forward, copied for a ticket, looked up an error, searched, filtered, edited a highlight rule, turned Live on, opened Settings, installed an update, looked around with the demo logs, exported to CSV or HTML, bookmarked a row, added a note, clicked or dragged in the timeline, collected logs or compared two logs. Only numbers, nothing about what was in the logs |
+| Counts for the day | How many times you started LogVice, opened logs of each format (CMTrace, SMS trace, CBS, ETL, event log, JSON, plain text), opened several logs merged or logs of another computer, used Browse, Follow, saved or opened a session, went Back or Forward, copied for a ticket, looked up an error, searched, filtered, edited a highlight rule, turned Live on, opened Settings, installed an update, looked around with the demo logs, exported to CSV or HTML, bookmarked a row, added a note, clicked or dragged in the timeline, collected logs, compared two logs, opened the Findings panel or its rows, opened, saved, imported or exported a view, signed in for names or looked names up, and opened the Watch window or an alert. Only numbers, nothing about what was in the logs |
 | A crash | The next time LogVice starts after it crashed: the type of the exception, such as `System.NullReferenceException`, and the names of up to 8 LogVice methods in the stack, such as `LogVice.MainForm.ShowDetails` |
 | Other fields | `ai.location.ip` is always `0.0.0.0`, and the computer name field is `LogVice`, so no address and no computer name is stored |
 

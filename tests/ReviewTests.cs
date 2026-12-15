@@ -5,6 +5,8 @@ namespace LogVice.Tests
     using System.IO;
     using System.Net;
     using System.Net.Sockets;
+    using System.Threading;
+    using System.Diagnostics;
     using System.Text;
     using System.Text.RegularExpressions;
 
@@ -173,6 +175,46 @@ namespace LogVice.Tests
             ViewPlan p = ViewPaths.Resolve(ts, env);
             Check(p.Paths.Count == 1 && p.Skipped.Count == 0, "a kind of log found in one folder is not reported as missing because another folder lacks it (" + string.Join(",", p.Skipped.ToArray()) + ")");
             Check(ts.Logs.Exists(delegate (string l) { return l.IndexOf("Smstslog", StringComparison.OrdinalIgnoreCase) >= 0; }), "the task sequence view also looks in the Smstslog folder");
+        }
+
+        static void ViewResolveInBackground()
+        {
+            ViewEnv env = ViewEnv.Local();
+            env.Sep = '\\';
+            env.Var = delegate (string n) { return null; };
+            env.Files = delegate (string dir, string pattern)
+            {
+                if (dir.IndexOf("SLOW", StringComparison.Ordinal) >= 0) Thread.Sleep(1500);
+                return new string[] { dir + "\\" + pattern.Replace("*", "1") };
+            };
+            SavedView v = new SavedView();
+            v.Name = "Slow";
+            v.Logs.Add(@"\\SLOWPC\C$\Logs\a*.log");
+            v.Logs.Add(@"\\FASTPC\C$\Logs\b*.log");
+            v.Logs.Add(@"\\SLOW2PC\C$\Logs\c*.log");
+            ViewPlan got = null;
+            ManualResetEvent done = new ManualResetEvent(false);
+            Stopwatch sw = Stopwatch.StartNew();
+            ViewResolver.Start(v, env, delegate (ViewPlan p) { got = p; done.Set(); });
+            long returned = sw.ElapsedMilliseconds;
+            Check(returned < 300 && !done.WaitOne(0), "starting to resolve a view returns at once, even when a computer is slow (" + returned + " ms)");
+            bool ok = done.WaitOne(10000);
+            long total = sw.ElapsedMilliseconds;
+            Check(ok && got != null && got.Paths.Count == 3 && got.Skipped.Count == 0, "the slow computer's logs are found in the end");
+            Check(total < 2400, "each computer is asked on its own thread, so two slow computers are waited for together (" + total + " ms)");
+            Check(got != null && got.Paths[0].IndexOf("SLOWPC", StringComparison.Ordinal) >= 0, "the paths keep the order of the view's computers");
+
+            SavedView none = new SavedView();
+            none.Name = "None";
+            none.Logs.Add(@"\\FASTPC\C$\Logs\x*.log");
+            ViewEnv empty = ViewEnv.Local();
+            empty.Sep = '\\';
+            empty.Var = env.Var;
+            empty.Files = delegate (string d, string pt) { return new string[0]; };
+            ViewPlan skipped = null;
+            ManualResetEvent done2 = new ManualResetEvent(false);
+            ViewResolver.Start(none, empty, delegate (ViewPlan p) { skipped = p; done2.Set(); });
+            Check(done2.WaitOne(5000) && skipped.Paths.Count == 0 && skipped.Skipped.Count == 1, "a log that is not found is still named as skipped");
         }
     }
 }

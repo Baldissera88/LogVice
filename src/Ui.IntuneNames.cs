@@ -253,7 +253,7 @@ namespace LogVice
                     codeRow.Desc = "LogVice opens your browser. Sign in there. On a PC joined to Entra ID it often signs you in by itself.";
                     bOpen.Enabled = true;
                     ShowButtons(true, true, "Sign in with a code instead");
-                    ShowStatus("Waiting for you to sign in in the browser\u2026 It stops after " + (BrowserTimeoutSeconds / 60) + " minutes. Cancel closes this window.");
+                    ShowStatus("Waiting for you to sign in, in the browser\u2026 It stops after " + (BrowserTimeoutSeconds / 60) + " minutes. Cancel closes this window.");
                     return;
                 }
                 StartRun(true, false, null);
@@ -333,7 +333,7 @@ namespace LogVice
                     {
                         browserUrl = url;
                         bOpen.Enabled = true;
-                        ShowStatus("Waiting for you to sign in in the browser\u2026 It stops after " + (BrowserTimeoutSeconds / 60) + " minutes. Cancel closes this window.");
+                        ShowStatus("Waiting for you to sign in, in the browser\u2026 It stops after " + (BrowserTimeoutSeconds / 60) + " minutes. Cancel closes this window.");
                     });
                     acc.WaitBrowser(s, mine, BrowserTimeoutSeconds);
                     Finished(g, acc);

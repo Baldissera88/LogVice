@@ -126,6 +126,7 @@ namespace LogVice.Tests
             BrowserListenerRules();
             IntuneIdScanMatchesPattern();
             ViewSkippedNamedOnce();
+            ViewResolveInBackground();
             ViewsAll();
             IntuneIdExtraction();
             IntuneNameOrder();

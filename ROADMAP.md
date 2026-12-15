@@ -1,6 +1,6 @@
 # Roadmap
 
-What is planned after LogVice 2.1.0. Everything released so far is in [CHANGELOG.md](CHANGELOG.md).
+What is planned after LogVice 2.2.0. Everything released so far is in [CHANGELOG.md](CHANGELOG.md).
 
 ## Next
 
@@ -18,13 +18,7 @@ PolicyVice and TrackVice already point at a log. The next step is that they call
 - **Open at the line.** `--line`, `--time`, `--find` and `--filter` already work. What is left is to agree on what PolicyVice sends for a policy: the log, the time of the evaluation and the policy ID as the text to find.
 - **A list of lines.** Sessions hold bookmarks and notes since 2.1.0, so a tool can write a session with the lines it found bookmarked. What is left is to agree on the file and to open it from the command line, so you step from one line to the next with F2.
 
-## Later
-
-### A tray and a compact view
-
-A small window that stays on top, for watching a log while you work in another one: the last rows, the counts, and Live on. It would also be a place for a tray icon that shows when an error arrives.
-
-### More JSON shapes
+### 3. More JSON shapes
 
 JSON Lines and arrays of objects are read today. More shapes are planned:
 

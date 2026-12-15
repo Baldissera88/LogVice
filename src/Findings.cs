@@ -387,7 +387,7 @@ namespace LogVice
             },
             new FindingRule
             {
-                Id = "pki-client", Severity = FindingSeverity.Problem, Title = "A certificate problem for the ConfigMgr client",
+                Id = "pki-client", Severity = FindingSeverity.Warning, Title = "A certificate problem for the ConfigMgr client",
                 Meaning = "The client could not get, check or use a certificate for talking to the management point. Without it the client cannot register or send messages.",
                 Next = S("Check that the device has a valid client authentication certificate in the local computer's Personal store.",
                     "Check that the device trusts the issuing CA and can reach the revocation list (CRL) addresses.",

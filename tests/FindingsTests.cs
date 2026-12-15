@@ -266,10 +266,22 @@ namespace LogVice.Tests
                 }
             };
             Store st = FindingStore("AppEnforce.log", "AppEnforce", 300000, msg);
+            // A plain pass over the same rows, on this machine, is the yardstick. The scan costs about 5 times a pass; 12 times fails a 2.5 times slowdown, so a 5 times slowdown cannot go unseen.
+            int hits = 0;
+            Stopwatch bs = Stopwatch.StartNew();
+            for (int pass = 0; pass < 3; pass++)
+                for (int i = 0; i < st.Count; i++)
+                {
+                    string m = st.Msg[i];
+                    if (m.IndexOf("exitcode", StringComparison.Ordinal) >= 0 || m.IndexOf("error", StringComparison.OrdinalIgnoreCase) >= 0) hits++;
+                }
+            bs.Stop();
+            double baseline = Math.Max(0.05, bs.Elapsed.TotalSeconds / 3);
             Stopwatch sw = Stopwatch.StartNew();
             FindingsResult r = FindingScanner.Scan(st);
             sw.Stop();
-            Check(r.Find("msi-1603") != null && sw.Elapsed.TotalSeconds < 40, "300,000 rows are read for findings in " + sw.Elapsed.TotalSeconds.ToString("0.0", CultureInfo.InvariantCulture) + " s");
+            double ratio = sw.Elapsed.TotalSeconds / baseline;
+            Check(r.Find("msi-1603") != null && ratio < 12, "300,000 rows are read for findings in " + sw.Elapsed.TotalSeconds.ToString("0.0", CultureInfo.InvariantCulture) + " s, " + ratio.ToString("0", CultureInfo.InvariantCulture) + " times a plain pass of " + baseline.ToString("0.000", CultureInfo.InvariantCulture) + " s (" + hits + ")");
         }
 
         static void FindingsInDemoLogs()

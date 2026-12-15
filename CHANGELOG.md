@@ -6,7 +6,8 @@ All versions of LogVice, newest first. LogVice was called Trace Lens up to versi
 
 | Version | Highlights | Upgrade |
 |---|---|---|
-| **2.1.0** (latest) | Compare two logs, collect the logs of a PC into one zip, an error timeline, bookmarks and notes, export to CSV or an HTML report, and anonymous usage data that is off until you turn it on | Run the MSI, or select Install in the status bar when LogVice says a new version is out. It replaces Trace Lens and any earlier version |
+| **2.2.0** (latest) | Findings that name the known problems in a log, saved views that open the right logs with one click, names next to the IDs in Intune logs, and a small Watch window that alerts you to new errors | Run the MSI, or select Install in the status bar when LogVice says a new version is out. It replaces Trace Lens and any earlier version |
+| 2.1.0 | Compare two logs, collect the logs of a PC into one zip, an error timeline, bookmarks and notes, export to CSV or an HTML report, and anonymous usage data that is off until you turn it on | |
 | 2.0.3 | A release is offered only once its files are attached, so Install is always there | |
 | 2.0.2 | Starts at once even when the recent list has logs on computers that are off | |
 | 2.0.1 | Start-up timing log to find out why LogVice starts slowly on a PC | |
@@ -26,6 +27,38 @@ All versions of LogVice, newest first. LogVice was called Trace Lens up to versi
 | 1.1.0 | Windows 11 style with light and dark themes | |
 
 ![LogVice in the Vice theme](docs/images/main-vice.png)
+
+## LogVice 2.2.0
+
+15 December 2026.
+
+| | |
+|---|---|
+| Product code | `{60035680-64E9-461A-83FB-89EC7F4656F8}` |
+| Upgrade code | `{2A8DF866-E6D4-4A44-ABAC-C64CA0D367B3}` (unchanged) |
+| Files | `LogVice.msi`, `LogVice.exe`, `SHA256SUMS.txt` |
+
+LogVice 2.2.0 tells you what a log is saying, opens the logs for a task with one click, puts names next to the IDs in Intune logs, and watches logs while you work in another window.
+
+### New in 2.2.0
+
+- **Findings**: after a log is read, LogVice looks for 20 problems it knows, such as an MSI install that ended with 1603, an app that was not detected after its install, content that could not be downloaded, a task sequence step that failed, a Windows update that failed with 0x800f0922, and a script that failed. The **Findings** box in the counts row shows how many were found, and F6 opens a panel next to the list. Each finding has a title, how often it happened and when, **What it means** and **Check next**. **Show rows** filters the list to the rows of that finding, and **Go to first** selects the first one. The detail pane names the finding of the selected row. Copy for ticket and the HTML report add the findings that touch the rows they hold. LogVice only reads the rows, it does not change them, and the scan runs in the background. Turn it off under Settings > Reading > **Look for known problems**. See [Findings](docs/GUIDE.md#findings) in the guide for the list of rules.
+- **Saved views**: a view is a set of logs with a filter, a time limit and a Live setting. The **Views** button after Open has five built-in views (App install failures, Task sequence errors, Windows Update problems, Intune policy and scripts, Client health), your own views, **Save the current view** and **Manage views**. Ctrl+1 to Ctrl+9 open the first nine. A view with logs on a remote computer opens them from that computer's admin shares, and a log that is not there is skipped with a note. Manage views copies, edits, orders, exports and imports views as `.logviceview` files. `--view "<name>"` opens a view from the command line, and the start page lists the built-in views. LogVice looks up the logs of a view in the background, so a computer that does not answer does not freeze the window.
+- **Names for Intune IDs**: an ID in an Intune log shows with the name of the app, script, remediation, policy or group next to it, for example `d1e2f3a4... · Woodgrove VPN Client 5.2`, and the detail pane lists the IDs of the selected entry. Names come from the logs themselves, from names saved on this PC and, after an optional read-only sign-in, from Microsoft Graph. Only IDs are sent to Graph, never log text. Find and Filter match names too. Settings > **Intune names** has the sign-in, the tenant, **Refresh names** and **Clear the cache**. Saved names are kept for 7 days for each tenant in `%LOCALAPPDATA%\LogVice\names.json`. See [Names for Intune IDs](docs/GUIDE.md#names-for-intune-ids).
+- **Watch window**: the **Watch** button, or Ctrl+Shift+W, turns Live on for the open logs and opens a small window that stays on top of other windows. It shows the counts of errors and warnings since it opened, the last hour as bars and the newest rows (3 to 20, you choose). **Open in LogVice** goes to the row. While you watch, LogVice also shows a Windows notification for a new error, and for a new problem found by Findings, with at most one notification in 10 seconds and "and N more" for the ones held back. Settings > **Watch** adds warnings, highlight matches and a sound, and sets the rows shown. Closing the window keeps watching: the tray icon in the notification area shows it again, pauses the alerts or stops watching. `--watch` opens the logs, turns Live on and starts watching with the LogVice window minimised.
+- **Policy template**: `policy/LogVice.admx` and `en-US/LogVice.adml` have two new policies: **Turn off names from Intune** (`DisableGraphSignIn`) and **Client ID for the sign-in to Intune** (`GraphClientId`).
+
+### Changed in 2.2.0
+
+- LogVice is now under the Vice Tools License: free to use, also at work and for customers. The source code is public so you can see what LogVice does, but it may not be copied, changed or shared without permission. Versions up to 2.1.0 keep the licence they were released with.
+- The header has the new buttons **Views** and **Watch**. In a narrow window they move into the **More** menu with the others.
+- Settings has two new pages, **Intune names** and **Watch**, and a new setting under Reading, **Look for known problems**.
+- Help > Keyboard shortcuts and Help > Command line list F6, Ctrl+1 to Ctrl+9, Ctrl+Shift+W, `--view` and `--watch`.
+- The usage data counts the use of the new features (how often, never what). Usage data is still off until you turn it on.
+
+### Fixed in 2.2.0
+
+- The demo logs (Look around and `--demo`) are closer to real logs: AppDiscovery reports "not discovered" after the install has ended, and a failed Enable BitLocker step has the failed action row that ConfigMgr writes.
 
 ## LogVice 2.1.0
 
@@ -455,13 +488,14 @@ LogVice needs Windows 10, Windows 11 or Windows Server 2016 or later. It runs on
 
 | Package | How to upgrade from an earlier version |
 | --- | --- |
-| LogVice.msi | Run the 2.1.0 MSI. It replaces Trace Lens or an earlier LogVice in place, with no uninstall needed |
+| LogVice.msi | Run the 2.2.0 MSI. It replaces Trace Lens or an earlier LogVice in place, with no uninstall needed |
 | LogVice.exe (portable) | Delete TraceLens.exe and use LogVice.exe. Your settings are copied on first start |
 
 | MSI setting | Value |
 | --- | --- |
 | Install command | `msiexec /i LogVice.msi /qn` |
-| Uninstall command | `msiexec /x {2C868B46-2894-45E7-8AF2-E4E7F2479A98} /qn` |
+| Uninstall command | `msiexec /x {60035680-64E9-461A-83FB-89EC7F4656F8} /qn` |
+| Product code (2.2.0) | `{60035680-64E9-461A-83FB-89EC7F4656F8}` |
 | Product code (2.1.0) | `{2C868B46-2894-45E7-8AF2-E4E7F2479A98}` |
 | Product code (2.0.3) | `{8FCC9B1E-38D7-4F37-8837-BABB53695AF3}` |
 | Product code (2.0.2) | `{BF7D840B-7789-4B37-AAE5-B0B1A78380EE}` |
@@ -487,7 +521,7 @@ LogVice needs Windows 10, Windows 11 or Windows Server 2016 or later. It runs on
 | Install context | System, per machine |
 | Restart | Not needed |
 
-In Intune or ConfigMgr, add 2.1.0 as a new app that supersedes the earlier version and detects the new product code. Devices then upgrade without an uninstall step.
+In Intune or ConfigMgr, add 2.2.0 as a new app that supersedes the earlier version and detects the new product code. Devices then upgrade without an uninstall step.
 
 ## Known limitations
 

@@ -7,6 +7,7 @@ namespace LogVice
     using System.IO;
     using System.Text;
     using System.Text.RegularExpressions;
+    using System.Threading;
 
     // A saved view: which logs to open, how to filter them and whether Live is on.
     public sealed class SavedView
@@ -202,6 +203,75 @@ namespace LogVice
             if (Skipped.Count > show) list += " and " + (Skipped.Count - show) + " more";
             string where = string.IsNullOrEmpty(Computer) ? "this PC" : Computer;
             return "Not found on " + where + ", so skipped: " + list + ".";
+        }
+    }
+
+    // Resolves the logs of a view in the background, one thread per computer, so a computer that does not answer holds up
+    // neither the window nor the logs on the other computers.
+    public static class ViewResolver
+    {
+        // done is called once, on a background thread, with the plan.
+        public static void Start(SavedView v, ViewEnv env, Action<ViewPlan> done)
+        {
+            List<string> hosts = new List<string>();
+            Dictionary<string, SavedView> parts = new Dictionary<string, SavedView>(StringComparer.OrdinalIgnoreCase);
+            foreach (string raw in v.Logs)
+            {
+                string h = HostOf((raw ?? "").Trim(), env);
+                SavedView part;
+                if (!parts.TryGetValue(h, out part))
+                {
+                    part = new SavedView();
+                    part.Name = v.Name;
+                    parts[h] = part;
+                    hosts.Add(h);
+                }
+                part.Logs.Add(raw);
+            }
+            if (hosts.Count == 0) hosts.Add("");
+            if (!parts.ContainsKey(hosts[0])) parts[hosts[0]] = new SavedView();
+            ViewPlan[] plans = new ViewPlan[hosts.Count];
+            int left = hosts.Count;
+            for (int i = 0; i < hosts.Count; i++)
+            {
+                int index = i;
+                SavedView part = parts[hosts[i]];
+                ThreadPool.QueueUserWorkItem(delegate
+                {
+                    ViewPlan plan;
+                    try { plan = ViewPaths.Resolve(part, env); }
+                    catch (Exception) { plan = new ViewPlan(); plan.Computer = env.Computer; }
+                    plans[index] = plan;
+                    if (Interlocked.Decrement(ref left) == 0) done(Merge(plans, env));
+                });
+            }
+        }
+
+        static ViewPlan Merge(ViewPlan[] plans, ViewEnv env)
+        {
+            ViewPlan all = new ViewPlan();
+            all.Computer = env.Computer;
+            HashSet<string> seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (ViewPlan p in plans)
+            {
+                foreach (string f in p.Paths) if (seen.Add(f)) all.Paths.Add(f);
+                foreach (string s in p.Skipped) if (!all.Skipped.Contains(s)) all.Skipped.Add(s);
+            }
+            return all;
+        }
+
+        // The computer an entry is read from: the view's computer, the one named in an event log or UNC path, or "" for this PC.
+        static string HostOf(string entry, ViewEnv env)
+        {
+            if (!string.IsNullOrEmpty(env.Computer)) return env.Computer;
+            if (entry.Length == 0 || env.DemoFolder != null) return "";
+            if (EventLogs.IsChannel(entry))
+            {
+                string comp, chan;
+                EventLogs.Split(entry, out comp, out chan);
+                return comp ?? "";
+            }
+            return RecentCheck.Host(entry);
         }
     }
 

@@ -782,7 +782,8 @@ namespace LogVice
             fdFilter = f.RowSet();
             fdFilterId = f.Rule.Id;
             string title = f.Rule.Title;
-            if (title.Length > 34) title = title.Substring(0, 33) + "\u2026";
+            int most = ClientSize.Width < Dpi.S(1100) ? 12 : 34;
+            if (title.Length > most) title = title.Substring(0, most - 1) + "\u2026";
             bFdFilter.Text = "Finding: " + title;
             bFdFilter.Visible = true;
             filterBar.PerformLayout();

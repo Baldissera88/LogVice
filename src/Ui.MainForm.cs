@@ -420,7 +420,7 @@ namespace LogVice
             tFilter = new FluentTextBox(Glyph.Filter, "Filter rows");
             tFilter.TextChanged += delegate { if (!suppress) { filterTimer.Stop(); filterTimer.Start(); } };
             filterBar.Flex = tFilter;
-            filterBar.FlexMin = Dpi.S(170);
+            filterBar.FlexMin = Dpi.S(120);
             filterBar.FlexMax = Dpi.S(420);
             bExcl = Btn(ButtonKind.Standard, Glyph.None, "Exclude", "Hide matching rows instead of showing only them", null);
             bExcl.Toggle = true;
@@ -447,6 +447,7 @@ namespace LogVice
                 b.Visible = false;
             }
             bClear = Btn(ButtonKind.Subtle, Glyph.Close, "Clear filters", "Show every entry again", delegate { ClearFilters(); });
+            bClear.CanCompact = true;
             filterBar.AddLeft(tFilter, bExcl, bRegex, new BarSep(), bComp, bHl, tThread, bFrom, bTo, MakeFindingFilterButton());
             filterBar.AddRight(bClear);
         }
