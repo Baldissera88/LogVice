@@ -23,6 +23,8 @@ namespace LogVice
         internal string WmiAppId;
         internal string WmiAppRevision;
         internal bool WmiAppMachine;
+        // The item is about Microsoft 365 Apps or Office, so the Click-to-Run setup logs are read too.
+        public bool OfficeLogs;
 
         public string Line2
         {
@@ -46,6 +48,8 @@ namespace LogVice
         public int Events;
         public string Pattern;
         public string Note;
+        // The Office Click-to-Run setup logs: how many were read, and -1 when they were not searched.
+        public int OfficeLogs = -1;
     }
 
     public static class Follow
@@ -60,6 +64,7 @@ namespace LogVice
         public const string Remediation = "Remediation";
         public const string Script = "Platform script";
         public const string Installed = "Installed app";
+        public const string OfficeApps = "Microsoft 365 Apps";
 
         public static readonly string[] EventChannels =
         {
@@ -180,6 +185,7 @@ namespace LogVice
                 FollowItem same = null;
                 if (!string.IsNullOrEmpty(it.Id)) seen.TryGetValue(it.Id, out same);
                 foreach (string t in it.Terms) if (same == null) seen.TryGetValue(t, out same);
+                if (same != null && it.Kind == Installed && same.Kind == OfficeApps) same = null;
                 if (same == null)
                 {
                     all.Add(it);
@@ -216,13 +222,14 @@ namespace LogVice
                 case Application: return 0;
                 case DeploymentType: return 1;
                 case IntuneApp: return 2;
-                case StoreApp: return 3;
-                case Remediation: return 4;
-                case Script: return 5;
-                case Update: return 6;
-                case Package: return 7;
-                case Installed: return 9;
-                default: return 8;
+                case OfficeApps: return 3;
+                case StoreApp: return 4;
+                case Remediation: return 5;
+                case Script: return 6;
+                case Update: return 7;
+                case Package: return 8;
+                case Installed: return 10;
+                default: return 9;
             }
         }
 
@@ -625,6 +632,12 @@ namespace LogVice
             }
             catch (UnauthorizedAccessException) { note = "Installed apps need administrator rights on that computer."; }
             catch (Exception ex) { note = "Installed apps could not be read (" + Short(ex) + ")."; }
+            try
+            {
+                if (string.IsNullOrEmpty(computer) || LogLocations.IsLocal(computer)) OfficeLocal(items);
+                else OfficeRemote(computer, items);
+            }
+            catch (Exception) { }
             Sort(items);
             return items;
         }
@@ -679,6 +692,13 @@ namespace LogVice
             it.Note = string.IsNullOrWhiteSpace(publisher) ? null : publisher.Trim();
             it.Source = "registry";
             it.NameIsTerm = true;
+            string plain = WithoutLanguage(it.Name);
+            if (plain.Length >= 4 && !string.Equals(plain, it.Name, StringComparison.OrdinalIgnoreCase)) it.Terms.Add(plain);
+            if (IsOfficeName(it.Name))
+            {
+                it.OfficeLogs = true;
+                foreach (string t in OfficeTerms(it.Name)) AddTerm(it, t);
+            }
             string k = (key ?? "").Trim();
             Match m = RxGuid.Match(k);
             if (m.Success && k.StartsWith("{", StringComparison.Ordinal) && k.Length == 38)
@@ -737,6 +757,328 @@ namespace LogVice
             }
         }
 
+        // ---- Microsoft 365 Apps and Office: the Office CSP and the Click-to-Run setup logs ----
+
+        const string OfficeCspKey = @"SOFTWARE\Microsoft\OfficeCSP";
+        // Setup logs older than this are not read, and no more than this many.
+        const int OfficeLogDays = 60, OfficeLogCount = 8;
+        // The most that is read of one setup log (its end, where an install ends), and the most lines that are kept in all.
+        const int OfficeLogBytes = 4 << 20, OfficeLineLimit = 3000;
+
+        static readonly Regex RxOfficeProduct = new Regex("Product ID=\"(?<p>[^\"]+)\"", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+        static readonly Regex RxOfficeAttr = new Regex("(?<n>Channel|OfficeClientEdition)=\"(?<v>[^\"]+)\"", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+        static readonly Regex RxOfficeLanguage = new Regex("Language ID=\"(?<l>[^\"]+)\"", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+        static readonly Regex RxLanguageSuffix = new Regex(@" - [a-z]{2}-[a-z]{2,4}$", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+        static readonly Regex RxC2RAnyName = new Regex(@"^[A-Za-z0-9_-]+-\d{8}-\d{4}[a-z]?\.log$", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+        // The tag that an excerpt line ends with, and so the part of the follow filter that finds the excerpt lines.
+        public const string OfficeTag = @"\[Office setup: [^\]]+\]\s*$";
+        static readonly Regex RxC2RFailure = new Regex(@"\b(?:fail(?:ed|ure|ures)?|exception|HRESULT|abort(?:ed)?|cancel(?:l?ed)?|rolling back|rolled back|rollback)\b|\berror\b\W{0,4}(?:code\W{0,4})?(?:0x[0-9a-f]*[1-9a-f][0-9a-f]*|[1-9]\d*)|\b\d{5}-\d{1,4}\b|0x8[0-9a-f]{7}", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+        static readonly Regex RxC2RProgress = new Regex(@"\b(?:install(?:ation)?|setup|update|download|scenario|operation)\b.{0,60}\b(?:start(?:ed|ing)?|begin(?:ning)?|complete[d]?|finish(?:ed)?|end(?:ed)?|succeeded|success|cancel(?:l?ed)?)\b|\b(?:start(?:ed|ing)?|begin(?:ning)?|complete[d]?|finish(?:ed)?|end(?:ed)?)\b.{0,40}\b(?:install(?:ation)?|setup|update|download|scenario|operation)\b", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+
+        // The name of an installed app without a language at the end: "Microsoft 365 Apps for enterprise - da-dk" gives "Microsoft 365 Apps for enterprise".
+        public static string WithoutLanguage(string name)
+        {
+            string n = (name ?? "").Trim();
+            return RxLanguageSuffix.Replace(n, "").Trim();
+        }
+
+        // Is this an installed app that Office setup (Click-to-Run) puts in?
+        public static bool IsOfficeName(string name)
+        {
+            string n = (name ?? "").Trim();
+            return n.StartsWith("Microsoft 365 Apps", StringComparison.OrdinalIgnoreCase)
+                || n.StartsWith("Microsoft Office", StringComparison.OrdinalIgnoreCase)
+                || n.StartsWith("Office 16 Click-to-Run", StringComparison.OrdinalIgnoreCase);
+        }
+
+        // What the logs of the Office CSP and Intune call an Office install, for an installed app of that name.
+        public static List<string> OfficeTerms(string name)
+        {
+            List<string> terms = new List<string>();
+            terms.Add("OfficeCSP");
+            string n = name ?? "";
+            if (n.StartsWith("Microsoft 365 Apps", StringComparison.OrdinalIgnoreCase))
+            {
+                if (n.IndexOf("enterprise", StringComparison.OrdinalIgnoreCase) >= 0) terms.Add("O365ProPlusRetail");
+                else if (n.IndexOf("business", StringComparison.OrdinalIgnoreCase) >= 0) terms.Add("O365BusinessRetail");
+            }
+            return terms;
+        }
+
+        // The name of the Office install in the configuration XML of the Office CSP.
+        public static string OfficeName(string config)
+        {
+            List<string> names = new List<string>();
+            foreach (Match m in RxOfficeProduct.Matches(config ?? ""))
+            {
+                string p = m.Groups["p"].Value, n;
+                switch (p.ToLowerInvariant())
+                {
+                    case "o365proplusretail": n = "Microsoft 365 Apps for enterprise"; break;
+                    case "o365businessretail": n = "Microsoft 365 Apps for business"; break;
+                    case "visioproretail": n = "Visio"; break;
+                    case "projectproretail": n = "Project"; break;
+                    default: n = p; break;
+                }
+                if (!names.Contains(n)) names.Add(n);
+            }
+            return names.Count == 0 ? "Microsoft 365 Apps" : string.Join(" + ", names.ToArray());
+        }
+
+        // FinalStatus 70 is installed and 60 is failed. Until it is set, the install is running. Status is the error.
+        public static string OfficeState(long finalStatus, long status)
+        {
+            if (finalStatus == 70) return "Installed";
+            if (finalStatus == 60) return status > 0 ? "Failed, status " + status.ToString(CultureInfo.InvariantCulture) : "Failed";
+            return status > 0 && status != 997 ? "Installing, status " + status.ToString(CultureInfo.InvariantCulture) : "Installing";
+        }
+
+        // One Office install from the Office CSP: its key name, FinalStatus, Status (-1 when not set) and the configuration XML.
+        public static FollowItem OfficeItem(string id, long finalStatus, long status, string config)
+        {
+            string g = (id ?? "").Trim().Trim('{', '}');
+            if (g.Length == 0) return null;
+            FollowItem it = new FollowItem();
+            it.Kind = OfficeApps;
+            it.Name = OfficeName(config);
+            it.Id = g.ToLowerInvariant();
+            it.State = OfficeState(finalStatus, status);
+            it.Source = "registry";
+            it.OfficeLogs = true;
+            it.Terms.Add(g.ToLowerInvariant());
+            foreach (Match m in RxOfficeProduct.Matches(config ?? "")) AddTerm(it, m.Groups["p"].Value);
+            it.Terms.Add("OfficeCSP");
+            StringBuilder note = new StringBuilder("Office CSP");
+            foreach (Match m in RxOfficeAttr.Matches(config ?? ""))
+            {
+                bool channel = m.Groups["n"].Value.Equals("Channel", StringComparison.OrdinalIgnoreCase);
+                note.Append(", ").Append(channel ? "channel " + m.Groups["v"].Value : m.Groups["v"].Value + "-bit");
+            }
+            List<string> langs = new List<string>();
+            foreach (Match m in RxOfficeLanguage.Matches(config ?? "")) if (!langs.Contains(m.Groups["l"].Value)) langs.Add(m.Groups["l"].Value);
+            if (langs.Count > 0) note.Append(", ").Append(string.Join(", ", langs.ToArray()));
+            it.Note = note.ToString();
+            return it;
+        }
+
+        static long OfficeNumber(object v)
+        {
+            if (v == null) return -1;
+            long n;
+            if (v is int) return (int)v;
+            if (v is long) return (long)v;
+            return long.TryParse(Convert.ToString(v, CultureInfo.InvariantCulture), NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out n) ? n : -1;
+        }
+
+        static void OfficeLocal(List<FollowItem> items)
+        {
+            using (Microsoft.Win32.RegistryKey b = Microsoft.Win32.RegistryKey.OpenBaseKey(Microsoft.Win32.RegistryHive.LocalMachine, Microsoft.Win32.RegistryView.Registry64))
+            using (Microsoft.Win32.RegistryKey u = b.OpenSubKey(OfficeCspKey))
+            {
+                if (u == null) return;
+                foreach (string sub in u.GetSubKeyNames())
+                {
+                    try
+                    {
+                        using (Microsoft.Win32.RegistryKey k = u.OpenSubKey(sub))
+                        {
+                            if (k == null) continue;
+                            FollowItem it = OfficeItem(sub, OfficeNumber(k.GetValue("FinalStatus")), OfficeNumber(k.GetValue("Status")), k.GetValue("") as string);
+                            if (it != null) items.Add(it);
+                        }
+                    }
+                    catch (Exception) { }
+                }
+            }
+        }
+
+        static void OfficeRemote(string computer, List<FollowItem> items)
+        {
+            const uint Hklm = 0x80000002;
+            ManagementScope scope = Scope(computer, @"root\default");
+            using (ManagementClass reg = new ManagementClass(scope, new ManagementPath("StdRegProv"), null))
+            {
+                string[] subs = RegCall(reg, "EnumKey", Hklm, OfficeCspKey, null) as string[];
+                if (subs == null) return;
+                foreach (string sub in subs)
+                {
+                    string kp = OfficeCspKey + "\\" + sub;
+                    long final = OfficeNumber(RegCall(reg, "GetDWORDValue", Hklm, kp, "FinalStatus"));
+                    long status = OfficeNumber(RegCall(reg, "GetDWORDValue", Hklm, kp, "Status"));
+                    FollowItem it = OfficeItem(sub, final, status, RegCall(reg, "GetStringValue", Hklm, kp, "") as string);
+                    if (it != null) items.Add(it);
+                }
+            }
+        }
+
+        public static bool AnyOffice(IEnumerable<FollowItem> items)
+        {
+            foreach (FollowItem it in items) if (it.OfficeLogs || it.Kind == OfficeApps) return true;
+            return false;
+        }
+
+        // Is this the name of a Click-to-Run setup log? <COMPUTERNAME>-<yyyyMMdd>-<HHmm>.log, with a letter added when there are
+        // several in a minute. When the computer name is not known, any name of that shape is taken.
+        public static bool IsOfficeLogName(string file, string computerName)
+        {
+            if (string.IsNullOrEmpty(file)) return false;
+            if (string.IsNullOrEmpty(computerName)) return RxC2RAnyName.IsMatch(file);
+            return Regex.IsMatch(file, "^" + Regex.Escape(computerName) + @"-\d{8}-\d{4}[a-z]?\.log$", RegexOptions.IgnoreCase);
+        }
+
+        // The setup logs to read: the newest first, up to OfficeLogCount, and none older than OfficeLogDays.
+        public static List<string> OfficeLogFiles(string computer, DateTime now)
+        {
+            bool local = string.IsNullOrEmpty(computer) || LogLocations.IsLocal(computer);
+            List<string> dirs = new List<string>();
+            string name;
+            if (local)
+            {
+                dirs.Add(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "Temp"));
+                try { dirs.Add(Path.GetTempPath()); } catch (Exception) { }
+                name = Environment.MachineName;
+            }
+            else
+            {
+                string host = RemoteLogin.Host(computer);
+                dirs.Add(@"\\" + host + @"\admin$\Temp");
+                System.Net.IPAddress ip;
+                int dot = host.IndexOf('.');
+                name = System.Net.IPAddress.TryParse(host, out ip) ? null : dot > 0 ? host.Substring(0, dot) : host;
+            }
+            List<FileInfo> found = new List<FileInfo>();
+            HashSet<string> seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (string d in dirs)
+            {
+                try
+                {
+                    if (!Directory.Exists(d)) continue;
+                    foreach (string f in Directory.GetFiles(d, "*.log"))
+                    {
+                        if (!IsOfficeLogName(Path.GetFileName(f), name) || !seen.Add(Path.GetFullPath(f))) continue;
+                        FileInfo fi = new FileInfo(f);
+                        if (fi.LastWriteTime >= now.AddDays(-OfficeLogDays)) found.Add(fi);
+                    }
+                }
+                catch (Exception) { }
+            }
+            found.Sort(delegate (FileInfo a, FileInfo b) { return b.LastWriteTimeUtc.CompareTo(a.LastWriteTimeUtc); });
+            List<string> files = new List<string>();
+            foreach (FileInfo fi in found) if (files.Count < OfficeLogCount) files.Add(fi.FullName);
+            return files;
+        }
+
+        // The columns of a Click-to-Run setup log line (Timestamp, Process, TID, Area, Category, EventID, Level, Message, Correlation),
+        // or null when the line is not one.
+        public static string[] OfficeColumns(string line)
+        {
+            if (string.IsNullOrEmpty(line) || line[0] < '0' || line[0] > '9') return null;
+            string[] c = line.Split('\t');
+            if (c.Length < 8 || c[0].IndexOf('/') < 0 || c[0].IndexOf(':') < 0) return null;
+            return c;
+        }
+
+        // Is this line worth showing: an error or warning level, a failure or an error code, or the start or end of an install?
+        public static bool IsOfficeLogLine(string line)
+        {
+            string[] c = OfficeColumns(line);
+            if (c == null) return false;
+            string level = c[6].Trim();
+            if (level.Equals("Unexpected", StringComparison.OrdinalIgnoreCase) || level.Equals("Critical", StringComparison.OrdinalIgnoreCase)
+                || level.Equals("Error", StringComparison.OrdinalIgnoreCase) || level.Equals("Monitorable", StringComparison.OrdinalIgnoreCase)) return true;
+            string msg = c[7];
+            return RxC2RFailure.IsMatch(msg) || RxC2RProgress.IsMatch(msg);
+        }
+
+        // The lines of one setup log to show, at most max: the first ones and the last ones when there are more.
+        public static List<string> OfficeLogLines(string text, int max)
+        {
+            List<string> all = new List<string>();
+            foreach (string raw in (text ?? "").Split('\n'))
+            {
+                string line = raw.TrimEnd('\r');
+                if (IsOfficeLogLine(line)) all.Add(line);
+            }
+            if (all.Count <= max) return all;
+            int head = max / 4;
+            List<string> cut = all.GetRange(0, head);
+            cut.AddRange(all.GetRange(all.Count - (max - head), max - head));
+            return cut;
+        }
+
+        // One line of the excerpt: the line as it is, with the log it is from at the end of the message.
+        public static string OfficeExcerptLine(string line, string fileName)
+        {
+            string[] c = OfficeColumns(line);
+            if (c == null) return line + "  [Office setup: " + fileName + "]";
+            c[7] = c[7].TrimEnd() + "  [Office setup: " + fileName + "]";
+            return string.Join("\t", c);
+        }
+
+        static string ReadTail(string path, int limit)
+        {
+            byte[] b;
+            using (FileStream fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+            {
+                long start = Math.Max(0, fs.Length - limit);
+                start -= start % 2;
+                fs.Seek(start, SeekOrigin.Begin);
+                b = new byte[fs.Length - start];
+                int n = 0;
+                while (n < b.Length)
+                {
+                    int r = fs.Read(b, n, b.Length - n);
+                    if (r <= 0) break;
+                    n += r;
+                }
+                if (n < b.Length) Array.Resize(ref b, n);
+                string text = Decode(b);
+                if (start > 0)
+                {
+                    int nl = text.IndexOf('\n');
+                    if (nl >= 0) text = text.Substring(nl + 1);
+                }
+                return text;
+            }
+        }
+
+        // Reads the Click-to-Run setup logs of the computer and writes the lines worth showing to one small log per setup log.
+        // They are added to the result with the number of lines in each. The setup logs are about Office only, so no term has to be in a line.
+        public static void ScanOffice(string computer, FollowResult r, Func<bool> cancelled, Action<string, int, int> progress)
+        {
+            List<string> files = OfficeLogFiles(computer, DateTime.Now);
+            r.OfficeLogs = files.Count;
+            int left = OfficeLineLimit;
+            bool wrote = false;
+            for (int i = 0; i < files.Count && left > 0; i++)
+            {
+                if (cancelled != null && cancelled()) break;
+                string name = Path.GetFileName(files[i]);
+                if (progress != null) progress(name, i, files.Count);
+                List<string> lines;
+                try { lines = OfficeLogLines(ReadTail(files[i], OfficeLogBytes), Math.Min(left, OfficeLineLimit / 2)); }
+                catch (Exception) { continue; }
+                if (lines.Count == 0) continue;
+                left -= lines.Count;
+                StringBuilder sb = new StringBuilder();
+                sb.Append("Timestamp\tProcess\tTID\tArea\tCategory\tEventID\tLevel\tMessage\tCorrelation\r\n");
+                foreach (string l in lines) sb.Append(OfficeExcerptLine(l, name)).Append("\r\n");
+                string path = Path.Combine(Path.GetTempPath(), "LogVice-office-" + name);
+                try { File.WriteAllText(path, sb.ToString(), new UTF8Encoding(false)); }
+                catch (Exception)
+                {
+                    path = Path.Combine(Path.GetTempPath(), "LogVice-office-" + Guid.NewGuid().ToString("N").Substring(0, 6) + "-" + name);
+                    try { File.WriteAllText(path, sb.ToString(), new UTF8Encoding(false)); }
+                    catch (Exception) { continue; }
+                }
+                r.Files.Add(path);
+                r.Hits[path] = lines.Count;
+                r.Total += lines.Count;
+                wrote = true;
+            }
+            if (wrote) r.Pattern = string.IsNullOrEmpty(r.Pattern) ? OfficeTag : r.Pattern + "|" + OfficeTag;
+        }
+
         public static string ReadText(string path)
         {
             byte[] b;
@@ -754,6 +1096,11 @@ namespace LogVice
                 }
                 if (n < b.Length) Array.Resize(ref b, n);
             }
+            return Decode(b);
+        }
+
+        static string Decode(byte[] b)
+        {
             if (b.Length >= 2 && b[0] == 0xFF && b[1] == 0xFE) return Encoding.Unicode.GetString(b, 2, b.Length - 2);
             if (b.Length >= 2 && b[0] == 0xFE && b[1] == 0xFF) return Encoding.BigEndianUnicode.GetString(b, 2, b.Length - 2);
             if (b.Length >= 3 && b[0] == 0xEF && b[1] == 0xBB && b[2] == 0xBF) return Encoding.UTF8.GetString(b, 3, b.Length - 3);
@@ -790,6 +1137,7 @@ namespace LogVice
             FollowResult r = Start(items, names);
             if (r.Terms.Count == 0) return r;
             ScanFiles(LogFiles(Folders(computer)), r, cancelled, progress);
+            if (AnyOffice(items) && (cancelled == null || !cancelled())) ScanOffice(computer, r, cancelled, progress);
             if (events && (cancelled == null || !cancelled())) ScanEvents(computer, r, cancelled, progress);
             return r;
         }

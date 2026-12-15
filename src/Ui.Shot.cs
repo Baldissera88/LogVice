@@ -171,10 +171,12 @@ namespace LogVice
             items.Add(Item("Application", "Contoso Timesheet 4.2", "ScopeId_8B1F6A2C-4D3E-4F50-9A6B-7C8D9E0F1A2B/Application_5c1e9d0a", "Failed", "ConfigMgr client"));
             items.Add(Item("Intune Win32 app", "Fabrikam PDF Reader 11", "e1bdab12-2e72-4351-bf06-908c6a2b7d11", "Installed", "Intune Management Extension"));
             items.Add(Item("Intune Win32 app", "Woodgrove VPN Client 5.3", "3f6b2a47-9c1d-4e58-b0a2-61d7c4e90f33", "Required", "Intune Management Extension"));
+            items.Add(Item("Microsoft 365 Apps", "Microsoft 365 Apps for enterprise", "6d3b8e52-0c7a-4f19-b4a8-2e5f91c7d013", "Failed, status 2250", "Office CSP, channel Current, 64-bit, da-dk"));
             items.Add(Item("Software update", "2026-10 Cumulative Update for Windows 11 (KB5044285)", "KB5044285", "Failed", "0x87D00324"));
             items.Add(Item("Package", "Northwind Inventory Agent 3.1", "CON00142", "Installed", "ConfigMgr client"));
             items.Add(Item("Remediation", "Contoso disk cleanup", "7a9d2c11-5e04-4b8f-8d2a-0c3e6f1b94aa", "Detected, fixed", "Intune Management Extension"));
             items.Add(Item("Platform script", "Platform script 4d1f0c2e", "4d1f0c2e-8a6b-4c3d-9e7f-1b2a3c4d5e6f", "Success", "Intune Management Extension"));
+            items.Add(Item("Installed app", "Microsoft 365 Apps for enterprise - da-dk", "", "16.0.17928.20156", "Microsoft Corporation"));
             items.Add(Item("Installed app", "Microsoft Visual C++ 2022 Redistributable (x64)", "{8A3E5C9F-1B2D-4F60-A7C8-3D9E0B1F2A45}", "14.38.33135", "Apps & features"));
             FollowForm.DemoItems = items;
             FollowForm f = new FollowForm(null);

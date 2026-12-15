@@ -406,6 +406,17 @@ namespace LogVice
                     "Repair or reinstall the ConfigMgr client after the repository is healthy."),
                 Patterns = S(@"0x80041001|0x80041013|0x80041010|0x8004100e", @"\bWMI (?:repository|provider)\b.{0,40}?(?:corrupt|fail)"),
                 Needles = S("8004100", "8004101", "WMI")
+            },
+            new FindingRule
+            {
+                Id = "office-install-failed", Severity = FindingSeverity.Problem, Title = "Microsoft 365 Apps install failed",
+                Meaning = "The Office Click-to-Run setup reported a failure or an error code, so Microsoft 365 Apps were not fully installed. Intune installs them through the Office CSP and shows the error code as the status.",
+                Next = S("Read the setup log from the first line with the level Unexpected. Setup logs are named like COMPUTERNAME-20261103-0912.log in C:\\Windows\\Temp.",
+                    "Look up the error code (17000 to 17100) and check that the device reaches the Office content network without a proxy blocking it.",
+                    "Check free disk space, and that no other Office install or update is running."),
+                Files = @"-\d{8}-\d{4}[a-z]?\.log$", Formats = S("c2r"),
+                Patterns = S(@"\bError ?Code\W{0,4}\d{5}-\d+", @"\b(?:Install(?:ation)?|Setup|Update|Operation)\b.{0,40}?\bfailed\b", @"\bFailed to (?:complete|install|apply|download)\b"),
+                Needles = S("failed", "Error Code", "ErrorCode")
             }
         };
 

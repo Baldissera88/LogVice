@@ -293,10 +293,13 @@ Press **Ctrl+I**, or select **Follow** in the header, **Follow an item** on the 
     - from the client logs: deployment types, updates and programs
     - from the Intune Management Extension logs: Win32 apps with their MSI product code, Store apps with their package identifier, remediations with their last result and output, and platform scripts
     - from Apps & features: every installed app, with its MSI product code when it has one. An app that Intune deploys is shown once, on the Intune app.
+    - from the Office CSP (`HKLM\SOFTWARE\Microsoft\OfficeCSP`): the Microsoft 365 Apps that Intune installs, with *Installed*, *Installing* or *Failed, status 2250*. Intune does not use the Intune Management Extension for these, so they are not in its logs.
 2. Pick one, or hold Ctrl or Shift to pick several. LogVice collects their IDs, such as the application and deployment type IDs, the update ID and KB number, the package ID, the MSI product code or the Store package identifier.
 3. It searches every log in `CCM\Logs`, `ccmsetup\Logs`, `SMSTSLog` and the Intune Management Extension logs, including rolled-over parts. Content IDs and download job IDs it finds on the way (CAS, ContentTransferManager, DataTransferService, BITS) are followed too.
 4. With **Also search Windows events** on, it also looks through the newest 50,000 events in Application, System, the MDM diagnostics log, AppX deployment and Windows Update, for example the Windows Installer events for an MSI.
 5. The logs and event logs with matches open merged by time, filtered to the lines about those items. Clear the filter to see everything around them.
+
+For Microsoft 365 Apps, and for an installed Microsoft 365 Apps, Microsoft Office or Office 16 Click-to-Run app, Follow also reads the Click-to-Run setup logs: `COMPUTERNAME-yyyyMMdd-HHmm.log` in `%windir%\Temp` and in your `%temp%` (on another computer, in `Temp` on its admin share). It reads the newest eight from the last 60 days, and shows their errors and warnings and the start and end of the install, even when a line does not name the app. Those lines open in one extra log, with the setup log's name at the end of each line. If nothing is found, the message says where LogVice looked. The status of the Office CSP is the error code: look it up with **Lookup** (for example 2250).
 
 **Also find lines that only mention the name** also matches the item's display name, which catches lines without an ID but can include other items with similar names.
 

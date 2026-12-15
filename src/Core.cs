@@ -394,6 +394,8 @@ namespace LogVice
     {
         static readonly Regex RxCbs = new Regex(@"^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2}):(\d{2}), (\w+)\s+(\S+)(?:\s+(.*))?$", RegexOptions.Compiled);
         static readonly Regex RxTs = new Regex(@"^\[?(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})[ T](\d{1,2}):(\d{2}):(\d{2})(?:[.,](\d{1,7}))?", RegexOptions.Compiled);
+        // A line of an Office Click-to-Run setup log: Timestamp, Process, TID, Area, Category, EventID, Level, Message, Correlation, with tabs between.
+        static readonly Regex RxC2r = new Regex(@"^\d{1,2}/\d{1,2}/\d{4} \d{1,2}:\d{2}:\d{2}(?:[.,]\d{1,7})?\*?\t[^\t]*\t[^\t]*\t[^\t]*\t", RegexOptions.Compiled);
         static readonly Regex RxSms = new Regex(@"\$\$<[^>\n]*><\d{1,2}-\d{1,2}-\d{4} \d", RegexOptions.Compiled);
 
         public static string FormatName(string f)
@@ -403,6 +405,7 @@ namespace LogVice
                 case "cm": return "CMTrace";
                 case "sms": return "SMS trace";
                 case "cbs": return "CBS / Panther";
+                case "c2r": return "Office Click-to-Run setup";
                 case "etl": return "ETW trace (ETL)";
                 case "evt": return "Windows event log";
                 case JsonLogs.Id: return JsonLogs.Name;
@@ -416,7 +419,7 @@ namespace LogVice
             if (JsonLogs.IsLines(s, buf.Length > 65536)) return JsonLogs.Id;
             if (s.IndexOf("<![LOG[", StringComparison.Ordinal) >= 0) return "cm";
             if (RxSms.IsMatch(s)) return "sms";
-            int lines = 0, hits = 0, p = 0;
+            int lines = 0, hits = 0, c2r = 0, p = 0;
             while (p < s.Length && lines < 60)
             {
                 int nl = s.IndexOf('\n', p);
@@ -426,9 +429,11 @@ namespace LogVice
                 {
                     lines++;
                     if (RxCbs.IsMatch(line)) hits++;
+                    else if (RxC2r.IsMatch(line)) c2r++;
                 }
                 p = nl + 1;
             }
+            if (lines > 0 && c2r * 10 >= lines * 3) return "c2r";
             return lines > 0 && hits * 10 >= lines * 3 ? "cbs" : "plain";
         }
 
@@ -443,6 +448,7 @@ namespace LogVice
                 case "sms": carry = ParseLines(st, src, buf, fin, 1); break;
                 case "cbs": carry = ParseLines(st, src, buf, fin, 2); break;
                 case JsonLogs.Id: carry = ParseLines(st, src, buf, fin, 3); break;
+                case "c2r": carry = ParseLines(st, src, buf, fin, 4); break;
                 default: carry = ParseLines(st, src, buf, fin, 0); break;
             }
             At(src, buf, buf.Length - carry.Length);
@@ -651,6 +657,7 @@ namespace LogVice
             if (kind == 1) SmsLine(st, src, line);
             else if (kind == 2) CbsLine(st, src, line);
             else if (kind == 3) { if (!JsonLogs.Line(st, src, line) && !Blank(line)) PlainLine(st, src, line); }
+            else if (kind == 4) C2rLine(st, src, line);
             else PlainLine(st, src, line);
         }
 
@@ -727,6 +734,45 @@ namespace LogVice
             else sev = Sev(msg);
             long t = MakeTicks(G(m, 1), G(m, 2), G(m, 3), G(m, 4), G(m, 5), G(m, 6), 0);
             st.Add(src, msg, t, Store.NoBias, sev, st.CompId(m.Groups[8].Value), -1, -1);
+        }
+
+        // Office Click-to-Run setup log: the time, the thread, the area as the component, the level as the severity and the message.
+        // Unexpected is an error and Monitorable a warning.
+        static void C2rLine(Store st, LogSource src, string line)
+        {
+            if (line.StartsWith("Timestamp\t", StringComparison.Ordinal)) return;
+            if (!RxC2r.IsMatch(line))
+            {
+                PlainLine(st, src, line);
+                return;
+            }
+            string[] c = line.Split('\t');
+            if (c.Length < 8)
+            {
+                PlainLine(st, src, line);
+                return;
+            }
+            Match m = Regex.Match(c[0], @"^(\d{1,2})/(\d{1,2})/(\d{4}) (\d{1,2}):(\d{2}):(\d{2})(?:[.,](\d{1,7}))?");
+            long t = Store.NoTime;
+            if (m.Success)
+            {
+                int a = G(m, 1), b = G(m, 2);
+                // The month is first; a first number over 12 can only be a day.
+                int mo = a > 12 ? b : a, da = a > 12 ? a : b;
+                t = MakeTicks(G(m, 3), mo, da, G(m, 4), G(m, 5), G(m, 6), m.Groups[7].Success ? Frac(m.Groups[7].Value) : 0);
+            }
+            string lv = c[6].Trim();
+            byte sev;
+            if (string.Equals(lv, "Unexpected", StringComparison.OrdinalIgnoreCase) || string.Equals(lv, "Critical", StringComparison.OrdinalIgnoreCase) || string.Equals(lv, "Error", StringComparison.OrdinalIgnoreCase)) sev = 3;
+            else if (string.Equals(lv, "Monitorable", StringComparison.OrdinalIgnoreCase) || string.Equals(lv, "Warning", StringComparison.OrdinalIgnoreCase)) sev = 2;
+            else sev = 1;
+            int th = -1;
+            string tid = c[2].Trim();
+            if (tid.StartsWith("0x", StringComparison.OrdinalIgnoreCase)) tid = tid.Substring(2);
+            int tv;
+            if (tid.Length > 0 && tid.Length <= 7 && int.TryParse(tid, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out tv)) th = tv;
+            string area = c[3].Trim();
+            st.Add(src, c[7].Trim(), t, Store.NoBias, sev, area.Length > 0 ? st.CompId(area) : -1, th, -1);
         }
 
         static long CmTime(string b, int ta, int tb, int da0, int db, out short bias)
@@ -1097,8 +1143,18 @@ namespace LogVice
             { 1638, "MSI: Another version of this product is already installed" },
             { 1641, "MSI: Success, the installer has started a restart" },
             { 1722, "The RPC server is unavailable" },
+            { 2250, "Microsoft 365 Apps (Office CSP): the Office installation was not finished, usually because the Click-to-Run download was blocked or interrupted (network, proxy, or another Office install running)" },
             { 3010, "Success, a restart is required to complete the install" },
             { 3017, "Failed, a restart is required to roll back changes" },
+            { 17000, "Office Click-to-Run: the Click-to-Run client could not be started" },
+            { 17001, "Office Click-to-Run: the installation could not be queued in the Click-to-Run client" },
+            { 17002, "Office Click-to-Run: the process could not complete. Usually it was cancelled by the user or another install, the disk ran full, or a language ID is unknown" },
+            { 17003, "Office Click-to-Run: another Office setup was already running" },
+            { 17004, "Office Click-to-Run: needed content was not available. Usually an unknown product or language, content missing on the CDN, or a failed signature check" },
+            { 17005, "Office Click-to-Run: the setup was cancelled as planned" },
+            { 17006, "Office Click-to-Run: running Office apps blocked the update" },
+            { 17007, "Office Click-to-Run: the client asked for clean-up of an installation that was being removed" },
+            { 17100, "Office Click-to-Run: the client did not accept its command line" },
             { 10060, "Connection timed out (the remote host did not respond)" },
             { 10061, "Connection refused by the target machine" },
             { 12002, "WinHTTP / WinINet: The operation timed out" },

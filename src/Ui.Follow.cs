@@ -46,7 +46,7 @@ namespace LogVice
             Label intro = new Label();
             intro.Dock = DockStyle.Top;
             intro.Height = Dpi.S(44);
-            intro.Text = "Pick an application, update, package, baseline, Intune app, script, remediation or installed app. LogVice finds every line about it in the client logs and Windows events and shows them as one timeline. Hold Ctrl or Shift to pick several.";
+            intro.Text = "Pick an application, update, package, baseline, Intune app, Microsoft 365 Apps install, script, remediation or installed app. LogVice finds every line about it in the client logs and Windows events and shows them as one timeline. Hold Ctrl or Shift to pick several.";
 
             search = new FluentTextBox(Glyph.Search, "Filter by name or ID");
             search.Dock = DockStyle.Top;
@@ -280,7 +280,7 @@ namespace LogVice
                     if (stop) { SetBusy(false, "Stopped."); return; }
                     if (err != null) { SetBusy(false, err); return; }
                     if (r.Terms.Count == 0) { SetBusy(false, "There is nothing to search for: the name is too short and there is no ID."); return; }
-                    if (r.Files.Count == 0) { SetBusy(false, "No lines about " + what + " were found in the client logs" + (useEvents ? " or Windows events." : ".") + (r.Note != null ? " " + r.Note : "")); return; }
+                    if (r.Files.Count == 0) { SetBusy(false, NothingFound(what, useEvents, r, Follow.AnyOffice(chosen))); return; }
                     Result = r;
                     Chosen = chosen[0];
                     ChosenItems.AddRange(chosen);
@@ -288,6 +288,14 @@ namespace LogVice
                     Close();
                 });
             });
+        }
+
+        // Where it looked, so an empty answer says what was searched.
+        public static string NothingFound(string what, bool events, FollowResult r, bool office)
+        {
+            string s = "No lines about " + what + " were found in the ConfigMgr and Intune Management Extension logs" + (events ? " or the Windows events" : "") + ".";
+            if (office) s += r.OfficeLogs == 0 ? " The Office Click-to-Run setup logs in %windir%\\Temp were searched too: there are none from the last 60 days." : " The Office Click-to-Run setup logs in %windir%\\Temp were searched too.";
+            return s + (r.Note != null ? " " + r.Note : "");
         }
 
         void Ui(Action a)

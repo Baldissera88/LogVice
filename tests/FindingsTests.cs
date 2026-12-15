@@ -32,7 +32,8 @@ namespace LogVice.Tests
             new string[] { "wu-0x80073712", "CBS.log", "cbs", "CBS", "Failed to process the package. [HRESULT = 0x80073712 - ERROR_SXS_COMPONENT_STORE_CORRUPT]", "Failed to process the package. [HRESULT = 0x00000000 - S_OK]" },
             new string[] { "cbs-corrupt", "CBS.log", "cbs", "CSI", "CSI Payload Corrupt (n) @0x00000000: amd64_microsoft-windows-shell32", "Mark store corruption flag because of package: Package_0_for_KB5099001. [HRESULT = 0x00000000 - S_OK]" },
             new string[] { "pki-client", "ClientIDManagerStartup.log", "cm", "ClientIDManagerStartup", "Unable to find a valid certificate for the client (0x800b0109)", "Registration of the client finished" },
-            new string[] { "wmi-error", "WMI.log", "cm", "WMI", "Failed to connect to the WMI namespace root\\ccm (0x80041013)", "WMI query completed in 12 ms" }
+            new string[] { "wmi-error", "WMI.log", "cm", "WMI", "Failed to connect to the WMI namespace root\\ccm (0x80041013)", "WMI query completed in 12 ms" },
+            new string[] { "office-install-failed", "CONTOSO-LT0417-20261103-0912.log", "c2r", "Click-To-Run", "Installation failed. Error Code: 30088-1015 (0x80072EE2)", "Installation scenario started: Install Microsoft 365 Apps for enterprise" }
         };
 
         static string FindingFile(string dir, string name, params string[] rows)
