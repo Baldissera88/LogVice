@@ -1115,7 +1115,7 @@ namespace LogVice
 
         void ShowAllNotes()
         {
-            ShowNotes("What's new", "What's new in LogVice", "You have " + Program.Version + ". Every version is listed, newest first.", ReleaseNotes.Sections(ReleaseNotes.Changelog, null, Program.Version));
+            ShowNotes("What's new", "What's new in LogVice", "You have " + Program.Version + ". The newest versions are listed first.", ReleaseNotes.Sections(ReleaseNotes.Changelog, null, Program.Version));
         }
 
         void ShowNotes(string caption, string title, string text, string md)

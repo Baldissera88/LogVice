@@ -750,11 +750,27 @@ namespace LogVice
             if (!string.IsNullOrEmpty(text)) Add(new IntroText(text));
             List<ReleaseNotes.NoteVersion> list = ReleaseNotes.Versions(notes, Program.Version);
             if (list.Count == 0) { Add(new NotesCard(notes)); return; }
-            foreach (ReleaseNotes.NoteVersion v in list)
+            // A window can only be so tall (32,767 pixels), and the whole changelog is taller than that: the newest versions are
+            // shown, and the rest are one click away.
+            int shown = Math.Min(list.Count, MaxVersions);
+            for (int i = 0; i < shown; i++)
             {
+                ReleaseNotes.NoteVersion v = list[i];
                 Add(new SectionTitle(v.Title + (v.Current ? " (this version)" : "")));
                 Add(new NotesCard(v.Body, v.Date));
             }
+            if (list.Count > shown)
+            {
+                Add(new SectionTitle("Older versions"));
+                Add(new NotesCard(OlderText(list.Count - shown)));
+            }
+        }
+
+        public const int MaxVersions = 6;
+
+        public static string OlderText(int count)
+        {
+            return (count == 1 ? "1 older version is" : count + " older versions are") + " in the [changelog on GitHub](" + Feedback.RepoUrl + "/blob/main/CHANGELOG.md).";
         }
 
         // Docked from the right, after Close: the first one given ends up next to Close.

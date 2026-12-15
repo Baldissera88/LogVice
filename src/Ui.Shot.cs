@@ -148,7 +148,7 @@ namespace LogVice
             else if (page == "ticket") ShowShotPage(TicketPage(), true);
             else if (page == "history") ShotHistory();
             else if (page == "whatsnew")
-                ShowShotPage(new NotesForm(theme, "What's new", "What's new in LogVice", "You have " + Program.Version + ". Every version is listed, newest first.", ReleaseNotes.Sections(ReleaseNotes.Changelog, null, Program.Version)), true);
+                ShowShotPage(new NotesForm(theme, "What's new", "What's new in LogVice", "You have " + Program.Version + ". The newest versions are listed first.", ReleaseNotes.Sections(ReleaseNotes.Changelog, null, Program.Version)), true);
             else if (page == "update") ShowShotPage(ShotUpdate(page), true);
             else if (page == "updating" || page == "updating-failed") ShowShotPage(ShotUpdate(page), false);
             else if (page == "update-note") ShotUpdate(page);
