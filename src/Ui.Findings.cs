@@ -314,6 +314,7 @@ namespace LogVice
             Visible = false;
             HookWheel(scroll);
             HookWheel(note);
+            ThemedScroll.Attach(scroll, delegate { return theme; });
         }
 
         public int HeaderHeight

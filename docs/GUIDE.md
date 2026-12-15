@@ -652,13 +652,15 @@ For screenshots, `--shot <file.png>` with `--size WxH` saves a picture of the wi
 
 ### Updates
 
-Once a day at start, LogVice asks GitHub (`api.github.com`) for its latest release. When it is newer, the status bar says so with **Install**.
+About 8 seconds after it opens, and then every 6 hours while it stays open, LogVice asks GitHub (`api.github.com`) for its latest release. When it is newer, the status bar says so with **Install**.
 
 ![The update note in the status bar](images/update-note-vice.png)
 
 1. Select **Install** in the status bar, or **Install** in Settings > Updates.
-2. LogVice downloads `SHA256SUMS.txt` and the MSI (or the exe, for a copy run from a folder) from that release on `github.com`.
-3. It runs the file only if its SHA-256 checksum matches. A small **Updating LogVice** window shows each step, and LogVice opens again with your logs.
+2. LogVice downloads `SHA256SUMS.txt` and the MSI (or the exe, for a copy run from a folder) from that release on `github.com`, to a new folder under `%LOCALAPPDATA%\LogVice\Updates`. It follows redirects only to GitHub's own hosts.
+3. It installs the file only if its SHA-256 checksum matches, and checks the file again, locked, just before the installer runs. One **Updating LogVice** window shows each step (downloading, checking, closing LogVice, installing, starting again) with a bar in the colours of the theme. Windows Installer shows no window of its own, and Windows asks for administrator rights once. LogVice opens again with your logs.
+
+When the install fails, the window says why, names the installer log (`install.log` in the update folder) and offers **Retry** and **Release page**. LogVice then opens again. When an update did not change the version, LogVice says so at the next start with the likely cause: a release that holds the files of an older version.
 4. **What's new** shows what changed.
 
 **Settings > Updates** turns the check on or off and has **Check now**. Both calls use the Windows proxy settings. Pre-releases are not offered. There is no check, and no install, when LogVice runs as SYSTEM, in Windows PE, during Windows setup or the Autopilot Enrollment Status Page, while a task sequence runs, or with `--shot`.
@@ -693,7 +695,7 @@ LogVice reads your logs on your computer. Files are opened read-only, so nothing
 
 | What | When | Where to | Turn it off |
 |---|---|---|---|
-| Update check | At most once a day at start | `api.github.com`, which version is the latest. When you select **Install**, the download comes from `github.com` | Settings > Updates, or the policy `DisableUpdateCheck` |
+| Update check | At every start and every 6 hours while LogVice is open | `api.github.com`, which version is the latest. When you select **Install**, the download comes from `github.com` | Settings > Updates, or the policy `DisableUpdateCheck` |
 | Anonymous usage data | Once a day, only after you turned it on | The author of LogVice, over HTTPS | Settings > Data and privacy, or the policy `DisableUsageData` |
 | Names for Intune IDs | Only after you sign in under Settings > Intune names, and when names are looked up | `login.microsoftonline.com` and `graph.microsoft.com`. Only the IDs of Intune items go to Graph, never log text. The names are saved on this PC for 7 days in `%LOCALAPPDATA%\LogVice\names.json` | Do not sign in, or the policy `DisableGraphSignIn`. **Clear the cache** removes the saved names. See [Names for Intune IDs](#names-for-intune-ids) |
 | Report a problem, Suggest a feature | Only when you send it | GitHub, or an e-mail to the author | Do not send. A page shows the text first |

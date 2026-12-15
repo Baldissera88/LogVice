@@ -158,6 +158,7 @@ namespace LogVice
             else if (page == "whatsnew")
                 ShowShotPage(new NotesForm(theme, "What's new", "What's new in LogVice", "You have " + Program.Version + ". Every version is listed, newest first.", ReleaseNotes.Sections(ReleaseNotes.Changelog, null, Program.Version)), true);
             else if (page == "update") ShowShotPage(ShotUpdate(page), true);
+            else if (page == "updating" || page == "updating-failed") ShowShotPage(ShotUpdate(page), false);
             else if (page == "update-note") ShotUpdate(page);
             else if (page == "feedback" || page == "feature") ShowShotPage(ShotFeedback(page), true);
             // Keep the pointer out of the picture, so nothing shows as hovered.

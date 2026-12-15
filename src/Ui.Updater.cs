@@ -1,19 +1,57 @@
 namespace LogVice
 {
     using System;
+    using System.Diagnostics;
     using System.Drawing;
+    using System.Threading;
     using System.Windows.Forms;
 
-    public sealed class UpdaterForm : Form
+    // The mark of LogVice at the left of the heading of the update window.
+    sealed class UpdateMark : Control
     {
-        readonly Label heading, status;
-        readonly ProgressBar bar;
         readonly Theme theme;
-        bool done;
 
-        public UpdaterForm(string version)
+        public UpdateMark(Theme t)
         {
-            theme = Theme.Chosen();
+            theme = t;
+            Size = new Size(Dpi.S(32), Dpi.S(32));
+            SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint, true);
+            TabStop = false;
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            e.Graphics.Clear(Parent != null ? Parent.BackColor : theme.Bg);
+            Draw.AppMark(e.Graphics, new RectangleF(0, 0, Width, Height), theme);
+        }
+    }
+
+    // The update window: LogVice's own, with the mark, what the update is doing now and a bar that moves in the colours of
+    // the theme. It is the only window of an update. When something goes wrong it says what, names the log of Windows
+    // Installer when there is one, and offers Retry and the release page.
+    public sealed class UpdaterForm : Form, IUpdateProgress
+    {
+        readonly Label heading, counter, status;
+        readonly BusyBar bar;
+        readonly Panel buttons = new Panel();
+        readonly FlatButton bLog;
+        readonly Theme theme;
+        readonly bool canCancel;
+        readonly ManualResetEvent answered = new ManualResetEvent(false);
+        UpdateChoice choice = UpdateChoice.Close;
+        bool done, failed;
+        string logPath;
+        public volatile bool Cancelled;
+
+        public UpdaterForm(string version) : this(version, Theme.Chosen(), false)
+        {
+        }
+
+        // canCancel: the window of LogVice itself while it downloads. Closing it then stops the update.
+        public UpdaterForm(string version, Theme t, bool canCancel)
+        {
+            theme = t;
+            this.canCancel = canCancel;
             theme.Activate();
             Text = "LogVice update";
             Font = Fonts.Ui;
@@ -24,48 +62,174 @@ namespace LogVice
             StartPosition = FormStartPosition.CenterScreen;
             Icon appIcon = Program.AppIcon();
             if (appIcon != null) Icon = appIcon;
-            ClientSize = new Size(Dpi.S(460), Dpi.S(150));
-            Padding = new Padding(Dpi.S(24), Dpi.S(20), Dpi.S(24), Dpi.S(22));
-            BackColor = theme.Bg;
-            ForeColor = theme.Text;
+            ClientSize = new Size(Dpi.S(540), Dpi.S(176));
+            Padding = new Padding(Dpi.S(24), Dpi.S(22), Dpi.S(24), Dpi.S(20));
+            BackColor = t.Bg;
+            ForeColor = t.Text;
 
+            // The mark and the heading on one line, as in the main window.
+            Panel top = new Panel();
+            top.Dock = DockStyle.Top;
+            top.Height = Dpi.S(40);
+            top.BackColor = t.Bg;
+            UpdateMark mark = new UpdateMark(t);
+            mark.Location = new Point(0, (top.Height - mark.Height) / 2);
             heading = new Label();
-            heading.Dock = DockStyle.Top;
-            heading.Font = Fonts.UiSemibold;
-            heading.Height = Fonts.UiSemibold.Height + Dpi.S(10);
-            heading.Text = "Updating LogVice" + (string.IsNullOrEmpty(version) ? "" : " to " + version);
+            heading.Font = Fonts.Title;
+            heading.AutoSize = false;
+            heading.TextAlign = ContentAlignment.MiddleLeft;
+            heading.Bounds = new Rectangle(mark.Width + Dpi.S(12), 0, Dpi.S(460), top.Height);
+            heading.BackColor = t.Bg;
+            heading.ForeColor = t.Text;
             heading.UseMnemonic = false;
+            heading.Text = "Updating LogVice" + (string.IsNullOrEmpty(version) ? "" : " to " + version);
+            top.Controls.Add(mark);
+            top.Controls.Add(heading);
+
+            counter = new Label();
+            counter.Dock = DockStyle.Top;
+            counter.Font = Fonts.Small;
+            counter.Height = Fonts.Small.Height + Dpi.S(18);
+            counter.Padding = new Padding(0, Dpi.S(12), 0, 0);
+            counter.BackColor = t.Bg;
+            counter.ForeColor = t.Text3;
+            counter.UseMnemonic = false;
 
             status = new Label();
-            status.Dock = DockStyle.Top;
-            status.Height = Fonts.Ui.Height * 2 + Dpi.S(8);
-            status.ForeColor = theme.Text2;
+            status.Dock = DockStyle.Fill;
+            status.Padding = new Padding(0, Dpi.S(2), 0, 0);
+            status.BackColor = t.Bg;
+            status.ForeColor = t.Text2;
             status.UseMnemonic = false;
             status.Text = "Starting\u2026";
 
-            bar = new ProgressBar();
+            buttons.Dock = DockStyle.Bottom;
+            buttons.Height = Dpi.S(58);
+            buttons.Padding = new Padding(0, Dpi.S(6), 0, Dpi.S(14));
+            buttons.BackColor = t.Bg;
+            buttons.Visible = false;
+            Button("Close", false, UpdateChoice.Close);
+            Button("Release page", false, UpdateChoice.ReleasePage);
+            Button("Retry", true, UpdateChoice.Retry);
+            bLog = new FlatButton("Show the log", Glyph.None);
+            bLog.Compact = true;
+            bLog.Width = Draw.Measure("Show the log", Fonts.Ui).Width + Dpi.S(44);
+            bLog.Dock = DockStyle.Left;
+            bLog.Click += delegate { ShowLog(); };
+            bLog.ApplyTheme(t);
+            bLog.Visible = false;
+            buttons.Controls.Add(bLog);
+
+            bar = new BusyBar();
+            bar.ApplyTheme(t);
+            bar.Height = Dpi.S(4);
             bar.Dock = DockStyle.Bottom;
-            bar.Height = Dpi.S(6);
-            bar.Style = ProgressBarStyle.Marquee;
-            bar.MarqueeAnimationSpeed = 30;
+            bar.Track = true;
+            bar.Running = true;
 
             Controls.Add(status);
-            Controls.Add(heading);
+            Controls.Add(counter);
+            Controls.Add(top);
+            Controls.Add(buttons);
             Controls.Add(bar);
             FormClosing += delegate (object s, FormClosingEventArgs e)
             {
-                if (!done && e.CloseReason == CloseReason.UserClosing) e.Cancel = true;
+                if (done || e.CloseReason != CloseReason.UserClosing) return;
+                if (failed) { Answer(UpdateChoice.Close); return; }
+                if (canCancel) Cancelled = true;
+                else e.Cancel = true;
             };
+            HandleCreated += delegate { NativeMethods.StyleWindow(Handle, theme); };
         }
 
-        public void Status(string text)
+        FlatButton Button(string text, bool primary, UpdateChoice c)
         {
-            Ui(delegate { status.Text = text; }, false);
+            FlatButton b = new FlatButton(text, Glyph.None);
+            b.Primary = primary;
+            b.AutoWidth();
+            b.Width = Math.Max(b.Width + Dpi.S(8), Dpi.S(88));
+            b.Dock = DockStyle.Right;
+            b.Click += delegate { Answer(c); };
+            b.ApplyTheme(theme);
+            Panel gap = new Panel();
+            gap.Width = Dpi.S(8);
+            gap.Dock = DockStyle.Right;
+            buttons.Controls.Add(gap);
+            buttons.Controls.Add(b);
+            return b;
         }
 
-        public void Problem(string text)
+        void Answer(UpdateChoice c)
         {
-            Ui(delegate { MessageBox.Show(this, text, "LogVice update", MessageBoxButtons.OK, MessageBoxIcon.Warning); }, true);
+            if (!failed) return;
+            choice = c;
+            failed = false;
+            if (c == UpdateChoice.Retry) Working();
+            else done = true;
+            answered.Set();
+            if (c != UpdateChoice.Retry && canCancel) Close();
+        }
+
+        void Working()
+        {
+            buttons.Visible = false;
+            bar.Visible = true;
+            bar.Running = true;
+            status.ForeColor = theme.Text2;
+            ClientSize = new Size(ClientSize.Width, Dpi.S(176));
+        }
+
+        void ShowLog()
+        {
+            try { if (logPath != null) Process.Start("explorer.exe", "/select,\"" + logPath + "\""); }
+            catch (Exception) { }
+        }
+
+        public string StatusText
+        {
+            get { return status.Text; }
+        }
+
+        // Shows a step. For a screenshot or on the UI thread.
+        public void ShowStep(UpdateStep step, string text)
+        {
+            counter.Text = UpdateSteps.Counter(step);
+            status.Text = text;
+        }
+
+        // Shows a problem and its buttons without waiting for the answer. For a screenshot or on the UI thread.
+        public void ShowProblem(string message, string log)
+        {
+            failed = true;
+            logPath = log;
+            counter.Text = "The update did not finish";
+            status.ForeColor = theme.ErrFg;
+            status.Text = message;
+            bar.Running = false;
+            bar.Visible = false;
+            bLog.Visible = log != null;
+            buttons.Visible = true;
+            int need = Draw.WrapHeight(message, Fonts.Ui, ClientSize.Width - Padding.Horizontal) + Dpi.S(40) + Fonts.Small.Height + Dpi.S(18) + buttons.Height + Dpi.S(30);
+            ClientSize = new Size(ClientSize.Width, Math.Max(Dpi.S(230), need));
+            if (Visible) buttons.BringToFront();
+        }
+
+        public void Step(UpdateStep step, string text)
+        {
+            Ui(delegate { ShowStep(step, ShownText(text)); }, false);
+        }
+
+        static string ShownText(string text)
+        {
+            return text;
+        }
+
+        public UpdateChoice Failed(string message, string log)
+        {
+            answered.Reset();
+            Ui(delegate { ShowProblem(message, log); }, true);
+            answered.WaitOne();
+            return choice;
         }
 
         public void Finish()
@@ -77,7 +241,7 @@ namespace LogVice
             }, false);
         }
 
-        void Ui(Action a, bool wait)
+        void Ui(MethodInvoker a, bool wait)
         {
             if (IsDisposed || !IsHandleCreated) return;
             try
@@ -86,12 +250,6 @@ namespace LogVice
                 else BeginInvoke(a);
             }
             catch (InvalidOperationException) { }
-        }
-
-        protected override void OnHandleCreated(EventArgs e)
-        {
-            base.OnHandleCreated(e);
-            NativeMethods.StyleWindow(Handle, theme);
         }
     }
 }

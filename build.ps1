@@ -30,6 +30,7 @@ $sources = @(
     'src\Ui.Lookup.cs', 'src\Ui.Notes.cs', 'src\Ui.Updater.cs', 'src\Palettes.cs', 'src\Demo.cs', 'src\Json.cs', 'src\Logs.Json.cs', 'src\Session.cs', 'src\Ticket.cs', 'src\Ui.Ticket.cs', 'src\Ui.Session.cs', 'src\Ui.Shot.cs', 'src\Ui.ShotScale.cs', 'src\Timing.cs', 'src\RecentCheck.cs', 'src\Telemetry.cs', 'src\Ui.Usage.cs', 'src\Export.cs', 'src\Ui.Export.cs', 'src\Collect.cs', 'src\Ui.Collect.cs', 'src\Bookmarks.cs', 'src\Timeline.cs', 'src\Ui.Timeline.cs', 'src\Ui.Marks.cs', 'src\Compare.cs', 'src\Ui.Compare.cs', 'src\Graph.cs', 'src\GraphAccount.cs', 'src\GraphBrowser.cs', 'src\IntuneNames.cs', 'src\Ui.IntuneNames.cs', 'src\Watch.cs', 'src\Ui.Watch.cs', 'src\Program.cs'
 )
 $sources += @('src\Findings.cs', 'src\Ui.Findings.cs', 'src\Views.cs', 'src\Ui.Views.cs')
+$sources += @('src\ScrollMath.cs', 'src\Ui.ThemedScroll.cs')
 
 $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
 if (-not (Test-Path -Path $csc)) {

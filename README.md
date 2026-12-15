@@ -132,7 +132,7 @@ LogVice is compiled against the .NET Framework 4.5 API so the same exe runs on e
 
 Each new version has a new product code, listed in the [changelog](CHANGELOG.md) and in the release notes. More in [Deploy with Intune or ConfigMgr](docs/GUIDE.md#deploy-with-intune-or-configmgr).
 
-Once a day at start, LogVice asks GitHub for its latest release. When it is newer, the status bar says so with **Install**. LogVice downloads the file, checks it against the release's checksums and installs it. Policy values, set with the administrative template in [`policy/`](policy), turn features off for everyone or set the sign-in app:
+At every start and every 6 hours while it is open, LogVice asks GitHub for its latest release. When it is newer, the status bar says so with **Install**. LogVice downloads the file, checks it against the release's checksums and installs it. Policy values, set with the administrative template in [`policy/`](policy), turn features off for everyone or set the sign-in app:
 
 | Key | Value | Type | Data | Turns off |
 |---|---|---|---|---|
@@ -145,7 +145,7 @@ Once a day at start, LogVice asks GitHub for its latest release. When it is newe
 
 LogVice reads your logs on your computer. Files are opened read-only with full sharing, so clients keep writing and rolling them. LogVice writes nothing else, except its settings in `HKEY_CURRENT_USER\Software\LogVice`, the names of Intune IDs if you use that feature, a temporary copy of an ETL file while it is read, the files of an update you choose to install, and the files you save, such as sessions, exports and collected zips.
 
-- **Updates.** At most once a day LogVice asks `api.github.com` for the latest release of this repository. Turn it off under Settings > Updates, or with `DisableUpdateCheck`.
+- **Updates.** At every start and every 6 hours while it is open, LogVice asks `api.github.com` for the latest release of this repository. Turn it off under Settings > Updates, or with `DisableUpdateCheck`.
 - **Anonymous usage data.** Off until you turn it on. Then, once a day, LogVice sends the version, the Windows build, which features you used and how often, the log formats you opened, and the type of a crash, with a random install ID. Never paths, file names, log text, or computer, user or domain names. Settings > Data and privacy shows the exact text before anything is sent. Turn it off there, or for everyone with `DisableUsageData`. The [guide](docs/GUIDE.md#privacy) lists everything.
 - **Names for Intune IDs.** Optional. Only if you sign in under Settings > Intune names, LogVice asks Microsoft Graph for the names of the IDs in your logs, read only, and sends only the IDs, never log text. The names are saved on this PC for 7 days. Turn it off for everyone with `DisableGraphSignIn`. The [guide](docs/GUIDE.md#names-for-intune-ids) lists the permissions.
 - **Report a problem** and **Suggest a feature** show exactly what goes along before anything leaves, and you send it yourself.

@@ -270,6 +270,7 @@ namespace LogVice
             Controls.Add(search);
             InitViews();
             if (Telemetry.CanAsk) AddUsageQuestion();
+            ThemedScroll.Attach(this, new PageScroll(this), delegate { return theme; });
         }
 
         // Asked once: either answer hides it for good.
@@ -326,6 +327,26 @@ namespace LogVice
             }
             PerformLayout();
             Invalidate();
+        }
+
+        // Where the start page is scrolled to, for the themed scroll bar.
+        sealed class PageScroll : IScrollSource
+        {
+            readonly StartPage page;
+            public PageScroll(StartPage page) { this.page = page; }
+            public int ScrollView { get { return page.Height; } }
+            public int ScrollContent { get { return page.contentH; } }
+            public int ScrollPos { get { return page.scrollY; } }
+            public bool ScrollShown { get { return page.Visible; } }
+            public void ScrollTo(int pos) { page.ScrollToPos(pos); }
+        }
+
+        void ScrollToPos(int pos)
+        {
+            int n = Math.Max(0, Math.Min(Math.Max(0, contentH - Height), pos));
+            if (n == scrollY) return;
+            scrollY = n;
+            PerformLayout();
         }
 
         public void ScrollBy(int delta)
@@ -539,13 +560,6 @@ namespace LogVice
                     new Rectangle(x0, locY + Fonts.SmallSemibold.Height + Dpi.S(8), cw, Fonts.Ui.Height + 2), theme.Text2, Draw.Line);
             int footH = Draw.WrapHeight(Foot, Fonts.Small, cw);
             Draw.Text(g, Foot, Fonts.Small, new Rectangle(x0, footY, cw, footH + 2), theme.Text3, Draw.Wrap);
-            if (contentH > Height)
-            {
-                float track = Height - Dpi.S(16);
-                float len = Math.Max(Dpi.S(28), track * Height / contentH);
-                float top = Dpi.S(8) + (track - len) * scrollY / Math.Max(1, contentH - Height);
-                Draw.Fill(g, new RectangleF(Width - Dpi.S(6), top, Dpi.S(3), len), Dpi.F(1.5f), theme.Thumb);
-            }
         }
     }
 }

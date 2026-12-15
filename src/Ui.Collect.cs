@@ -60,7 +60,14 @@ namespace LogVice
         FlatButton bCollect, bOpenZip, bFolder;
         CollectCancel cancel;
         bool running;
+        static int active;
         int sizeGen;
+
+        // True while a collection of logs is being written: an update waits for it.
+        public static bool Active
+        {
+            get { return active > 0; }
+        }
         string zipPath;
         bool done;
         // What the window that opened this form does next.
@@ -220,6 +227,7 @@ namespace LogVice
             }
             Telemetry.Count("collect_logs");
             running = true;
+            active++;
             cancel = new CollectCancel();
             CollectRequest req = new CollectRequest();
             req.Roots = roots;
@@ -292,6 +300,7 @@ namespace LogVice
 
         void Finished(CollectResult r, CollectRequest req)
         {
+            if (running && active > 0) active--;
             running = false;
             bCollect.Enabled = true;
             CloseAs("Close", false);

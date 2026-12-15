@@ -78,6 +78,7 @@ namespace LogVice
             Controls.Add(footer);
             HandleCreated += delegate { NativeMethods.StyleWindow(Handle, theme); };
             HookWheel(scroll);
+            ThemedScroll.Attach(scroll, delegate { return theme; });
         }
 
         public Theme CurrentTheme

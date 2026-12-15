@@ -19,6 +19,12 @@ namespace LogVice
         // Screenshots show this instead of asking GitHub.
         public static UpdateInfo Demo;
 
+        // The version in use: the real one, or the made-up older one of a screenshot.
+        public static string Have
+        {
+            get { return Demo != null ? "2.1.0" : Program.Version; }
+        }
+
         public static UpdateInfo DemoInfo()
         {
             UpdateInfo r = new UpdateInfo();
@@ -29,7 +35,8 @@ namespace LogVice
             r.ExeUrl = Updates.ReleasesUrl + "/download/v2.2.0/LogVice.exe";
             r.SumsUrl = Updates.ReleasesUrl + "/download/v2.2.0/SHA256SUMS.txt";
             r.CheckedUtc = DateTime.UtcNow.AddMinutes(-3);
-            r.Notes = "### What's new\n\n- Open a log at a line or a time from the command line.\n- The log list keeps its columns readable in a narrow window.\n- Error codes in a Copy for ticket come with what to do next.\n\n### What changed\n\n- The detail pane scrolls when the window is low.";
+            r.Notes = ReleaseNotes.Section(ReleaseNotes.Changelog, "2.2.0");
+            r.Notes = r.Notes ?? "No release notes were published with this version.";
             return r;
         }
 
@@ -84,7 +91,7 @@ namespace LogVice
                 else if (r.Newer)
                 {
                     bool can = Demo != null || r.CanInstall;
-                    desc = "LogVice " + r.Latest + " is out. You have " + Program.Version + "." + when + " " + (can ? "Install downloads it from GitHub, checks it against the release's checksum and installs it. LogVice then opens again with the same logs." : "Download opens the release page.");
+                    desc = "LogVice " + r.Latest + " is out. You have " + Have + "." + when + " " + (can ? "Install downloads it from GitHub, checks it against the release's checksum and installs it. LogVice then opens again with the same logs." : "Download opens the release page.");
                     text = (can ? "Install " : "Download ") + r.Latest;
                 }
                 else { desc = "You have the latest version, " + Program.Version + "." + when; text = "Check now"; }
@@ -190,26 +197,39 @@ namespace LogVice
         }
     }
 
-    // The release notes in a card, as high as the notes are.
+    // The release notes in a card, as high as the notes are. The text keeps a line length that reads well and is left aligned.
     public sealed class NotesCard : Panel, IThemed, IMeasured
     {
+        public const int MaxTextWidth = 640;
         Theme theme = Theme.Light();
         readonly NotesView view = new NotesView();
+        readonly string caption;
 
-        public NotesCard(string markdown)
+        public NotesCard(string markdown) : this(markdown, null)
         {
+        }
+
+        // caption: a line above the notes, such as the date of the release.
+        public NotesCard(string markdown, string caption)
+        {
+            this.caption = string.IsNullOrEmpty(caption) ? null : caption;
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
             Controls.Add(view);
             view.Markdown = string.IsNullOrEmpty(markdown) ? "No release notes were published with this version." : markdown;
         }
 
+        int Top0
+        {
+            get { return Dpi.S(14) + (caption != null ? Fonts.Small.Height + Dpi.S(8) : 0); }
+        }
+
         public int Measure(int width)
         {
-            int w = Math.Max(Dpi.S(100), width - Dpi.S(40));
+            int w = Math.Max(Dpi.S(100), Math.Min(Dpi.S(MaxTextWidth), width - Dpi.S(44)));
             view.Width = w;
             view.LayoutNotes();
-            view.Location = new Point(Dpi.S(20), Dpi.S(12));
-            return view.Height + Dpi.S(24);
+            view.Location = new Point(Dpi.S(22), Top0);
+            return Top0 + view.Height + Dpi.S(14);
         }
 
         public void ApplyTheme(Theme t)
@@ -224,23 +244,37 @@ namespace LogVice
         {
             e.Graphics.Clear(Parent != null ? Parent.BackColor : theme.Bg);
             Draw.Card(e.Graphics, ClientRectangle, theme);
+            if (caption != null)
+                Draw.Text(e.Graphics, caption, Fonts.Small, new Rectangle(Dpi.S(22), Dpi.S(14), Math.Max(0, Width - Dpi.S(44)), Fonts.Small.Height + 2), theme.Text3, Draw.Line);
         }
     }
 
-    // Asks before an update is downloaded: Install, Release page or Not now.
+    // Asks before an update is downloaded: the version you have and the new one, what Install does, the notes, and the buttons.
     public sealed class UpdateDialog : PageForm
     {
         public UpdateDialog(Theme t, UpdateInfo r, bool msi) : base("Update LogVice", t)
         {
-            Size = new Size(Dpi.S(720), Dpi.S(620));
+            Size = new Size(Dpi.S(720), Dpi.S(640));
             Add(new SectionTitle("LogVice " + r.Latest + " is out"));
-            Add(new SettingRow(Glyph.Info, "Install", "You have " + Program.Version + ". Install downloads " + (msi ? "LogVice.msi" : "LogVice.exe") + " from GitHub to a new folder under Temp, checks it against the release's SHA256SUMS.txt and installs it. LogVice closes and opens again with the same logs." + (msi ? " Windows asks for administrator rights." : " The new LogVice.exe replaces this one in " + System.IO.Path.GetDirectoryName(Program.Location) + "."), null));
-            Add(new SectionTitle("What's new"));
-            Add(new NotesCard(r.Notes));
+            SettingRow row = new SettingRow(Glyph.Info, "You have " + UpdatesUi.Have, InstallLine(msi), null);
+            row.Value = "New: " + r.Latest;
+            Add(row);
+            string date;
+            string notes = ReleaseNotes.Tidy(r.Notes, out date);
+            Add(new SectionTitle("What's new in " + r.Latest));
+            Add(new NotesCard(notes, date));
             CloseAs("Not now", false);
             // Docked from the right: Not now, then Release page, then Install.
             Footer("Release page", false, delegate { DialogResult = DialogResult.No; Close(); });
             Footer("Install", true, delegate { DialogResult = DialogResult.Yes; Close(); });
+        }
+
+        // What Install does, in one short line.
+        public static string InstallLine(bool msi)
+        {
+            return msi
+                ? "Install downloads LogVice.msi, checks it against the release's checksums and installs it. LogVice closes and opens again with the same logs. Windows asks for administrator rights."
+                : "Install downloads LogVice.exe, checks it against the release's checksums and replaces this copy. LogVice closes and opens again with the same logs.";
         }
     }
 
@@ -249,21 +283,59 @@ namespace LogVice
         UpdateNote updateNote;
         UpdateInfo pendingUpdate;
         bool installingUpdate;
+        System.Windows.Forms.Timer updateTimer;
 
-        // What stops an update check or an install here. Runs on any thread.
+        // What stops an update check here. Runs on any thread.
         string UpdateBlocked()
         {
             return UpdateGate.ForThisDevice(Program.Options.Shot != null, false);
         }
 
-        // Once a day at start.
+        // What stops an install here, read when Install is pressed: the same places as the check, in the words of an install.
+        string InstallBlocked()
+        {
+            string why = UpdateGate.ForThisDevice(Program.Options.Shot != null, false, true);
+            if (why == null && CollectForm.Active) why = "A collection of logs is running, and the update would stop it. Try again when it has finished.";
+            return why;
+        }
+
+        // About 8 seconds after the window is shown, then every 6 hours while LogVice is open.
         void StartUpdateCheck()
         {
             Updates.Gate = UpdateBlocked;
             UpdatesUi.Install = delegate (UpdateInfo r) { SafeInvoke(delegate { InstallUpdate(r); }); };
             if (Program.Options.Shot != null) return;
-            if (!Updates.Enabled || !Updates.DueToday) return;
-            Updates.CheckAsync(delegate (UpdateInfo r) { SafeInvoke(delegate { UpdateFound(r); }); });
+            // An install was started before this start: say so when it did not change the version.
+            string expected = Settings.Get(Updates.ExpectedPref);
+            if (!string.IsNullOrEmpty(expected))
+            {
+                Settings.Remove(Updates.ExpectedPref);
+                string still = Updates.NotInstalled(expected, Program.Version);
+                if (still == null) Telemetry.Count("update_installed");
+                else
+                {
+                    System.Windows.Forms.Timer once = new System.Windows.Forms.Timer();
+                    once.Interval = 1500;
+                    once.Tick += Safe.Wrap(delegate
+                    {
+                        once.Stop();
+                        once.Dispose();
+                        if (IsDisposed) return;
+                        if (MessageBox.Show(this, still + "\r\n\r\nOpen the release page?", "Update LogVice", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) == DialogResult.Yes)
+                            UpdatesUi.OpenUrl(Updates.ReleasesUrl);
+                    });
+                    once.Start();
+                }
+            }
+            updateTimer = new System.Windows.Forms.Timer();
+            updateTimer.Interval = (int)Updates.FirstCheckAfter.TotalMilliseconds;
+            updateTimer.Tick += Safe.Wrap(delegate
+            {
+                updateTimer.Interval = (int)Updates.CheckEvery.TotalMilliseconds;
+                if (!Updates.Enabled || installingUpdate) return;
+                Updates.CheckAsync(delegate (UpdateInfo r) { SafeInvoke(delegate { UpdateFound(r); }); });
+            });
+            updateTimer.Start();
         }
 
         void UpdateFound(UpdateInfo r)
@@ -298,56 +370,119 @@ namespace LogVice
         void InstallUpdate(UpdateInfo r)
         {
             if (r == null || installingUpdate) return;
-            string why = UpdateBlocked();
-            if (why != null)
-            {
-                string text = "LogVice " + r.Latest + " is out. " + why.Replace("No update check", "It is not installed") + "\r\n\r\nOpen the release page?";
-                if (MessageBox.Show(this, text, "Update LogVice", MessageBoxButtons.YesNo, MessageBoxIcon.Information) == DialogResult.Yes) UpdatesUi.OpenUrl(r.Url);
-                return;
-            }
             bool msi = Updates.IsInstalled;
+            if (!r.CanInstallWith(msi)) { UpdatesUi.OpenUrl(r.Url); return; }
+            string why = InstallBlocked();
+            if (why != null) { UpdateWaits(r, why); return; }
             DialogResult a;
             using (UpdateDialog d = new UpdateDialog(theme, r, msi)) a = d.ShowDialog(this);
             if (a == DialogResult.No) { UpdatesUi.OpenUrl(r.Url); return; }
             if (a != DialogResult.Yes) return;
+            why = InstallBlocked();
+            if (why != null) { UpdateWaits(r, why); return; }
             installingUpdate = true;
-            if (updateNote != null) updateNote.Say("Downloading LogVice " + r.Latest + "\u2026", null);
-            string[] reopen = OpenPaths();
-            Task.Factory.StartNew(delegate
+            string[] reopen = Updates.ReopenArgs(OpenPaths());
+            bool handedOff = false;
+            // The update window of LogVice itself shows the download and the check. The helper that closes LogVice, installs and
+            // starts it again shows the same window, so that it looks like one.
+            using (UpdaterForm f = new UpdaterForm(r.Latest, theme, true))
             {
-                string file = null, err = null;
-                try { file = Updates.Prepare(r, delegate (int pct) { SafeInvoke(delegate { if (updateNote != null) updateNote.Say("Downloading LogVice " + r.Latest + "\u2026 " + pct + " %", null); }); }); }
-                catch (Exception ex) { err = ex.Message; }
-                SafeInvoke(delegate
+                f.Shown += delegate
                 {
-                    installingUpdate = false;
-                    if (err == null)
-                    {
-                        try
-                        {
-                            if (updateNote != null) updateNote.Say("Installing LogVice " + r.Latest + "\u2026", null);
-                            Telemetry.Count("update_installed");
-                            Telemetry.Exit();
-                            Updates.Launch(file, reopen);
-                            Updates.HandedOff = true;
-                            Hide();
-                            Close();
-                            return;
-                        }
-                        catch (Exception ex) { err = ex.Message; }
-                    }
-                    if (updateNote != null) updateNote.Say("LogVice " + r.Latest + " is out", "Install");
-                    if (MessageBox.Show(this, "LogVice " + r.Latest + " could not be installed automatically.\r\n\r\n" + err + "\r\n\r\nOpen the release page to download it?", "Update LogVice", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) == DialogResult.Yes)
-                        UpdatesUi.OpenUrl(r.Url);
-                });
-            });
+                    System.Threading.ThreadPool.QueueUserWorkItem(delegate { handedOff = RunUpdate(r, msi, reopen, f); });
+                };
+                f.ShowDialog(this);
+            }
+            installingUpdate = false;
+            if (handedOff)
+            {
+                Updates.HandedOff = true;
+                Hide();
+                Close();
+                return;
+            }
+            if (updateNote != null) updateNote.Say("LogVice " + r.Latest + " is out", "Install");
         }
 
-        // Screenshots: the question before Install, and the line in the status bar.
+        // The question when an update cannot start now.
+        void UpdateWaits(UpdateInfo r, string why)
+        {
+            if (CollectForm.Active)
+            {
+                MessageBox.Show(this, "LogVice " + r.Latest + " is out. " + why, "Update LogVice", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+            string text = "LogVice " + r.Latest + " is out. " + why + "\r\n\r\nOpen the release page?";
+            if (MessageBox.Show(this, text, "Update LogVice", MessageBoxButtons.YesNo, MessageBoxIcon.Information) == DialogResult.Yes) UpdatesUi.OpenUrl(r.Url);
+        }
+
+        // On a worker thread: downloads and checks, with Retry and the release page when it fails, then starts the helper and waits
+        // until the helper's window is up. True when the helper took over.
+        bool RunUpdate(UpdateInfo r, bool msi, string[] reopen, UpdaterForm f)
+        {
+            while (true)
+            {
+                string file = null, hash = null, err = null;
+                System.Diagnostics.Process helper = null;
+                try
+                {
+                    file = Updates.Prepare(r, delegate (UpdateStep step, int pct)
+                    {
+                        string text = UpdateSteps.Text(step, r.Latest, msi);
+                        if (pct > 0 && pct < 100) text = text.TrimEnd('\u2026') + "\u2026 " + pct + " %";
+                        f.Step(step, text);
+                        SafeInvoke(delegate { if (updateNote != null) updateNote.Say(step == UpdateStep.Downloading ? "Downloading LogVice " + r.Latest + "\u2026" + (pct > 0 ? " " + pct + " %" : "") : "Checking LogVice " + r.Latest + "\u2026", null); });
+                    }, delegate { return f.Cancelled; }, out hash);
+                    f.Step(UpdateStep.Closing, UpdateSteps.Text(UpdateStep.Closing, r.Latest, msi));
+                    SafeInvoke(delegate { if (updateNote != null) updateNote.Say("Installing LogVice " + r.Latest + "\u2026", null); });
+                    Settings.Set(Updates.ExpectedPref, r.Latest);
+                    Telemetry.Exit();
+                    helper = Updates.Launch(file, hash, reopen);
+                }
+                catch (OperationCanceledException) { f.Finish(); return false; }
+                catch (Exception ex) { err = ex.Message; }
+                if (err == null)
+                {
+                    // The helper shows its window at the place of this one. This one goes when that one is up.
+                    for (int i = 0; i < 50 && helper != null; i++)
+                    {
+                        try { helper.Refresh(); if (helper.MainWindowHandle != IntPtr.Zero || helper.HasExited) break; }
+                        catch (Exception) { break; }
+                        System.Threading.Thread.Sleep(100);
+                    }
+                    f.Finish();
+                    return true;
+                }
+                Settings.Remove(Updates.ExpectedPref);
+                UpdateChoice c = f.Failed("LogVice " + r.Latest + " could not be installed automatically.\r\n\r\n" + err, null);
+                if (c == UpdateChoice.Retry) continue;
+                if (c == UpdateChoice.ReleasePage) SafeInvoke(delegate { UpdatesUi.OpenUrl(r.Url); });
+                f.Finish();
+                return false;
+            }
+        }
+
+        // Screenshots: the question before Install, the line in the status bar and the update window in each state.
         Form ShotUpdate(string page)
         {
             UpdateInfo demo = UpdatesUi.DemoInfo();
-            if (page == "update") return new UpdateDialog(theme, demo, true);
+            if (page == "update") { UpdatesUi.Demo = demo; return new UpdateDialog(theme, demo, true); }
+            if (page == "updating" || page == "updating-failed")
+            {
+                UpdaterForm f = new UpdaterForm(demo.Latest, theme, false);
+                string sel = (Program.Options.Select ?? "installing").ToLowerInvariant();
+                UpdateStep step = UpdateStep.Installing;
+                foreach (UpdateStep s in Enum.GetValues(typeof(UpdateStep))) if (s.ToString().ToLowerInvariant() == sel) step = s;
+                f.Load += delegate
+                {
+                    string text = UpdateSteps.Text(step, demo.Latest, true);
+                    if (step == UpdateStep.Downloading) text = text.TrimEnd('\u2026') + "\u2026 42 %";
+                    f.ShowStep(step, text);
+                    if (page == "updating-failed")
+                        f.ShowProblem(UpdateJob.ExitProblem(1603, @"C:\Users\Admin\AppData\Local\LogVice\Updates\LogVice-update-2.2.0\install.log"), @"C:\Users\Admin\AppData\Local\LogVice\Updates\LogVice-update-2.2.0\install.log");
+                };
+                return f;
+            }
             pendingUpdate = demo;
             ShowUpdateNote(demo);
             return null;

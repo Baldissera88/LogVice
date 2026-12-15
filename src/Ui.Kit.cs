@@ -105,6 +105,8 @@ namespace LogVice
         readonly Timer timer = new Timer();
         float pos;
         bool running;
+        // Draws the whole track in a faint accent, so that the bar is there before it moves.
+        public bool Track;
 
         public BusyBar()
         {
@@ -137,6 +139,8 @@ namespace LogVice
         {
             Graphics g = e.Graphics;
             g.Clear(theme.Bg);
+            if (Track)
+                using (SolidBrush tb = new SolidBrush(Color.FromArgb(48, theme.Accent))) g.FillRectangle(tb, 0, 0, Width, Height);
             if (!running) return;
             int w = Math.Max(Dpi.S(60), Width / 4);
             int x = (int)(pos * Width);

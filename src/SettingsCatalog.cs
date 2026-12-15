@@ -184,7 +184,7 @@ namespace LogVice
             D("watchtray", Watch, "Start minimised to the tray", "With --watch, hide the LogVice window and keep only the icon in the notification area.", "Click the icon to show LogVice. Without this, the window starts minimised in the taskbar.", "command line startup hidden notification area", "WatchTray", "0"),
 
             // Updates
-            D("updatecheck", Updates, "Check for updates", "Once a day at start, LogVice asks GitHub for the latest version.",
+            D("updatecheck", Updates, "Check for updates", "At every start and every 6 hours while it is open, LogVice asks GitHub for the latest version.",
                 "A line in the status bar shows when there is a newer one. Nothing about you or your logs is sent. Never on the command line, as SYSTEM, in Windows PE, during Windows setup or the ESP, or while a task sequence runs. Administrators can turn it off for everyone with the DWORD DisableUpdateCheck = 1 under HKLM\\SOFTWARE\\Policies\\LogVice.",
                 "github version release policy", "UpdateCheck", "1"),
             Row(D("updates", Updates, "Updates", "The version you have and the newest on GitHub, with Check now and Install.", null, "github version release install download"), "Updates"),
@@ -196,9 +196,9 @@ namespace LogVice
                 "Clear removes them all, except the ones you pinned.", "history clear forget pins"),
             D("settingsstore", Data, "Where settings are stored", "Settings are kept for your Windows account in the registry.", null, "registry hkcu"),
             D("writes", Data, "What LogVice writes", "Its settings, in the registry, and the names of Intune IDs, in a file on this PC. Logs are opened read-only and are never changed.",
-                "The names are saved for 7 days in %LOCALAPPDATA%\\LogVice\\names.json, and Settings > Intune names clears them. Demo logs are written to the Temp folder when you choose Look around. An update is downloaded to a folder under Temp and removed later.", "files temp demo cache"),
+                "The names are saved for 7 days in %LOCALAPPDATA%\\LogVice\\names.json, and Settings > Intune names clears them. Demo logs are written to the Temp folder when you choose Look around. An update is downloaded to a folder under %LOCALAPPDATA%\\LogVice\\Updates and removed later.", "files temp demo cache"),
             D("sends", Data, "What LogVice sends", "Only what a feature you use needs, to the place it needs.",
-                "GitHub: which version is the latest, once a day, and the download when you choose Install. Microsoft Graph: only the IDs of Intune items, and only after you sign in under Intune names. Another computer: only when you connect to it in Browse logs. The author of LogVice gets nothing, unless you turn on anonymous usage data below.",
+                "GitHub: which version is the latest, at every start and every 6 hours, and the download when you choose Install. Microsoft Graph: only the IDs of Intune items, and only after you sign in under Intune names. Another computer: only when you connect to it in Browse logs. The author of LogVice gets nothing, unless you turn on anonymous usage data below.",
                 "privacy network github graph intune names"),
             D("usagedata", Data, "Send anonymous usage data", UsageText.Setting, UsageText.SettingMore,
                 "usage data telemetry analytics statistics anonymous crash privacy", "UsageData", null),

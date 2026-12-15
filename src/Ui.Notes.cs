@@ -108,6 +108,80 @@ namespace LogVice
             return s.Length == 0 ? null : s;
         }
 
+        // One version of the changelog, ready to show: its title, its date and the notes without the parts the title says again.
+        public sealed class NoteVersion
+        {
+            public string Version, Title, Date, Body;
+            public bool Current;
+        }
+
+        static readonly Regex RxDate = new Regex(@"^\d{1,2}\s+[A-Za-z]+\s+\d{4}\.?$");
+        static readonly Regex RxTitle = new Regex(@"^##\s+(?:LogVice|Trace Lens)\s+(\d+(?:\.\d+){1,3})\s*$");
+
+        // Splits a changelog into its versions, in the order given. Text before the first version is left out.
+        public static List<NoteVersion> Versions(string markdown, string current)
+        {
+            List<NoteVersion> list = new List<NoteVersion>();
+            NoteVersion cur = null;
+            StringBuilder body = new StringBuilder();
+            foreach (string raw in (markdown ?? "").Replace("\r\n", "\n").Split('\n'))
+            {
+                Match m = RxTitle.Match(raw.TrimEnd());
+                if (m.Success)
+                {
+                    Finish(cur, body);
+                    cur = new NoteVersion();
+                    cur.Version = m.Groups[1].Value;
+                    cur.Title = raw.Substring(3).Trim();
+                    cur.Current = current != null && !Updates.IsNewer(current, cur.Version) && !Updates.IsNewer(cur.Version, current);
+                    list.Add(cur);
+                    body.Length = 0;
+                    continue;
+                }
+                if (cur != null) body.Append(raw).Append('\n');
+            }
+            Finish(cur, body);
+            return list;
+        }
+
+        static void Finish(NoteVersion v, StringBuilder body)
+        {
+            if (v == null) return;
+            string date;
+            v.Body = Tidy(body.ToString(), out date);
+            v.Date = date;
+        }
+
+        // The notes of one release for reading: the date line is taken out and returned, a leading version title and the table
+        // of product code and files (which a person installing does not need) are dropped.
+        public static string Tidy(string markdown, out string date)
+        {
+            date = null;
+            List<string> lines = new List<string>((markdown ?? "").Replace("\r\n", "\n").Split('\n'));
+            int i = 0;
+            while (i < lines.Count && lines[i].Trim().Length == 0) i++;
+            if (i < lines.Count && RxTitle.IsMatch(lines[i].TrimEnd())) { lines.RemoveAt(i); while (i < lines.Count && lines[i].Trim().Length == 0) lines.RemoveAt(i); }
+            if (i < lines.Count && RxDate.IsMatch(lines[i].Trim())) { date = lines[i].Trim().TrimEnd('.'); lines.RemoveAt(i); }
+            StringBuilder sb = new StringBuilder();
+            int n = 0;
+            while (n < lines.Count)
+            {
+                if (!lines[n].TrimStart().StartsWith("|", StringComparison.Ordinal)) { sb.Append(lines[n].TrimEnd()).Append('\n'); n++; continue; }
+                int end = n;
+                bool deploy = false;
+                while (end < lines.Count && lines[end].TrimStart().StartsWith("|", StringComparison.Ordinal))
+                {
+                    string first = lines[end].Trim().Trim('|').Split('|')[0].Trim();
+                    if (first == "Product code" || first == "Upgrade code") deploy = true;
+                    end++;
+                }
+                if (!deploy) for (int k = n; k < end; k++) sb.Append(lines[k].TrimEnd()).Append('\n');
+                n = end;
+            }
+            string text = Regex.Replace(sb.ToString(), "\n{3,}", "\n\n").Trim();
+            return text;
+        }
+
         public static List<NoteBlock> Parse(string markdown)
         {
             List<NoteBlock> blocks = new List<NoteBlock>();
@@ -399,10 +473,14 @@ namespace LogVice
             Invalidate();
         }
 
+        // Lays the words of the runs out from left to right, from x0, and wraps at x0 + width. The text is left aligned and the gaps
+        // between words are the gaps of the font: all the words of a run on one line are drawn as one piece of text.
         int Flow(List<NoteRun> runs, int x0, int width, int y, Font baseFont, int tone, bool heading)
         {
             int line = LineHeight(baseFont);
             int x = x0;
+            bool space = false;
+            Piece cur = null;
             foreach (NoteRun r in runs)
             {
                 Font f = r.Code ? Fonts.MonoSmall : r.Bold && !heading ? Fonts.UiSemibold : baseFont;
@@ -410,25 +488,33 @@ namespace LogVice
                 foreach (Match m in RxToken.Matches(r.Text ?? ""))
                 {
                     string tok = m.Value;
-                    if (char.IsWhiteSpace(tok[0]))
-                    {
-                        if (x > x0) x += TextWidth(" ", f);
-                        continue;
-                    }
+                    if (char.IsWhiteSpace(tok[0])) { space = true; continue; }
                     int tw = TextWidth(tok, f);
-                    if (x + tw > x0 + width && x > x0)
+                    int gap = space && x > x0 ? TextWidth(" ", f) : 0;
+                    space = false;
+                    if (x + gap + tw > x0 + width && x > x0)
                     {
                         y += line;
                         x = x0;
+                        gap = 0;
+                        cur = null;
                     }
-                    Piece p = new Piece();
-                    p.Text = tok;
-                    p.Font = f;
-                    p.Tone = t;
-                    p.Bounds = new Rectangle(x, y, tw + 1, line);
-                    p.Url = r.Url;
-                    pieces.Add(p);
-                    x += tw;
+                    if (cur != null && gap > 0 && cur.Font == f && cur.Tone == t && cur.Url == r.Url)
+                    {
+                        cur.Text += " " + tok;
+                        cur.Bounds.Width += gap + tw;
+                    }
+                    else
+                    {
+                        cur = new Piece();
+                        cur.Text = tok;
+                        cur.Font = f;
+                        cur.Tone = t;
+                        cur.Url = r.Url;
+                        cur.Bounds = new Rectangle(x + gap, y, tw + 1, line);
+                        pieces.Add(cur);
+                    }
+                    x += gap + tw;
                 }
             }
             return y + line;
@@ -620,7 +706,7 @@ namespace LogVice
         }
     }
 
-    // What's new and the release notes of an update: a title, a line of text, and the notes in a card.
+    // What's new: a title, a line of text, and each version in its own card, newest first, like the version list of TrackVice.
     public sealed class NotesForm : PageForm
     {
         public NotesForm(Theme t, string caption, string title, string text, string notes) : base(caption, t)
@@ -628,7 +714,13 @@ namespace LogVice
             Size = new Size(Dpi.S(720), Dpi.S(660));
             Add(new SectionTitle(title));
             if (!string.IsNullOrEmpty(text)) Add(new IntroText(text));
-            Add(new NotesCard(notes));
+            List<ReleaseNotes.NoteVersion> list = ReleaseNotes.Versions(notes, Program.Version);
+            if (list.Count == 0) { Add(new NotesCard(notes)); return; }
+            foreach (ReleaseNotes.NoteVersion v in list)
+            {
+                Add(new SectionTitle(v.Title + (v.Current ? " (this version)" : "")));
+                Add(new NotesCard(v.Body, v.Date));
+            }
         }
 
         // Docked from the right, after Close: the first one given ends up next to Close.

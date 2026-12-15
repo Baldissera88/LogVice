@@ -9,7 +9,7 @@
       <string id="SUPPORTED_LogVice_2_1">LogVice 2.1.0 or later</string>
       <string id="SUPPORTED_LogVice_2_2">LogVice 2.2.0 or later</string>
       <string id="DisableUpdateCheck">Turn off the update check</string>
-      <string id="DisableUpdateCheck_Help">LogVice checks GitHub once a day for a newer version and says so in the status bar when one is available. From version 1.5.2 the user can install the new version from LogVice: it downloads it from GitHub, checks it against the release's SHA-256 checksums and runs it. It sends nothing about the user or the logs.
+      <string id="DisableUpdateCheck_Help">LogVice checks GitHub at every start and every 6 hours for a newer version and says so in the status bar when one is available. From version 1.5.2 the user can install the new version from LogVice: it downloads it from GitHub, checks it against the release's SHA-256 checksums and runs it. It sends nothing about the user or the logs.
 
 If you enable this policy, LogVice does not check for updates, does not show the update note, and users cannot turn the check on. Use this when you deploy LogVice with Intune or ConfigMgr.
 
