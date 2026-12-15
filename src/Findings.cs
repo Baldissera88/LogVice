@@ -45,7 +45,8 @@ namespace LogVice
         bool prepared;
 
         static readonly TimeSpan Limit = TimeSpan.FromSeconds(2);
-        const RegexOptions Options = RegexOptions.IgnoreCase | RegexOptions.CultureInvariant;
+        // Compiled: a rule runs on every row of a log, which can be a million rows. The scan builds them on its worker thread.
+        const RegexOptions Options = RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled;
 
         // Builds the expressions once. Safe to call from several threads.
         public void Prepare()
@@ -91,7 +92,25 @@ namespace LogVice
         bool Quick(string msg, string[] words)
         {
             if (words.Length == 0) return true;
-            foreach (string w in words) if (msg.IndexOf(w, StringComparison.OrdinalIgnoreCase) >= 0) return true;
+            foreach (string w in words) if (Has(msg, w)) return true;
+            return false;
+        }
+
+        // Is the word in the text, in any case? Written by hand: the runtime's own IgnoreCase search is slow, and this runs
+        // for every rule on every row of a big log.
+        public static bool Has(string text, string word)
+        {
+            int n = text.Length - word.Length;
+            if (n < 0) return false;
+            char lo = char.ToLowerInvariant(word[0]), up = char.ToUpperInvariant(word[0]);
+            for (int i = 0; i <= n; i++)
+            {
+                char c = text[i];
+                if (c != lo && c != up) continue;
+                int k = 1;
+                while (k < word.Length && char.ToLowerInvariant(text[i + k]) == char.ToLowerInvariant(word[k])) k++;
+                if (k == word.Length) return true;
+            }
             return false;
         }
 
@@ -163,6 +182,9 @@ namespace LogVice
     public static class FindingRules
     {
         // The exit code of an install, in the shapes the logs use: "exitcode: 1603", "exit code (1603)", "return value 3".
+        // A failure said in words, or an error with a code that is not zero. "error 0", "0x00000000" and "failure count = 0" are not failures.
+        const string Bad = @"(?:\bfail(?:ed|ure)?\b(?!\W{0,4}count)|\btimed[ -]?out\b|\berror\b\W{0,4}(?:code\W{0,4})?(?:0x[0-9a-f]*[1-9a-f][0-9a-f]*|[1-9]\d*)\b)";
+
         const string ExitCode = @"(?:exit ?code|exitcode|return(?:ed)? ?code)[^\w-]{0,12}(?<code>-?\d{1,10}|0x[0-9a-f]{1,8})\b";
 
         static string[] S(params string[] s)
@@ -231,7 +253,7 @@ namespace LogVice
                     "Test the address of the distribution point from the device, in a browser or with ping.",
                     "Check that the content is distributed and that the device's boundary group has a distribution point."),
                 Files = @"^(?:CAS|ContentTransferManager|DataTransferService|DTS)",
-                Patterns = S(@"Download of content .{0,300}?(?:fail|error)", @"will be retried", @"(?:BITS|download|transfer|job).{0,120}?(?:fail|error)\w*.{0,60}?0x[0-9a-f]{8}",
+                Patterns = S(@"Download of content .{0,300}?" + Bad, @"will be retried", @"(?:BITS|download|transfer|job).{0,120}?(?:fail|error)\w*.{0,60}?0x(?!0{8}\b)[0-9a-f]{8}",
                     @"0x87D00607|0x80190194|0x80070005", @"Retry(?:ing)? (?:the )?(?:download|job)"),
                 Needles = S("fail", "retr", "0x87D00607", "0x80190194", "0x80070005")
             },
@@ -274,8 +296,9 @@ namespace LogVice
                     "Check whether the installer needs a restart or waits for another install to end.",
                     "Raise the maximum run time in the app only if the install really needs longer."),
                 Files = @"IntuneManagementExtension|AppWorkload|AppActionProcessor",
-                Patterns = S(@"(?:install|installation|execution|process).{0,80}?timed?[ -]?out", @"timed?[ -]?out.{0,80}?(?:install|installation)"),
-                Needles = S("time out", "timed out", "timeout", "time-out")
+                Patterns = S(@"\b(?:install|installation|execution|process)\b.{0,80}?\btimed[ -]?out\b", @"\btimed[ -]?out\b.{0,80}?\b(?:install|installation)\b",
+                    @"\btime[ -]?out (?:occurred|exceeded|reached|expired)\b", @"\btimeout (?:occurred|exceeded|reached|expired|waiting)\b"),
+                Needles = S("time out", "timed out", "timed-out", "timeout", "time-out")
             },
             new FindingRule
             {
@@ -296,7 +319,7 @@ namespace LogVice
                     "Check the free disk space and the Delivery Optimization settings.",
                     "The next check-in tries again. Sync the device to try again now."),
                 Files = @"IntuneManagementExtension|AppWorkload|AppActionProcessor",
-                Patterns = S(@"download(?:ed|ing)?\b.{0,60}?(?:fail|timed?[ -]?out|error)", @"could not be downloaded", @"failed to download", @"Delivery Optimization.{0,60}?(?:fail|timed?[ -]?out|error)"),
+                Patterns = S(@"\bdownload(?:ed|ing)?\b.{0,60}?" + Bad, @"could not be downloaded", @"failed to download", @"Delivery Optimization.{0,60}?" + Bad),
                 Needles = S("download", "Delivery Optimization")
             },
             new FindingRule
@@ -565,7 +588,6 @@ namespace LogVice
             for (int k = 0; k < rules.Length; k++)
             {
                 states[k] = new State();
-                rules[k].Prepare();
                 applies.Add(new bool[0]);
             }
         }

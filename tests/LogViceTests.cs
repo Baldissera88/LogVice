@@ -121,6 +121,11 @@ namespace LogVice.Tests
             FindingsLimitsAndIncremental();
             FindingsPerformance();
             FindingsInDemoLogs();
+            FindingsNoFalseAlarms();
+            FindingsTextSearch();
+            BrowserListenerRules();
+            IntuneIdScanMatchesPattern();
+            ViewSkippedNamedOnce();
             ViewsAll();
             IntuneIdExtraction();
             IntuneNameOrder();

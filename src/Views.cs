@@ -98,7 +98,7 @@ namespace LogVice
                 Ccm + "AppEnforce*.log", Ccm + "AppDiscovery*.log", Ccm + "AppIntentEval*.log", Ccm + "CAS*.log", Ccm + "ContentTransferManager*.log",
                 Ime + "AppWorkload*.log", Ime + "IntuneManagementExtension*.log"));
             l.Add(Make("Task sequence errors", "Every smsts log in the places LogVice looks. Errors only.", 4,
-                Ccm + "smsts*.log", Ccm + @"SMSTSLog\smsts*.log", @"%SystemDrive%\_SMSTaskSequence\Logs\smsts*.log", @"%WINDIR%\ccmsetup\Logs\smsts*.log"));
+                Ccm + "smsts*.log", Ccm + @"SMSTSLog\smsts*.log", @"%SystemDrive%\_SMSTaskSequence\Logs\smsts*.log", @"%SystemDrive%\_SMSTaskSequence\Logs\Smstslog\smsts*.log", @"%SystemDrive%\SMSTSLog\smsts*.log"));
             l.Add(Make("Windows Update problems", "Windows Update, servicing and the client's update logs. Errors and warnings.", 6,
                 @"%WINDIR%\Logs\WindowsUpdate\WindowsUpdate*.etl", @"%WINDIR%\Logs\CBS\CBS*.log", Ccm + "WUAHandler*.log", Ccm + "UpdatesDeployment*.log", Ccm + "UpdatesHandler*.log"));
             l.Add(Make("Intune policy and scripts", "The Intune Management Extension logs, the script logs and the device management event log.", 7,
@@ -266,6 +266,7 @@ namespace LogVice
             ViewPlan plan = new ViewPlan();
             plan.Computer = env.Computer;
             HashSet<string> seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            HashSet<string> foundNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (string raw in v.Logs)
             {
                 string entry = (raw ?? "").Trim();
@@ -277,15 +278,24 @@ namespace LogVice
                     if (string.IsNullOrEmpty(comp)) comp = env.Computer;
                     string p = EventLogs.Make(comp, chan);
                     if (env.Channel(p)) { if (seen.Add(p)) plan.Paths.Add(p); }
-                    else plan.Skipped.Add(ShortName(entry));
+                    else AddSkipped(plan, ShortName(entry));
                     continue;
                 }
                 string name = ShortName(entry);
                 string[] found = FindFiles(entry, env);
-                if (found.Length == 0) { plan.Skipped.Add(name); continue; }
+                if (found.Length == 0) { AddSkipped(plan, name); continue; }
+                foundNames.Add(name);
                 foreach (string f in found) if (seen.Add(f)) plan.Paths.Add(f);
             }
+            // A kind of log that was found in one folder is not missing because another folder of the list lacks it.
+            plan.Skipped.RemoveAll(delegate (string n) { return foundNames.Contains(n); });
             return plan;
+        }
+
+        // Several folders can hold the same kind of file (smsts*.log), and the note should name it once.
+        static void AddSkipped(ViewPlan plan, string name)
+        {
+            if (!plan.Skipped.Contains(name)) plan.Skipped.Add(name);
         }
 
         static string[] FindFiles(string entry, ViewEnv env)

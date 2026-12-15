@@ -400,6 +400,7 @@ namespace LogVice
         {
             try
             {
+                if (new FileInfo(path).Length > 4 * 1024 * 1024) return "The file is too large to be a view file.";
                 int n = store.Import(File.ReadAllText(path, Encoding.UTF8));
                 if (n > 0) Telemetry.Count("view_import");
                 return n == 0 ? "The file has no views." : "Imported " + n + (n == 1 ? " view." : " views.");

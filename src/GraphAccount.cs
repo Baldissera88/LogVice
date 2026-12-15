@@ -228,7 +228,8 @@ namespace LogVice
             DeviceCode d = new DeviceCode();
             d.Code = Str(r, "device_code");
             d.UserCode = Str(r, "user_code");
-            d.VerificationUri = Str(r, "verification_uri") ?? "https://microsoft.com/devicelogin";
+            d.VerificationUri = Str(r, "verification_uri");
+            if (!NetSafety.IsSignInPage(d.VerificationUri)) d.VerificationUri = "https://microsoft.com/devicelogin";
             d.Message = Str(r, "message");
             long? i = Json.Long(Json.Get(r, "interval"));
             long? e = Json.Long(Json.Get(r, "expires_in"));

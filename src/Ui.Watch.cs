@@ -308,8 +308,34 @@ namespace LogVice
         readonly ToolStripMenuItem pause;
         public event EventHandler ShowLogVice, ShowWatch, PauseToggled, StopRequested, BalloonClicked;
 
+        // Icons that are shown now. The icon must go when the process ends for any reason, or it stays in the notification
+        // area until the pointer passes over it.
+        static readonly List<WatchTray> live = new List<WatchTray>();
+        static bool hooked;
+
+        static void HideAll()
+        {
+            WatchTray[] all;
+            lock (live) all = live.ToArray();
+            foreach (WatchTray w in all)
+            {
+                try { w.icon.Visible = false; } catch (Exception) { }
+            }
+        }
+
         public WatchTray(Theme t, bool paused)
         {
+            lock (live)
+            {
+                if (!hooked)
+                {
+                    hooked = true;
+                    AppDomain.CurrentDomain.ProcessExit += delegate { HideAll(); };
+                    AppDomain.CurrentDomain.UnhandledException += delegate { HideAll(); };
+                    Application.ApplicationExit += delegate { HideAll(); };
+                }
+                live.Add(this);
+            }
             menu = Menus.New(t);
             Menus.Add(menu, "Show LogVice", delegate { if (ShowLogVice != null) ShowLogVice(this, EventArgs.Empty); });
             Menus.Add(menu, "Show the watch window", delegate { if (ShowWatch != null) ShowWatch(this, EventArgs.Empty); });
@@ -358,6 +384,7 @@ namespace LogVice
 
         public void Dispose()
         {
+            lock (live) live.Remove(this);
             try { icon.Visible = false; icon.Dispose(); } catch (Exception) { }
             try { menu.Dispose(); } catch (Exception) { }
         }
@@ -373,7 +400,8 @@ namespace LogVice
         bool watching, watchPaused, watchAtStart, hiddenToTray;
         int watchErrors, watchWarnings, watchDrawn = -1;
         DateTime watchSince;
-        Store alertStore, watchStore;
+        Store alertStore, watchStore, hourStore;
+        int hourAt;
         int alertEntry = -1, shownEntry = -1;
         WatchOptions wopts = new WatchOptions();
         int woptsAt;
@@ -390,11 +418,14 @@ namespace LogVice
             watchTick = new Timer();
             watchTick.Interval = 1000;
             watchTick.Tick += delegate { Safe.Run(WatchTick); };
-            WatchAlerts.Sink = delegate (string kind, string text) { SafeInvoke(delegate { WatchRaise(kind, text, -1); }); };
+            // The window that opens for the easter egg is a second MainForm: it must neither take over the alerts nor end them.
+            Action<string, string> sink = delegate (string kind, string text) { SafeInvoke(delegate { WatchRaise(kind, text, -1); }); };
+            if (!eggMode) WatchAlerts.Sink = sink;
             FormClosed += delegate
             {
-                WatchAlerts.Sink = null;
+                if (ReferenceEquals(WatchAlerts.Sink, sink)) WatchAlerts.Sink = null;
                 watchTick.Stop();
+                watchTick.Dispose();
                 if (watchTray != null) { watchTray.Dispose(); watchTray = null; }
                 if (watchForm != null) { watchForm.Quit = true; watchForm.Close(); watchForm.Dispose(); watchForm = null; }
             };
@@ -603,10 +634,19 @@ namespace LogVice
             WatchView v = watchForm.View;
             int sig = st.Count * 31 + watchErrors * 7 + watchWarnings + (watchPaused ? 1 : 0);
             if (!force && sig == watchDrawn && ReferenceEquals(watchStore, st)) return;
-            watchDrawn = sig;
             watchStore = st;
+            // watchDrawn stays unset while the hour is old, so the next tick draws again with a fresh one.
+            watchDrawn = -1;
             v.Data = st;
-            v.Hour = WatchData.LastHour(st);
+            // The last hour is counted again at most every two seconds: on a busy log it reads many rows.
+            int hourNow = Environment.TickCount;
+            if (force || !ReferenceEquals(hourStore, st) || hourNow - hourAt > 2000 || hourNow - hourAt < 0)
+            {
+                v.Hour = WatchData.LastHour(st);
+                hourAt = hourNow;
+                hourStore = st;
+                watchDrawn = sig;
+            }
             v.Errors = watchErrors;
             v.Warnings = watchWarnings;
             v.Since = watchSince;

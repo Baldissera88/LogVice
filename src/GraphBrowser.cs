@@ -109,10 +109,13 @@ namespace LogVice
         {
             StringBuilder b = new StringBuilder();
             byte[] one = new byte[1];
+            // A client that sends one byte at a time must not hold the sign-in up: the whole line has to come within 5 seconds.
+            DateTime until = DateTime.UtcNow.AddSeconds(5);
             try
             {
                 while (b.Length <= max)
                 {
+                    if (DateTime.UtcNow > until) return null;
                     if (s.Read(one, 0, 1) != 1) return null;
                     if (one[0] == (byte)'\n') return b.ToString().TrimEnd('\r');
                     b.Append((char)one[0]);
@@ -282,7 +285,7 @@ namespace LogVice
             get { return "http://localhost:" + Port + "/"; }
         }
 
-        // Waits for the answer of the browser. Other requests are closed and the wait goes on. Returns the code or the error
+        // Waits for the answer of the browser. Other requests, and answers with another state, are refused and the wait goes on. Returns the code or the error
         // reply, or throws OperationCanceledException when cancel is set and TimeoutException after timeoutSeconds.
         public BrowserReply Wait(string state, WaitHandle cancel, int timeoutSeconds)
         {
@@ -317,6 +320,9 @@ namespace LogVice
                     byte[] page = BrowserAuth.HttpAnswer(BrowserAuth.Page(app, r.Kind == BrowserReplyKind.Code, text), r.Kind == BrowserReplyKind.Code ? 200 : 400);
                     s.Write(page, 0, page.Length);
                     s.Flush();
+                    // An answer with another state is not the answer of this sign-in. Any page or program on this PC can send one,
+                    // so it must not end the sign-in: the browser's real answer may still come.
+                    if (r.Kind == BrowserReplyKind.StateMismatch) continue;
                     return r;
                 }
                 catch (IOException) { }

@@ -44,14 +44,47 @@ namespace LogVice
             return m.Success ? m.Value.ToLowerInvariant() : null;
         }
 
+        static bool Hex(char c)
+        {
+            return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F');
+        }
+
+        // The IDs of a text as they are, one after the other. Written by hand because it runs over every row of a big log:
+        // a regular expression over a million rows takes several seconds, this takes a fraction of that.
+        static IEnumerable<string> Raw(string text)
+        {
+            int n = text.Length;
+            int dash = text.IndexOf('-', 8);
+            while (dash >= 0 && dash + 28 <= n)
+            {
+                int s = dash - 8;
+                if (text[s + 13] == '-' && text[s + 18] == '-' && text[s + 23] == '-' && (s == 0 || !Hex(text[s - 1])) && (s + 36 == n || !Hex(text[s + 36])))
+                {
+                    bool ok = true;
+                    for (int k = 0; k < 36 && ok; k++)
+                    {
+                        if (k == 8 || k == 13 || k == 18 || k == 23) continue;
+                        if (!Hex(text[s + k])) ok = false;
+                    }
+                    if (ok)
+                    {
+                        yield return text.Substring(s, 36);
+                        dash = text.IndexOf('-', s + 36);
+                        continue;
+                    }
+                }
+                dash = text.IndexOf('-', dash + 1);
+            }
+        }
+
         // Every different ID in a text, lower case, in the order they appear. The empty ID is not one.
         public static List<string> Extract(string text)
         {
             List<string> list = new List<string>();
             if (string.IsNullOrEmpty(text) || text.Length < 36) return list;
-            foreach (Match m in RxGuid.Matches(text))
+            foreach (string raw in Raw(text))
             {
-                string g = m.Value.ToLowerInvariant();
+                string g = raw.ToLowerInvariant();
                 if (g == Empty || list.Contains(g)) continue;
                 list.Add(g);
             }
@@ -61,9 +94,9 @@ namespace LogVice
         public static void Collect(string text, HashSet<string> into, int max)
         {
             if (string.IsNullOrEmpty(text) || text.Length < 36 || into.Count >= max) return;
-            foreach (Match m in RxGuid.Matches(text))
+            foreach (string raw in Raw(text))
             {
-                string g = m.Value.ToLowerInvariant();
+                string g = raw.ToLowerInvariant();
                 if (g == Empty) continue;
                 into.Add(g);
                 if (into.Count >= max) return;
@@ -255,6 +288,8 @@ namespace LogVice
     // Every name LogVice knows right now: the names from the logs and the cache of the active tenant.
     public sealed class NameBook
     {
+        // Names read from logs are kept in memory only. A huge log with a different name for every ID must not grow it without end.
+        const int MaxLogNames = 100000;
         readonly object sync = new object();
         readonly Dictionary<string, NameEntry> log = new Dictionary<string, NameEntry>(StringComparer.Ordinal);
         NameCacheStore cache = new NameCacheStore();
@@ -344,7 +379,7 @@ namespace LogVice
             lock (sync)
             {
                 NameEntry e;
-                if (log.TryGetValue(id, out e)) return false;
+                if (log.TryGetValue(id, out e) || log.Count >= MaxLogNames) return false;
                 e = new NameEntry();
                 e.Name = name;
                 e.Source = NameSource.Log;
@@ -440,23 +475,23 @@ namespace LogVice
             Save();
         }
 
-        // The IDs whose name passes the test, at most max of them.
+        // The IDs whose name passes the test, at most max of them. The test runs outside the lock: it may be a user's regular
+        // expression, and the log list asks the book for names while it draws.
         public List<string> IdsWhere(Func<string, bool> test, int max)
         {
-            List<string> ids = new List<string>();
+            List<KeyValuePair<string, string>> names = new List<KeyValuePair<string, string>>();
             lock (sync)
             {
-                foreach (KeyValuePair<string, NameEntry> kv in log)
-                {
-                    if (ids.Count >= max) return ids;
-                    if (test(kv.Value.Name)) ids.Add(kv.Key);
-                }
+                foreach (KeyValuePair<string, NameEntry> kv in log) names.Add(new KeyValuePair<string, string>(kv.Key, kv.Value.Name));
                 DateTime now = Clock();
                 foreach (KeyValuePair<string, NameEntry> kv in cache.All(ActiveTenantLocked()))
-                {
-                    if (ids.Count >= max) return ids;
-                    if (!kv.Value.Absent && NameCacheStore.Fresh(kv.Value, now) && !log.ContainsKey(kv.Key) && test(kv.Value.Name)) ids.Add(kv.Key);
-                }
+                    if (!kv.Value.Absent && NameCacheStore.Fresh(kv.Value, now) && !log.ContainsKey(kv.Key)) names.Add(new KeyValuePair<string, string>(kv.Key, kv.Value.Name));
+            }
+            List<string> ids = new List<string>();
+            foreach (KeyValuePair<string, string> kv in names)
+            {
+                if (ids.Count >= max) break;
+                if (test(kv.Value)) ids.Add(kv.Key);
             }
             return ids;
         }

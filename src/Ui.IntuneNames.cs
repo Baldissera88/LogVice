@@ -428,7 +428,7 @@ namespace LogVice
             }
             if (code == null) return;
             try { Clipboard.SetText(code.UserCode); } catch (Exception) { }
-            string url = code.VerificationUri.StartsWith("https://", StringComparison.OrdinalIgnoreCase) ? code.VerificationUri : "https://microsoft.com/devicelogin";
+            string url = NetSafety.IsSignInPage(code.VerificationUri) ? code.VerificationUri : "https://microsoft.com/devicelogin";
             try { OpenUrl(url); }
             catch (Exception ex) { ShowStatus("The browser could not be opened: " + ex.Message + ". Open " + url + " yourself."); }
         }

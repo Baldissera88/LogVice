@@ -72,6 +72,17 @@ namespace LogVice
             return u != null && string.Equals(u.Host, GraphHost, StringComparison.OrdinalIgnoreCase);
         }
 
+        // The page where a sign-in code is typed: https, on a Microsoft sign-in address. The address comes from the service, but
+        // the person is sent there with a code in the clipboard, so a different host is never opened.
+        public static bool IsSignInPage(string url)
+        {
+            Uri u;
+            if (string.IsNullOrEmpty(url) || !Uri.TryCreate(url, UriKind.Absolute, out u)) return false;
+            if (u.Scheme != Uri.UriSchemeHttps || !string.IsNullOrEmpty(u.UserInfo)) return false;
+            string h = u.Host.ToLowerInvariant();
+            return h == "microsoft.com" || h.EndsWith(".microsoft.com", StringComparison.Ordinal) || h == "microsoftonline.com" || h.EndsWith(".microsoftonline.com", StringComparison.Ordinal);
+        }
+
         static Uri Parse(string url)
         {
             Uri u;
