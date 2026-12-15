@@ -130,7 +130,8 @@ jobs:
 
   winget:
     needs: build
-    if: github.event_name == 'release' && !github.event.release.prerelease
+    # Submitting to winget is off unless the repository variable WINGET_SUBMIT is true (Settings > Secrets and variables > Actions > Variables).
+    if: github.event_name == 'release' && !github.event.release.prerelease && vars.WINGET_SUBMIT == 'true'
     runs-on: windows-latest
     permissions:
       contents: read
