@@ -189,6 +189,7 @@ namespace LogVice
             if (palette != null && palette.IsOpen) palette.Dismiss();
             string from = CurrentPlace();
             SaveActiveState();
+            KeepSplit();
             BeginRedraw();
             SuspendLayout();
             try
@@ -221,6 +222,7 @@ namespace LogVice
                 }
                 UpdateNav();
             }
+            RestoreSplit();
             start.TryShown = !newLayout && LayoutChoice.CanSwitch(layoutPolicy);
             ApplyShellTheme();
             SyncShell();
@@ -312,8 +314,28 @@ namespace LogVice
             if (p.View != null) p.View.Visible = false;
         }
 
+        // The height of the detail pane of the log list, kept while a page hides the list so it comes back as it was.
+        int keepDetail;
+
+        void KeepSplit()
+        {
+            if (split.Visible && !split.Panel2Collapsed && split.Panel2.Height > Dpi.S(40)) keepDetail = split.Panel2.Height;
+        }
+
+        void RestoreSplit()
+        {
+            if (keepDetail <= 0 || !split.Visible || split.Panel2Collapsed) return;
+            try
+            {
+                int want = split.Height - keepDetail - split.SplitterWidth;
+                if (want >= split.Panel1MinSize && split.Height - want - split.SplitterWidth >= split.Panel2MinSize && want != split.SplitterDistance) split.SplitterDistance = want;
+            }
+            catch (Exception) { }
+        }
+
         void HideLogStack()
         {
+            KeepSplit();
             content.Visible = false;
             chipRow.Visible = false;
             filterBar.Visible = false;
@@ -374,6 +396,7 @@ namespace LogVice
                 }
             }
             finally { ResumeLayout(true); }
+            if (page == null && id != ShellPlaces.Browse) RestoreSplit();
             if (page != null)
             {
                 IShellPage p = page;
