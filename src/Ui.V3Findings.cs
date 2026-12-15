@@ -118,6 +118,8 @@ namespace LogVice
         {
             if (fdPanel == null || fdInPage) return;
             fdInPage = true;
+            // Its place among the children of content now, which is where it goes back to.
+            fdIndex = content.Controls.GetChildIndex(fdPanel);
             fdPanel.PageMode = true;
             content.Controls.Remove(fdPanel);
             fdPanel.Dock = DockStyle.Fill;

@@ -41,6 +41,8 @@ namespace LogVice
         protected readonly FlatButton bClose = new FlatButton("Close", Glyph.None);
         // Embedded in a page of the main window (new layout): Close and Esc ask the page to leave instead.
         bool embedded, ending;
+        // The buttons Footer added beside Close.
+        int footerButtons;
         public event EventHandler LeaveRequested;
 
         public PageForm(string title, Theme t)
@@ -102,9 +104,8 @@ namespace LogVice
             FormBorderStyle = FormBorderStyle.None;
             Dock = DockStyle.Fill;
             bClose.Visible = false;
-            bool other = false;
-            foreach (Control c in footer.Controls) if (c.Visible) other = true;
-            footer.Visible = other;
+            // Visible says false for every child until the form shows, so the buttons Footer made are counted instead.
+            footer.Visible = footerButtons > 0;
             host.Controls.Add(this);
             Show();
         }
@@ -195,6 +196,7 @@ namespace LogVice
             footer.Controls.Add(b);
             gap.BringToFront();
             b.BringToFront();
+            footerButtons++;
             return b;
         }
 

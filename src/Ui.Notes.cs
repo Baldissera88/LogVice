@@ -382,6 +382,18 @@ namespace LogVice
             get { return h2 ?? (h2 = new Font(Fonts.UiSemibold.FontFamily, 10.5f, Fonts.UiSemibold.Style)); }
         }
 
+        // The heading fonts are this view's own; What's new makes one view for each version.
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+            {
+                if (h1 != null) { h1.Dispose(); h1 = null; }
+                if (h2 != null) { h2.Dispose(); h2 = null; }
+                widths.Clear();
+            }
+            base.Dispose(disposing);
+        }
+
         int TextWidth(string s, Font f)
         {
             Dictionary<string, int> d;
@@ -487,37 +499,59 @@ namespace LogVice
                 int t = r.Url != null ? 2 : tone;
                 foreach (Match m in RxToken.Matches(r.Text ?? ""))
                 {
-                    string tok = m.Value;
-                    if (char.IsWhiteSpace(tok[0])) { space = true; continue; }
-                    int tw = TextWidth(tok, f);
-                    int gap = space && x > x0 ? TextWidth(" ", f) : 0;
-                    space = false;
-                    if (x + gap + tw > x0 + width && x > x0)
+                    if (char.IsWhiteSpace(m.Value[0])) { space = true; continue; }
+                    // A word wider than the line (a long path or address) is broken where it must, so no part is cut off.
+                    List<string> parts;
+                    if (TextWidth(m.Value, f) > width) parts = BreakWord(m.Value, width, delegate (string part) { return TextWidth(part, f); });
+                    else parts = new List<string> { m.Value };
+                    for (int k = 0; k < parts.Count; k++)
                     {
-                        y += line;
-                        x = x0;
-                        gap = 0;
-                        cur = null;
+                        string tok = parts[k];
+                        int tw = TextWidth(tok, f);
+                        int gap = space && x > x0 ? TextWidth(" ", f) : 0;
+                        space = false;
+                        if ((k > 0 || x + gap + tw > x0 + width) && x > x0)
+                        {
+                            y += line;
+                            x = x0;
+                            gap = 0;
+                            cur = null;
+                        }
+                        if (cur != null && gap > 0 && cur.Font == f && cur.Tone == t && cur.Url == r.Url)
+                        {
+                            cur.Text += " " + tok;
+                            cur.Bounds.Width += gap + tw;
+                        }
+                        else
+                        {
+                            cur = new Piece();
+                            cur.Text = tok;
+                            cur.Font = f;
+                            cur.Tone = t;
+                            cur.Url = r.Url;
+                            cur.Bounds = new Rectangle(x + gap, y, tw + 1, line);
+                            pieces.Add(cur);
+                        }
+                        x += gap + tw;
                     }
-                    if (cur != null && gap > 0 && cur.Font == f && cur.Tone == t && cur.Url == r.Url)
-                    {
-                        cur.Text += " " + tok;
-                        cur.Bounds.Width += gap + tw;
-                    }
-                    else
-                    {
-                        cur = new Piece();
-                        cur.Text = tok;
-                        cur.Font = f;
-                        cur.Tone = t;
-                        cur.Url = r.Url;
-                        cur.Bounds = new Rectangle(x + gap, y, tw + 1, line);
-                        pieces.Add(cur);
-                    }
-                    x += gap + tw;
                 }
             }
             return y + line;
+        }
+
+        // Breaks a word that is wider than width into parts that each fit, at least one character each.
+        public static List<string> BreakWord(string word, int width, Func<string, int> measure)
+        {
+            List<string> parts = new List<string>();
+            int start = 0;
+            while (start < word.Length)
+            {
+                int len = 1;
+                while (start + len < word.Length && measure(word.Substring(start, len + 1)) <= width) len++;
+                parts.Add(word.Substring(start, len));
+                start += len;
+            }
+            return parts;
         }
 
         protected override void OnResize(EventArgs e)

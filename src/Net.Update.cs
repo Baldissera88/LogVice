@@ -764,9 +764,13 @@ namespace LogVice
             return a.ToString();
         }
 
-        static string Quote(string s)
+        // A quoted argument. Backslashes at the end are doubled, so that "D:\\" reads as D:\ and not as an escaped quote.
+        public static string Quote(string s)
         {
-            return "\"" + s.Replace("\"", "") + "\"";
+            string v = (s ?? "").Replace("\"", "");
+            int tail = 0;
+            while (tail < v.Length && v[v.Length - 1 - tail] == '\\') tail++;
+            return "\"" + v + new string('\\', tail) + "\"";
         }
 
         // A folder without its last backslash, but a drive root stays "C:\", which "C:" would not mean.
@@ -794,14 +798,14 @@ namespace LogVice
             catch (Exception)
             {
                 if (!msi) throw;
-                // Without the helper nothing holds the file while msiexec runs, so it is at least checked again first.
+                // Without the helper nothing holds the file while msiexec runs, so it is at least checked again first. Without the
+                // helper there is no update window either, so Windows Installer shows its own progress (/passive), not nothing.
                 using (FileStream held = OpenChecked(file, hash)) { }
                 System.Diagnostics.ProcessStartInfo inst = new System.Diagnostics.ProcessStartInfo(
                     Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "msiexec.exe"),
-                    "/i " + Quote(file) + " /qn /norestart");
+                    "/i " + Quote(file) + " /passive /norestart");
                 inst.UseShellExecute = true;
                 inst.Verb = "runas";
-                inst.WindowStyle = System.Diagnostics.ProcessWindowStyle.Hidden;
                 return System.Diagnostics.Process.Start(inst);
             }
         }
@@ -880,6 +884,8 @@ namespace LogVice
         public Func<string> Close, Install;
         public Func<string> StartAgain;
         public Action OpenReleasePage;
+        // Forgets the version the install was started for, so that the next start does not say it was installed.
+        public Action ForgetExpected;
 
         public UpdateJob(string[] args)
         {
@@ -900,6 +906,7 @@ namespace LogVice
             Install = delegate { return Msi ? InstallMsi() : ReplaceExe(); };
             StartAgain = StartLogVice;
             OpenReleasePage = delegate { try { System.Diagnostics.Process.Start(Updates.ReleasesUrl); } catch (Exception) { } };
+            ForgetExpected = delegate { Settings.Remove(Updates.ExpectedPref); };
         }
 
         // Where Windows Installer writes its log.
@@ -924,6 +931,8 @@ namespace LogVice
                 if (c == UpdateChoice.ReleasePage) OpenReleasePage();
                 break;
             }
+            // The person was told already: the old version that starts now must not say again that the update did not work.
+            if (problem != null) try { ForgetExpected(); } catch (Exception) { }
             ui.Step(UpdateStep.Starting, UpdateSteps.Text(UpdateStep.Starting, Version, Msi));
             string again = null;
             try { again = StartAgain(); }
@@ -951,7 +960,7 @@ namespace LogVice
         string StartLogVice()
         {
             StringBuilder a = new StringBuilder();
-            foreach (string p in Reopen) if (!string.IsNullOrEmpty(p)) a.Append(" \"").Append(p).Append('"');
+            foreach (string p in Reopen) if (!string.IsNullOrEmpty(p)) a.Append(' ').Append(Updates.Quote(p));
             System.Diagnostics.ProcessStartInfo start = new System.Diagnostics.ProcessStartInfo(Target, a.ToString().Trim());
             start.UseShellExecute = false;
             start.WorkingDirectory = Path.GetDirectoryName(Target);
@@ -1012,7 +1021,7 @@ namespace LogVice
             {
                 System.Diagnostics.ProcessStartInfo psi = new System.Diagnostics.ProcessStartInfo(
                     Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "msiexec.exe"),
-                    "/i \"" + File + "\" /qn /norestart /l*v \"" + log + "\"");
+                    "/i " + Updates.Quote(File) + " /qn /norestart /l*v " + Updates.Quote(log));
                 psi.UseShellExecute = true;
                 psi.Verb = "runas";
                 psi.WindowStyle = System.Diagnostics.ProcessWindowStyle.Hidden;

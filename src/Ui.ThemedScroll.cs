@@ -202,7 +202,7 @@ namespace LogVice
         {
             HandledMouseEventArgs h = e as HandledMouseEventArgs;
             if (h != null) h.Handled = true;
-            MoveTo(source.ScrollPos - e.Delta / 120 * Dpi.S(80));
+            MoveTo(source.ScrollPos - ScrollMath.Wheel(e.Delta, Dpi.S(80)));
         }
 
         protected override void Dispose(bool disposing)

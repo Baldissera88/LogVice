@@ -283,6 +283,8 @@ namespace LogVice
         UpdateNote updateNote;
         UpdateInfo pendingUpdate;
         bool installingUpdate;
+        // Set by the worker before it closes the update window when the helper took over, so it is never read too early.
+        volatile bool updateHandedOff;
         System.Windows.Forms.Timer updateTimer;
 
         // What stops an update check here. Runs on any thread.
@@ -382,19 +384,19 @@ namespace LogVice
             if (why != null) { UpdateWaits(r, why); return; }
             installingUpdate = true;
             string[] reopen = Updates.ReopenArgs(OpenPaths());
-            bool handedOff = false;
+            updateHandedOff = false;
             // The update window of LogVice itself shows the download and the check. The helper that closes LogVice, installs and
             // starts it again shows the same window, so that it looks like one.
             using (UpdaterForm f = new UpdaterForm(r.Latest, theme, true))
             {
                 f.Shown += delegate
                 {
-                    System.Threading.ThreadPool.QueueUserWorkItem(delegate { handedOff = RunUpdate(r, msi, reopen, f); });
+                    System.Threading.ThreadPool.QueueUserWorkItem(delegate { RunUpdate(r, msi, reopen, f); });
                 };
                 f.ShowDialog(this);
             }
             installingUpdate = false;
-            if (handedOff)
+            if (updateHandedOff)
             {
                 Updates.HandedOff = true;
                 Hide();
@@ -417,8 +419,8 @@ namespace LogVice
         }
 
         // On a worker thread: downloads and checks, with Retry and the release page when it fails, then starts the helper and waits
-        // until the helper's window is up. True when the helper took over.
-        bool RunUpdate(UpdateInfo r, bool msi, string[] reopen, UpdaterForm f)
+        // until the helper's window is up. Sets updateHandedOff when the helper took over, before the window is closed.
+        void RunUpdate(UpdateInfo r, bool msi, string[] reopen, UpdaterForm f)
         {
             while (true)
             {
@@ -433,13 +435,15 @@ namespace LogVice
                         f.Step(step, text);
                         SafeInvoke(delegate { if (updateNote != null) updateNote.Say(step == UpdateStep.Downloading ? "Downloading LogVice " + r.Latest + "\u2026" + (pct > 0 ? " " + pct + " %" : "") : "Checking LogVice " + r.Latest + "\u2026", null); });
                     }, delegate { return f.Cancelled; }, out hash);
+                    // Closed during the check: nothing is installed. After this the window cannot be closed until the helper is up.
+                    if (!f.Lock()) throw new OperationCanceledException();
                     f.Step(UpdateStep.Closing, UpdateSteps.Text(UpdateStep.Closing, r.Latest, msi));
                     SafeInvoke(delegate { if (updateNote != null) updateNote.Say("Installing LogVice " + r.Latest + "\u2026", null); });
                     Settings.Set(Updates.ExpectedPref, r.Latest);
                     Telemetry.Exit();
                     helper = Updates.Launch(file, hash, reopen);
                 }
-                catch (OperationCanceledException) { f.Finish(); return false; }
+                catch (OperationCanceledException) { f.Finish(); return; }
                 catch (Exception ex) { err = ex.Message; }
                 if (err == null)
                 {
@@ -450,15 +454,18 @@ namespace LogVice
                         catch (Exception) { break; }
                         System.Threading.Thread.Sleep(100);
                     }
+                    if (helper != null) helper.Dispose();
+                    updateHandedOff = true;
                     f.Finish();
-                    return true;
+                    return;
                 }
                 Settings.Remove(Updates.ExpectedPref);
+                f.Unlock();
                 UpdateChoice c = f.Failed("LogVice " + r.Latest + " could not be installed automatically.\r\n\r\n" + err, null);
                 if (c == UpdateChoice.Retry) continue;
                 if (c == UpdateChoice.ReleasePage) SafeInvoke(delegate { UpdatesUi.OpenUrl(r.Url); });
                 f.Finish();
-                return false;
+                return;
             }
         }
 

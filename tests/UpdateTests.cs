@@ -224,7 +224,7 @@ namespace LogVice.Tests
             Check(UpdateJob.ExitProblem(1618, null).StartsWith("Another installation is running.", StringComparison.Ordinal), "another installation running is said in words");
 
             string args = Updates.HelperArgs(@"C:\Users\Alex\AppData\Local\LogVice\Updates\LogVice-update-2.3.0\LogVice.msi", new string('B', 64), @"C:\Program Files\LogVice\LogVice.exe", 77, new string[] { @"C:\Logs\", @"D:\", "evt:Application" });
-            Check(args == "--apply-update msi:" + new string('b', 64) + " \"C:\\Users\\Alex\\AppData\\Local\\LogVice\\Updates\\LogVice-update-2.3.0\\LogVice.msi\" \"C:\\Program Files\\LogVice\\LogVice.exe\" 77 \"C:\\Logs\" \"D:\\\" \"evt:Application\"", "the helper arguments keep their form: kind and hash, file, program, process, logs");
+            Check(args == "--apply-update msi:" + new string('b', 64) + " \"C:\\Users\\Alex\\AppData\\Local\\LogVice\\Updates\\LogVice-update-2.3.0\\LogVice.msi\" \"C:\\Program Files\\LogVice\\LogVice.exe\" 77 \"C:\\Logs\" \"D:\\\\\" \"evt:Application\"", "the helper arguments keep their form: kind and hash, file, program, process, logs");
             string[] re = Updates.ReopenArgs(new string[] { @"C:\Logs\a.log", "", "evt:System", @"\\CONTOSO-LT0417\C$\Windows\CCM\Logs\x.log", "-odd.log" });
             Check(re.Length == 4 && re[0] == @"C:\Logs\a.log" && re[1] == "evt:System" && re[2].StartsWith("\\\\CONTOSO-LT0417") && Path.IsPathRooted(re[3]) && !re[3].StartsWith("-", StringComparison.Ordinal), "the logs to open again keep their path, and one that would read as a switch gets its folder");
             Check(Updates.FolderVersion(file) == "9.9.9" && Updates.FolderVersion(@"C:\x\other\LogVice.msi") == null, "the version of an update is read from its folder");

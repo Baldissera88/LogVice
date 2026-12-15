@@ -32,5 +32,12 @@ namespace LogVice
             if (thumbStart > room) thumbStart = room;
             return (int)Math.Round((double)range * thumbStart / room);
         }
+
+        // How far a turn of the wheel moves the content: step for each notch of 120. A touchpad or a fine wheel sends less
+        // than a notch at a time, which still moves the content a little.
+        public static int Wheel(int delta, int step)
+        {
+            return (int)((long)delta * step / 120);
+        }
     }
 }

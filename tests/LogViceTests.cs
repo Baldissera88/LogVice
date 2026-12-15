@@ -74,6 +74,7 @@ namespace LogVice.Tests
             SettingsReset();
             UpdateGateTests();
             UpdateTests();
+            Review30Tests();
             FeedbackLinks();
             FeedbackMail();
             GridWidths();

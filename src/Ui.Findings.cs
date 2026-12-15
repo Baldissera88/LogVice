@@ -640,7 +640,6 @@ namespace LogVice
             fdWidthSaved = Settings.Get("FindingsWidth") != null;
             fdPanel.Width = Settings.GetInt("FindingsWidth", Dpi.S(380), Dpi.S(240), Dpi.S(900));
             content.Controls.Add(fdPanel);
-            fdIndex = content.Controls.GetChildIndex(fdPanel);
             fdPanel.CloseRequested += delegate { CloseFindings(); };
             fdPanel.ShowRows += delegate (Finding f) { LeaveFindingsPage(); FindingShowRows(f); };
             fdPanel.GoFirst += delegate (Finding f) { LeaveFindingsPage(); FindingGoFirst(f, true); };
@@ -648,6 +647,12 @@ namespace LogVice
             {
                 fdPanel.SetActive(f.Rule.Id);
                 if (!fdInPage) FindingGoFirst(f, false);
+                else
+                {
+                    // On the Findings page the chosen card is what Back comes back to.
+                    FindingsPage page = activePage as FindingsPage;
+                    if (page != null) page.SetRule(f.Rule.Id);
+                }
             };
             fdPanel.WidthWanted += delegate (int w) { SetFindingsWidth(w); };
             fdPanel.WidthSettled += delegate { fdWidthSaved = true; Settings.Set("FindingsWidth", fdPanel.Width.ToString(CultureInfo.InvariantCulture)); };

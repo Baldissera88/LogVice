@@ -41,7 +41,32 @@ namespace LogVice
         UpdateChoice choice = UpdateChoice.Close;
         bool done, failed;
         string logPath;
-        public volatile bool Cancelled;
+        // Cancelled and Lock are read and set together under this lock, so a close and the start of the install never cross.
+        readonly object gate = new object();
+        bool cancelled, locked;
+
+        // True when the window was closed while it could still stop the update.
+        public bool Cancelled
+        {
+            get { lock (gate) return cancelled; }
+        }
+
+        // From now on the window cannot stop the update (the helper is about to take over). False when it was stopped already.
+        public bool Lock()
+        {
+            lock (gate)
+            {
+                if (cancelled) return false;
+                locked = true;
+                return true;
+            }
+        }
+
+        // The update did not start: the window can stop a Retry again.
+        public void Unlock()
+        {
+            lock (gate) locked = false;
+        }
 
         public UpdaterForm(string version) : this(version, Theme.Chosen(), false)
         {
@@ -135,10 +160,21 @@ namespace LogVice
             FormClosing += delegate (object s, FormClosingEventArgs e)
             {
                 if (done || e.CloseReason != CloseReason.UserClosing) return;
-                if (failed) { Answer(UpdateChoice.Close); return; }
-                if (canCancel) Cancelled = true;
-                else e.Cancel = true;
+                if (failed)
+                {
+                    // The helper still has to start LogVice again before its window goes.
+                    Answer(UpdateChoice.Close, false);
+                    if (!canCancel) e.Cancel = true;
+                    return;
+                }
+                lock (gate)
+                {
+                    if (canCancel && !locked) cancelled = true;
+                    else e.Cancel = true;
+                }
             };
+            // A worker that waits for an answer is never left waiting on a window that has gone.
+            FormClosed += delegate { answered.Set(); };
             HandleCreated += delegate { NativeMethods.StyleWindow(Handle, theme); };
         }
 
@@ -149,7 +185,7 @@ namespace LogVice
             b.AutoWidth();
             b.Width = Math.Max(b.Width + Dpi.S(8), Dpi.S(88));
             b.Dock = DockStyle.Right;
-            b.Click += delegate { Answer(c); };
+            b.Click += delegate { Answer(c, true); };
             b.ApplyTheme(theme);
             Panel gap = new Panel();
             gap.Width = Dpi.S(8);
@@ -159,15 +195,18 @@ namespace LogVice
             return b;
         }
 
-        void Answer(UpdateChoice c)
+        // close: the window of LogVice itself closes after Close or Release page; false when it is closing already. The helper's
+        // window stays until Finish, after LogVice has been started again.
+        void Answer(UpdateChoice c, bool close)
         {
             if (!failed) return;
             choice = c;
             failed = false;
-            if (c == UpdateChoice.Retry) Working();
+            // The helper goes on after any answer (it starts LogVice again), so it shows that it works again.
+            if (c == UpdateChoice.Retry || !canCancel) Working();
             else done = true;
             answered.Set();
-            if (c != UpdateChoice.Retry && canCancel) Close();
+            if (close && c != UpdateChoice.Retry && canCancel) Close();
         }
 
         void Working()
@@ -227,7 +266,8 @@ namespace LogVice
         public UpdateChoice Failed(string message, string log)
         {
             answered.Reset();
-            Ui(delegate { ShowProblem(message, log); }, true);
+            choice = UpdateChoice.Close;
+            if (!Ui(delegate { ShowProblem(message, log); }, true)) return UpdateChoice.Close;
             answered.WaitOne();
             return choice;
         }
@@ -241,15 +281,17 @@ namespace LogVice
             }, false);
         }
 
-        void Ui(MethodInvoker a, bool wait)
+        // False when the window has gone and nothing was shown.
+        bool Ui(MethodInvoker a, bool wait)
         {
-            if (IsDisposed || !IsHandleCreated) return;
+            if (IsDisposed || !IsHandleCreated) return false;
             try
             {
                 if (wait) Invoke(a);
                 else BeginInvoke(a);
+                return true;
             }
-            catch (InvalidOperationException) { }
+            catch (InvalidOperationException) { return false; }
         }
     }
 }
