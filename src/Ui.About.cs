@@ -121,9 +121,24 @@ namespace LogVice
             new string[] { "Ctrl+C", "Copy the selected rows" },
             new string[] { "Ctrl+A", "Select all rows" },
             new string[] { "Ctrl+,", "Settings" },
+            new string[] { "Ctrl+K or Ctrl+P", "The command palette: find a log, an action, a view, a recent file or a setting by typing" },
             new string[] { "F1", "The Help menu" },
             new string[] { "Esc", "Clear the find box, show all times again after a time range was chosen in the error timeline, leave the start page, or go back from Settings or Browse logs" }
         };
+
+        // The shortcuts of the layout in use. The new layout has places on Alt+1 to Alt+6 and folds the sidebar on Ctrl+B.
+        public static string[][] ShortcutsFor(bool newLayout)
+        {
+            if (!newLayout) return Shortcuts;
+            List<string[]> list = new List<string[]>();
+            foreach (string[] row in Shortcuts)
+            {
+                if (row[0] == "Alt+Home") list.Add(new string[] { "Alt+1 to Alt+6", "Go to Home, Logs, Findings, Views, Browse and Recent. Alt+Home goes to Home" });
+                else if (row[0] == "Ctrl+B") list.Add(new string[] { "Ctrl+B", "Fold or unfold the sidebar" });
+                else list.Add(row);
+            }
+            return list.ToArray();
+        }
 
         // Every way to start LogVice. Options for screenshots are at the end.
         public static readonly string[][] CommandLine =
@@ -142,16 +157,20 @@ namespace LogVice
             new string[] { "--watch", "Open the logs, turn Live on and start watching them with the LogVice window minimised. New errors show a Windows notification. The icon in the notification area shows LogVice again" },
             new string[] { "--demo", "Open made-up ConfigMgr, Intune and agent logs of CONTOSO-LT0417, merged by time. Nothing on this PC is read" },
             new string[] { "--theme <name>", "Use this theme for this run only: Light, Dark, Vice, Terminal, Amber or Synthwave. System follows Windows" },
+            new string[] { "--layout new|classic", "Use this layout for this run only. A policy that fixes the layout wins over it" },
+            new string[] { "--fold", "With the new layout: start with the sidebar folded" },
             new string[] { "--timing", "Write how long each step of the start took to %TEMP%\\LogVice-start.txt, to find out why LogVice starts slowly" },
             new string[] { "Example", "LogVice.exe \"C:\\ProgramData\\Microsoft\\IntuneManagementExtension\\Logs\\AppWorkload.log\" --time \"2026-11-24 21:21:57\" --find \"Contoso Timesheet\" --theme vice" },
             new string[] { "--shot <file.png> [--size WxH]", "Save a picture of the window and exit. Nothing is saved in this run" },
-            new string[] { "--page <name> [--select <text>]", "With --shot: show a page: welcome, about, shortcuts, commandline, ticket, history, collect, bookmarks, findings, findings-rows, views, views-manage, views-edit, timeline-drag, watch, signin or settings-names. --select picks a row by its text" }
+            new string[] { "--page <name> [--select <text>]", "With --shot: show a page: welcome, about, shortcuts, commandline, ticket, history, collect, bookmarks, findings, findings-rows, views, views-manage, views-edit, timeline-drag, watch, signin, palette or settings-names. With the new layout also home, logs, browse, recent and settings. --select picks a row by its text" }
         };
     }
 
     // About LogVice, Keyboard shortcuts and Command line: pages with cards, opened from the Help menu.
     public sealed class AboutForm : PageForm
     {
+        // Set by the main window: whether the shortcuts page lists the keys of the new layout.
+        public static bool LayoutKeys;
         public const string AboutPart = "about", ShortcutsPart = "shortcuts", CommandLinePart = "commandline";
         public event Action<UpdateInfo> InstallRequested;
         public event EventHandler WhatsNewRequested, EasterEgg;
@@ -181,7 +200,7 @@ namespace LogVice
             else if (part == ShortcutsPart)
             {
                 Add(new SectionTitle("Keyboard shortcuts"));
-                Add(new KeyTable(false, HelpTexts.Shortcuts));
+                Add(new KeyTable(false, HelpTexts.ShortcutsFor(LayoutKeys)));
             }
             else BuildAbout();
             if (part == ShortcutsPart) return;

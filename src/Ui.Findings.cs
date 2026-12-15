@@ -316,9 +316,38 @@ namespace LogVice
             HookWheel(note);
         }
 
+        bool pageMode;
+
+        // On the Findings page of the new layout: no grip, no close button, no header and no card; the column is centred.
+        public bool PageMode
+        {
+            get { return pageMode; }
+            set
+            {
+                if (pageMode == value) return;
+                pageMode = value;
+                grip.Visible = !value;
+                bClose.Visible = !value;
+                ApplyTheme(theme);
+                PerformLayout();
+                Relayout();
+                Invalidate();
+            }
+        }
+
+        public string ActiveRule
+        {
+            get { return active; }
+        }
+
+        int GripWidth
+        {
+            get { return pageMode ? 0 : grip.Width; }
+        }
+
         public int HeaderHeight
         {
-            get { return Dpi.S(58); }
+            get { return pageMode ? 0 : Dpi.S(58); }
         }
 
         public IList<FindingCard> Cards
@@ -329,8 +358,8 @@ namespace LogVice
         public override void ApplyTheme(Theme t)
         {
             base.ApplyTheme(t);
-            BackColor = t.Card;
-            scroll.BackColor = col.BackColor = t.Card;
+            BackColor = pageMode ? t.Bg : t.Card;
+            scroll.BackColor = col.BackColor = pageMode ? t.Bg : t.Card;
             bClose.ApplyTheme(t);
             grip.ApplyTheme(t);
             note.ApplyTheme(t);
@@ -450,13 +479,14 @@ namespace LogVice
             base.OnLayout(levent);
             if (scroll == null || bClose == null) return;
             bClose.Location = new Point(Width - Dpi.S(10) - bClose.Width, Dpi.S(10));
-            scroll.SetBounds(grip.Width, HeaderHeight, Math.Max(0, Width - grip.Width - Dpi.S(4)), Math.Max(0, Height - HeaderHeight - Dpi.S(6)));
+            scroll.SetBounds(GripWidth, HeaderHeight, Math.Max(0, Width - GripWidth - (pageMode ? 0 : Dpi.S(4))), Math.Max(0, Height - HeaderHeight - (pageMode ? 0 : Dpi.S(6))));
         }
 
         void Relayout()
         {
             int pad = Dpi.S(8);
             int w = Math.Max(Dpi.S(160), scroll.Width - pad * 2);
+            if (pageMode) w = Math.Min(w, Dpi.S(760));
             int y = Dpi.S(2);
             int need = Dpi.S(12);
             if (note.Visible) need += note.Measure(w) + Dpi.S(4);
@@ -477,7 +507,12 @@ namespace LogVice
                 y += h + Dpi.S(8);
             }
             col.ResumeLayout(true);
-            col.SetBounds(pad, scroll.AutoScrollPosition.Y, w, y + Dpi.S(8));
+            int colX = pad;
+            if (pageMode)
+            {
+                colX = Math.Max(pad, (scroll.ClientSize.Width - w) / 2);
+            }
+            col.SetBounds(colX, scroll.AutoScrollPosition.Y, w, y + Dpi.S(8));
             foreach (FindingCard c in cards) c.Invalidate();
         }
 
@@ -491,6 +526,7 @@ namespace LogVice
         {
             Graphics g = e.Graphics;
             g.Clear(Parent != null ? Parent.BackColor : theme.Bg);
+            if (pageMode) return;
             RectangleF r = new RectangleF(grip.Width, 0, Width - grip.Width - 1, Height - 1);
             Draw.Fill(g, r, Dpi.F(7), theme.Card);
             Draw.Stroke(g, r, Dpi.F(7), theme.Divider, 1f);
@@ -603,10 +639,15 @@ namespace LogVice
             fdWidthSaved = Settings.Get("FindingsWidth") != null;
             fdPanel.Width = Settings.GetInt("FindingsWidth", Dpi.S(380), Dpi.S(240), Dpi.S(900));
             content.Controls.Add(fdPanel);
+            fdIndex = content.Controls.GetChildIndex(fdPanel);
             fdPanel.CloseRequested += delegate { CloseFindings(); };
-            fdPanel.ShowRows += delegate (Finding f) { FindingShowRows(f); };
-            fdPanel.GoFirst += delegate (Finding f) { FindingGoFirst(f, true); };
-            fdPanel.Chosen += delegate (Finding f) { fdPanel.SetActive(f.Rule.Id); FindingGoFirst(f, false); };
+            fdPanel.ShowRows += delegate (Finding f) { LeaveFindingsPage(); FindingShowRows(f); };
+            fdPanel.GoFirst += delegate (Finding f) { LeaveFindingsPage(); FindingGoFirst(f, true); };
+            fdPanel.Chosen += delegate (Finding f)
+            {
+                fdPanel.SetActive(f.Rule.Id);
+                if (!fdInPage) FindingGoFirst(f, false);
+            };
             fdPanel.WidthWanted += delegate (int w) { SetFindingsWidth(w); };
             fdPanel.WidthSettled += delegate { fdWidthSaved = true; Settings.Set("FindingsWidth", fdPanel.Width.ToString(CultureInfo.InvariantCulture)); };
         }
@@ -644,7 +685,7 @@ namespace LogVice
         {
             if (fdPanel == null) return;
             bool usable = FindingsOn && cmp == null && st.Sources.Count > 0 && !loading;
-            bool show = fdOpen && usable && viewKind == ViewKind.Logs && !start.Visible;
+            bool show = fdInPage || (fdOpen && usable && viewKind == ViewKind.Logs && !start.Visible && !LogsHidden);
             if (fdPanel.Visible != show)
             {
                 fdPanel.Visible = show;
@@ -663,6 +704,11 @@ namespace LogVice
             cFindings.Invalidate();
             tips.SetToolTip(cFindings, fdResult.Any ? fdResult.Summary() + ". Click, or press F6, to show or hide them" : "No known problems found. Click, or press F6, to show the panel");
             fdPanel.SetResult(fdResult, fdBusy > 0 || loading, !FindingsOn);
+            if (newLayout)
+            {
+                SyncShell();
+                if (fdInPage && activePage != null) activePage.RefreshPage();
+            }
         }
 
         void ToggleFindings()

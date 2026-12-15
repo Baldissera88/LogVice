@@ -49,7 +49,7 @@ namespace LogVice.Tests
 
         static void MergedSettingsSearch()
         {
-            Check(SettingsCatalog.Pages.Length == 9, "Settings has nine pages with Intune names and Watch");
+            Check(SettingsCatalog.Pages.Length == 10, "Settings has ten pages with Intune names and Watch");
             Check(SettingsCatalog.Find("findings") != null && SettingsCatalog.Search("known problems").Count >= 2, "a search finds the Findings and Watch settings");
             Check(SettingsCatalog.Search("sign in").Count >= 1 && SettingsCatalog.Search("notification").Count >= 3, "a search finds the Intune names and Watch settings");
             int f6 = 0, w = 0, ctrl = 0, view = 0, watch = 0;

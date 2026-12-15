@@ -70,7 +70,8 @@ namespace LogVice
 
         void RefreshRecent()
         {
-            start.SetRecent(Program.Options.Shot != null ? new List<RecentEntry>() : Settings.RecentEntries());
+            start.SetRecent(RecentNow());
+            if (newLayout && activePage != null) activePage.RefreshPage();
         }
 
         // The buttons that do not fit in the header.
@@ -112,7 +113,13 @@ namespace LogVice
             ContextMenuStrip m = Menus.New(theme);
             Menus.Add(m, "Welcome", delegate { ShowWelcome(); });
             Menus.Add(m, "What's new", delegate { ShowAllNotes(); });
+            if (LayoutChoice.CanSwitch(layoutPolicy))
+            {
+                if (newLayout) Menus.Add(m, "Use the classic layout", delegate { SetLayoutLater(false, true); });
+                else Menus.Add(m, "Try the new layout", delegate { SetLayoutLater(true, true); });
+            }
             Menus.Separator(m);
+            Menus.Add(m, "Command palette", "Ctrl+K", delegate { TogglePalette(); });
             Menus.Add(m, "Keyboard shortcuts", delegate { ShowAbout(AboutForm.ShortcutsPart); });
             Menus.Add(m, "Command line", delegate { ShowAbout(AboutForm.CommandLinePart); });
             Menus.Separator(m);
@@ -139,6 +146,7 @@ namespace LogVice
         // Help > Welcome: the start page, also while logs are open.
         void ShowWelcome()
         {
+            if (newLayout) { ShowPlace(ShellPlaces.Home, null, true); return; }
             if (viewKind != ViewKind.Logs) ShowView(ViewKind.Logs);
             if (st.Sources.Count > 0 && !loading) { homeMode = true; ShowStart(); }
         }
@@ -160,6 +168,7 @@ namespace LogVice
         // The text under the title: what is open.
         void UpdateSubtitle()
         {
+            if (newLayout && topBar != null) topBar.SetCrumb(Breadcrumb.For(demoMode, Demo.Computer, OpenPaths(), cmp != null ? cmp.NameA : null, cmp != null ? cmp.NameB : null));
             if (cmp != null) { header.Subtitle = "Comparing " + cmp.NameA + " with " + cmp.NameB; return; }
             header.Subtitle = HeaderText.Subtitle(demoMode, Demo.Computer, OpenPaths());
         }

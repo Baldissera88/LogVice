@@ -321,10 +321,12 @@ namespace LogVice
             bForward.Enabled = history.CanForward;
             bBack.Invalidate();
             bForward.Invalidate();
+            SyncShell();
         }
 
         void NavGo(bool forward)
         {
+            if (newLayout) { ShellNavGo(forward); return; }
             if (viewKind != ViewKind.Logs) ShowView(ViewKind.Logs);
             Session now = st.Sources.Count > 0 ? Snapshot() : null;
             Session target = forward ? history.Forward(now) : history.Back(now);

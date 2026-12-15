@@ -495,6 +495,7 @@ namespace LogVice
             alertGate.Reset();
             alertEntry = shownEntry = -1;
             Check(bWatch, true);
+            SyncShell();
             try
             {
                 watchTray = new WatchTray(theme, false);
@@ -516,6 +517,7 @@ namespace LogVice
             watching = false;
             watchTick.Stop();
             Check(bWatch, false);
+            SyncShell();
             if (watchTray != null) { watchTray.Dispose(); watchTray = null; }
             if (watchForm != null && watchForm.Visible) watchForm.Hide();
             if (hiddenToTray) ShowLogViceWindow();

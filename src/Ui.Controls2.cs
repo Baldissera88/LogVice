@@ -617,7 +617,7 @@ namespace LogVice
 
         protected override void OnMouseWheel(MouseEventArgs e)
         {
-            StartPage sp = Parent as StartPage;
+            IScrollHost sp = Parent as IScrollHost;
             if (sp != null) sp.ScrollBy(e.Delta);
             base.OnMouseWheel(e);
         }

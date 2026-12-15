@@ -275,7 +275,7 @@ namespace LogVice
         void SyncTimeline()
         {
             if (timeline == null) return;
-            bool want = timelineOn && cmp == null && viewKind == ViewKind.Logs && !start.Visible && st.Sources.Count > 0 && !loading && viewCount > 0;
+            bool want = timelineOn && cmp == null && viewKind == ViewKind.Logs && !LogsHidden && !start.Visible && st.Sources.Count > 0 && !loading && viewCount > 0;
             if (want)
             {
                 long sel = Store.NoTime;
