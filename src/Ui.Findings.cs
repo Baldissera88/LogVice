@@ -578,6 +578,7 @@ namespace LogVice
         FindingLine fdLine;
         FluentButton bFdFilter;
         FindingScanner fdScan;
+        readonly FindingAlerts fdAlerts = new FindingAlerts();
         FindingsResult fdResult = FindingsResult.None;
         bool fdOpen, fdWidthSaved;
         int fdBusy;
@@ -691,6 +692,7 @@ namespace LogVice
         void FindingsStart()
         {
             FindingsClear();
+            fdAlerts.Reset();
             if (!FindingsOn || cmp != null || st.Count == 0 || st.Sources.Count == 0) return;
             fdScan = new FindingScanner(st);
             RunFindings();
@@ -706,6 +708,13 @@ namespace LogVice
             ClearFindingFilter();
             if (fdPanel != null) SyncFindings();
             if (fdLine != null && fdLine.Visible) { fdLine.Visible = false; FitDetail(); }
+        }
+
+        // A new problem while watching is an alert in the Watch window.
+        void FindingsAlert(FindingsResult r)
+        {
+            foreach (string title in fdAlerts.Next(r))
+                if (Opts().Findings) WatchAlerts.Raise(WatchKinds.Finding, title);
         }
 
         void FindingsAppended()
@@ -737,6 +746,7 @@ namespace LogVice
         {
             bool changed = r.Version != fdResult.Version || !ReferenceEquals(r.Items, fdResult.Items);
             fdResult = r;
+            FindingsAlert(r);
             if (fdFilterId != null)
             {
                 Finding f = r.Find(fdFilterId);

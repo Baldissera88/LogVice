@@ -644,6 +644,7 @@ namespace LogVice
         void BuildWatch(List<Control> l)
         {
             l.Add(Bind("watcherrors", new SettingRow(Glyph.Warning, "Alert on errors", null, Toggle("WatchErrors", true, null))));
+            l.Add(Bind("watchfindings", new SettingRow(Glyph.Search, "Alert on findings", null, Toggle("WatchFindings", true, null))));
             l.Add(Bind("watchwarnings", new SettingRow(Glyph.Warning, "Alert on warnings", null, Toggle("WatchWarnings", false, null))));
             l.Add(Bind("watchhighlights", new SettingRow(Glyph.Highlight, "Alert on highlight matches", null, Toggle("WatchHighlights", false, null))));
             l.Add(Bind("watchsound", new SettingRow(Glyph.Live, "Play a sound with an alert", null, Toggle("WatchSound", false, null))));

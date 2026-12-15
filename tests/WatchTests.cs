@@ -8,6 +8,56 @@ namespace LogVice.Tests
     // The Watch window and its alerts.
     static partial class Program
     {
+        static void WatchFindingAlerts()
+        {
+            FindingRule prob = null, warn = null;
+            foreach (FindingRule r in FindingRules.All)
+            {
+                if (prob == null && r.Severity == FindingSeverity.Problem) prob = r;
+                if (warn == null && r.Severity != FindingSeverity.Problem) warn = r;
+            }
+            Finding fp = new Finding(); fp.Rule = prob; fp.Count = 1;
+            Finding fw = new Finding(); fw.Rule = warn; fw.Count = 1;
+            List<Finding> items = new List<Finding>();
+            items.Add(fp);
+            FindingAlerts a = new FindingAlerts();
+            Check(a.Next(new FindingsResult(items, 1, 10)).Count == 0, "what the first scan holds is not new");
+            items.Add(fw);
+            Check(a.Next(new FindingsResult(items, 2, 20)).Count == 0, "a warning or a hint raises no alert");
+            FindingRule other = null;
+            foreach (FindingRule r in FindingRules.All) if (r.Severity == FindingSeverity.Problem && r != prob) { other = r; break; }
+            Finding fo = new Finding(); fo.Rule = other; fo.Count = 1;
+            items.Add(fo);
+            List<string> n = a.Next(new FindingsResult(items, 3, 30));
+            Check(n.Count == 1 && n[0] == other.Title, "a new problem raises one alert with its title");
+            Check(a.Next(new FindingsResult(items, 4, 40)).Count == 0, "the same problem raises no second alert");
+            a.Reset();
+            Check(a.Next(new FindingsResult(items, 5, 50)).Count == 0, "after new logs are read the first scan is a starting point again");
+
+            string got = null;
+            Action<string, string> old = WatchAlerts.Sink;
+            WatchAlerts.Sink = delegate (string k, string t) { got = k + ":" + t; };
+            WatchAlerts.Raise(WatchKinds.Finding, other.Title);
+            WatchAlerts.Sink = old;
+            Check(got == "finding:" + other.Title, "a finding reaches the alert sink as a finding alert");
+            MemorySettingStore s = new MemorySettingStore();
+            Check(WatchOptions.Load(s).Findings, "alerting on findings is on by default");
+            s.Set("WatchFindings", "0");
+            Check(!WatchOptions.Load(s).Findings, "alerting on findings can be turned off");
+            Check(SettingsCatalog.Find("watchfindings") != null && SettingsCatalog.Find("watchfindings").Page == SettingsCatalog.Watch, "the setting is in the Watch page");
+        }
+
+        static void MergedSettingsSearch()
+        {
+            Check(SettingsCatalog.Pages.Length == 9, "Settings has nine pages with Intune names and Watch");
+            Check(SettingsCatalog.Find("findings") != null && SettingsCatalog.Search("known problems").Count >= 2, "a search finds the Findings and Watch settings");
+            Check(SettingsCatalog.Search("sign in").Count >= 1 && SettingsCatalog.Search("notification").Count >= 3, "a search finds the Intune names and Watch settings");
+            int f6 = 0, w = 0, ctrl = 0, view = 0, watch = 0;
+            foreach (string[] r in HelpTexts.Shortcuts) { if (r[0] == "F6") f6++; if (r[0] == "Ctrl+Shift+W") w++; if (r[0].StartsWith("Ctrl+1", StringComparison.Ordinal)) ctrl++; }
+            foreach (string[] r in HelpTexts.CommandLine) { if (r[0].StartsWith("--view", StringComparison.Ordinal)) view++; if (r[0] == "--watch") watch++; }
+            Check(f6 == 1 && w == 1 && ctrl == 1 && view == 1 && watch == 1, "Help lists F6, Ctrl+1 to 9, Ctrl+Shift+W, --view and --watch once each");
+        }
+
         static void WatchAlertClasses()
         {
             WatchOptions o = new WatchOptions();

@@ -131,6 +131,8 @@ namespace LogVice.Tests
             GraphAccountFlow();
             NamesSettingsCatalog();
             WatchAlertClasses();
+            WatchFindingAlerts();
+            MergedSettingsSearch();
             WatchThrottle();
             WatchRowsAndHour();
             WatchCommandLine();

@@ -16,7 +16,7 @@ namespace LogVice
     public sealed class WatchOptions
     {
         public const int MinRows = 3, MaxRows = 20, DefaultRows = 8;
-        public bool Errors = true, Warnings, Highlights, Sound, Tray;
+        public bool Errors = true, Warnings, Highlights, Sound, Tray, Findings = true;
         public int Rows = DefaultRows;
 
         public static int ClampRows(int n)
@@ -32,6 +32,7 @@ namespace LogVice
             o.Highlights = On(s.Get("WatchHighlights"), false);
             o.Sound = On(s.Get("WatchSound"), false);
             o.Tray = On(s.Get("WatchTray"), false);
+            o.Findings = On(s.Get("WatchFindings"), true);
             int n;
             string r = s.Get("WatchRows");
             o.Rows = r != null && int.TryParse(r.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out n) ? ClampRows(n) : DefaultRows;
@@ -100,6 +101,33 @@ namespace LogVice
         {
             string what = kind == WatchKinds.Error ? "Error" : kind == WatchKinds.Warning ? "Warning" : kind == WatchKinds.Highlight ? "Highlighted row" : "Known problem";
             return string.IsNullOrEmpty(log) ? what : what + " in " + log;
+        }
+    }
+
+    // Which known problems are new. The first result after logs are read is the starting point: what it holds is not new.
+    // After that, each problem-severity finding is new once.
+    public sealed class FindingAlerts
+    {
+        readonly HashSet<string> seen = new HashSet<string>();
+        bool started;
+
+        public List<string> Next(FindingsResult r)
+        {
+            List<string> titles = new List<string>();
+            if (r == null) return titles;
+            foreach (Finding f in r.Items)
+            {
+                if (f.Rule.Severity != FindingSeverity.Problem) continue;
+                if (seen.Add(f.Rule.Id) && started) titles.Add(f.Rule.Title);
+            }
+            started = true;
+            return titles;
+        }
+
+        public void Reset()
+        {
+            seen.Clear();
+            started = false;
         }
     }
 

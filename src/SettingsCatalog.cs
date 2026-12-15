@@ -175,6 +175,8 @@ namespace LogVice
             // Watch
             D("watcherrors", Watch, "Alert on errors", "Show a Windows notification when a new error row arrives while LogVice watches.",
                 "At most one notification in 10 seconds, with the log name and the start of the message, and \"and N more\" for the ones held back. Click it to open LogVice at that row.", "notification balloon toast tray new row", "WatchErrors", "1"),
+            D("watchfindings", Watch, "Alert on findings", "Show a notification when the scan for known problems finds a new problem while LogVice watches.",
+                "Only problems count, not warnings or hints. Turn on Look for known problems under Reading for this to work.", "known problems notification balloon toast", "WatchFindings", "1"),
             D("watchwarnings", Watch, "Alert on warnings", "Also show a notification for a new warning row.", null, "notification balloon toast tray", "WatchWarnings", "0"),
             D("watchhighlights", Watch, "Alert on highlight matches", "Also show a notification when a new row matches a highlight rule.", "Rules are set under Highlights.", "notification balloon toast rule colour", "WatchHighlights", "0"),
             D("watchsound", Watch, "Play a sound with an alert", "Play the Windows notification sound when an alert is shown.", null, "audio beep ding", "WatchSound", "0"),
