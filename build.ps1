@@ -29,6 +29,7 @@ $sources = @(
     'src\Ui.Grid.cs', 'src\Ui.Browse.cs', 'src\Ui.Highlights.cs', 'src\Ui.Settings.cs', 'src\SettingsCatalog.cs', 'src\Ui.ThemePicker.cs', 'src\Feedback.cs', 'src\MailHandler.cs', 'src\Ui.Feedback.cs', 'src\Ui.Update.cs', 'src\Ui.MainForm.cs',
     'src\Ui.Lookup.cs', 'src\Ui.Notes.cs', 'src\Ui.Updater.cs', 'src\Palettes.cs', 'src\Demo.cs', 'src\Json.cs', 'src\Logs.Json.cs', 'src\Session.cs', 'src\Ticket.cs', 'src\Ui.Ticket.cs', 'src\Ui.Session.cs', 'src\Ui.Shot.cs', 'src\Ui.ShotScale.cs', 'src\Timing.cs', 'src\RecentCheck.cs', 'src\Telemetry.cs', 'src\Ui.Usage.cs', 'src\Export.cs', 'src\Ui.Export.cs', 'src\Collect.cs', 'src\Ui.Collect.cs', 'src\Bookmarks.cs', 'src\Timeline.cs', 'src\Ui.Timeline.cs', 'src\Ui.Marks.cs', 'src\Compare.cs', 'src\Ui.Compare.cs', 'src\Program.cs'
 )
+$sources += @('src\Findings.cs', 'src\Ui.Findings.cs', 'src\Views.cs', 'src\Ui.Views.cs')
 
 $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
 if (-not (Test-Path -Path $csc)) {

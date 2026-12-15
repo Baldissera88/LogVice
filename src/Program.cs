@@ -186,12 +186,14 @@ namespace LogVice
         public long Time = Store.NoTime;
         // --find <text> and --filter <text>: search from the row it landed on, or only show the rows with this text.
         public string Find, Filter;
+        // --view <name>: open a saved view.
+        public string View;
         // --errors: only errors and warnings.
         public bool Errors;
         // Options that were ignored, each with the reason. The window says so in its status bar.
         public readonly List<string> Ignored = new List<string>();
 
-        static readonly string[] WithValue = { "--shot", "--theme", "--page", "--select", "--scale", "--size", "--line", "--time", "--find", "--filter" };
+        static readonly string[] WithValue = { "--shot", "--theme", "--page", "--select", "--scale", "--size", "--line", "--time", "--find", "--filter", "--view" };
         static readonly string[] TimeFormats =
         {
             "yyyy-MM-dd HH:mm:ss.fffffff", "yyyy-MM-dd HH:mm:ss.ffffff", "yyyy-MM-dd HH:mm:ss.fffff", "yyyy-MM-dd HH:mm:ss.ffff",
@@ -245,6 +247,7 @@ namespace LogVice
                 else if (low == "--scale" && more) o.Scale = args[++i];
                 else if (low == "--find" && more) o.Find = args[++i];
                 else if (low == "--filter" && more) o.Filter = args[++i];
+                else if (low == "--view" && more) o.View = args[++i];
                 else if (low == "--size" && more)
                 {
                     string[] wh = args[++i].ToLowerInvariant().Split('x');

@@ -211,7 +211,7 @@ namespace LogVice
     }
 
     // The page shown when nothing is open and for Start: four ways to begin, the recent entries and the folders found here.
-    public sealed class StartPage : FluentControl
+    public sealed partial class StartPage : FluentControl
     {
         public const string HeadTitle = "Welcome to LogVice";
         public const string HeadDesc = "Read ConfigMgr, Intune and Windows logs. They are opened read-only and stay on this computer. How do you want to start?";
@@ -268,6 +268,7 @@ namespace LogVice
             Controls.Add(ResumeButton);
             Controls.Add(bCollect);
             Controls.Add(search);
+            InitViews();
             if (Telemetry.CanAsk) AddUsageQuestion();
         }
 
@@ -305,6 +306,7 @@ namespace LogVice
                 yield return cLook;
                 yield return ResumeButton;
                 yield return bCollect;
+                foreach (Control b in ViewButtons()) yield return b;
                 if (usage != null) foreach (Control b in usage.Buttons) yield return b;
             }
         }
@@ -466,7 +468,8 @@ namespace LogVice
             int footH = Draw.WrapHeight(Foot, Fonts.Small, cw);
             int usageH = usage != null ? usage.Measure(cw) : 0;
             int collectH = bCollect.Height + Dpi.S(14);
-            int total = headH + Dpi.S(20) + resumeH + cardsH + collectH + (usageH > 0 ? usageH + Dpi.S(20) : 0) + Dpi.S(32) + recentHead + recentBody + Dpi.S(32) + labelH + Dpi.S(8) + locBody + Dpi.S(32) + footH;
+            int viewsH = views.Measure(cw) + Dpi.S(22);
+            int total = headH + Dpi.S(20) + resumeH + cardsH + collectH + viewsH + (usageH > 0 ? usageH + Dpi.S(20) : 0) + Dpi.S(32) + recentHead + recentBody + Dpi.S(32) + labelH + Dpi.S(8) + locBody + Dpi.S(32) + footH;
             contentH = total + Dpi.S(56);
             int max = Math.Max(0, contentH - Height);
             if (scrollY > max) scrollY = max;
@@ -488,7 +491,8 @@ namespace LogVice
             }
             bCollect.AutoWidth();
             bCollect.SetBounds(x0, cy + cardsH + Dpi.S(14), Math.Min(bCollect.Width, cw), bCollect.Height);
-            y += cardsH + collectH + Dpi.S(32);
+            views.SetBounds(x0, cy + cardsH + collectH + Dpi.S(14), cw, views.Measure(cw));
+            y += cardsH + collectH + viewsH + Dpi.S(32);
             if (usageH > 0)
             {
                 usage.SetBounds(x0, y - Dpi.S(12), cw, usageH);

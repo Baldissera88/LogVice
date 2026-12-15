@@ -89,6 +89,13 @@ namespace LogVice
                     FillSave(save.DropDown);
                     continue;
                 }
+                if (b.Name == HeaderFold.Views)
+                {
+                    ToolStripMenuItem vm = Menus.Sub(m, "Views");
+                    StyleSub(vm, m);
+                    FillViews(vm.DropDown);
+                    continue;
+                }
                 ToolStripMenuItem mi = Menus.Add(m, text, delegate { button.PerformClick(); });
                 mi.Checked = b.Checked && b.Name == HeaderFold.Live;
                 mi.Enabled = b.Enabled;

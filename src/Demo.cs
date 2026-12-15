@@ -281,6 +281,7 @@ namespace LogVice
                 Cm(f, t += 0.5, c, th, 1, "    Process " + pid + " created for the command line.");
                 t += secs;
                 Cm(f, t, c, th, 1, "    Process " + pid + " terminated with exitcode: " + exitCode);
+                double ended = t;
                 Cm(f, t += 0.2, c, th, 1, "    Looking for exit code " + exitCode + " in exit codes table...");
                 if (exitCode == 0)
                 {
@@ -316,7 +317,7 @@ namespace LogVice
                 Cm("AppIntentEval.log", t + 0.3, "AppIntentEval", 4128, exitCode != 0 || detectFails ? 3 : 1, a.Id + ".3 :- Current State = " + after + ", Applicable = Applicable, ResolvedState = " + (exitCode != 0 || detectFails ? "Failed" : "Installed") + ", Wanted = Installed");
                 Cm("AppDiscovery.log", s + 0.3, "AppDiscovery", 4128, 1, "Entering ExecQueryAsync for " + a.Id + ".3");
                 Cm("AppDiscovery.log", s + 0.9, "AppDiscovery", 4128, 1, "+++ Application not discovered. [AppDT Id: " + a.Id + ", Revision: 3]");
-                Cm("AppDiscovery.log", s + secs + 1.5, "AppDiscovery", 4128, detectFails ? 3 : 1, detectFails ? "+++ Application not discovered. [AppDT Id: " + a.Id + ", Revision: 3] (0x87D00324)" : exitCode != 0 ? "+++ Application not discovered. [AppDT Id: " + a.Id + ", Revision: 3]" : "+++ Discovered application [AppDT Id: " + a.Id + ", Revision: 3]");
+                Cm("AppDiscovery.log", ended + 1.2, "AppDiscovery", 4128, detectFails ? 3 : 1, detectFails ? "+++ Application not discovered. [AppDT Id: " + a.Id + ", Revision: 3] (0x87D00324)" : exitCode != 0 ? "+++ Application not discovered. [AppDT Id: " + a.Id + ", Revision: 3]" : "+++ Discovered application [AppDT Id: " + a.Id + ", Revision: 3]");
             }
 
             void Content(App a, double s, bool retry)
@@ -465,6 +466,7 @@ namespace LogVice
                     if (steps[i] == "Enable BitLocker")
                     {
                         Cm(f, s0 + 50, "TSManager", th, 3, "Failed to enable the TPM protector on drive C: (0x80284008). The step is set to continue on error.");
+                        Cm(f, s0 + 50.5, "TSManager", th, 3, "Failed to run the action: Enable BitLocker. The TPM protector could not be enabled (Error: 80284008; Source: Windows). Continuing because the step is set to continue on error.");
                         Cm(f, s0 + 51, "TSManager", th, 1, "Continue on error is set. The task sequence goes on with the next step.");
                     }
                     Cm(f, s0 + 130, "TSManager", th, 1, "Successfully completed the action \"" + steps[i] + "\" with the exit code 0" + (steps[i] == "Enable BitLocker" ? " (continued after an error)" : ""));

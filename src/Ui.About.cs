@@ -103,6 +103,7 @@ namespace LogVice
             new string[] { "Ctrl+Shift+C", "Copy the selected rows for a ticket: plain text with the rows around a single row and the error codes in them" },
             new string[] { "Ctrl+B", "Browse logs on this computer or another one. Press it again to go back" },
             new string[] { "Ctrl+I", "Follow an item through every client log" },
+            new string[] { "Ctrl+1 to Ctrl+9", "Open the first nine saved views: the built-in views first, then yours" },
             new string[] { "F5", "Read the open files again" },
             new string[] { "Ctrl+L", "Error lookup" },
             new string[] { "Ctrl+F", "Find" },
@@ -110,6 +111,7 @@ namespace LogVice
             new string[] { "F3 / Shift+F3", "Next / previous match" },
             new string[] { "F8 / Shift+F8", "Next / previous error" },
             new string[] { "F7 / Shift+F7", "Next / previous highlighted row" },
+            new string[] { "F6", "Show or hide the Findings panel: the known problems LogVice found in the open logs" },
             new string[] { "Ctrl+G", "Go to a line of the log file" },
             new string[] { "Ctrl+F2", "Bookmark the selected rows, or remove their bookmarks" },
             new string[] { "F2 / Shift+F2", "Next / previous bookmark" },
@@ -135,12 +137,13 @@ namespace LogVice
             new string[] { "--find <text>", "Search for the text, starting from the selected row. Use --line or --time to choose the row first" },
             new string[] { "--filter <text>", "Only show rows that contain the text" },
             new string[] { "--errors", "Only show errors and warnings" },
+            new string[] { "--view \"<name>\"", "Open a saved view: its logs, filter, time limit and Live setting. File names after it replace the logs of the view" },
             new string[] { "--demo", "Open made-up ConfigMgr, Intune and agent logs of CONTOSO-LT0417, merged by time. Nothing on this PC is read" },
             new string[] { "--theme <name>", "Use this theme for this run only: Light, Dark, Vice, Terminal, Amber or Synthwave. System follows Windows" },
             new string[] { "--timing", "Write how long each step of the start took to %TEMP%\\LogVice-start.txt, to find out why LogVice starts slowly" },
             new string[] { "Example", "LogVice.exe \"C:\\ProgramData\\Microsoft\\IntuneManagementExtension\\Logs\\AppWorkload.log\" --time \"2026-11-24 21:21:57\" --find \"Contoso Timesheet\" --theme vice" },
             new string[] { "--shot <file.png> [--size WxH]", "Save a picture of the window and exit. Nothing is saved in this run" },
-            new string[] { "--page <name> [--select <text>]", "With --shot: show a page: welcome, about, shortcuts, commandline, ticket, history, collect, bookmarks or timeline-drag. --select picks a row by its text" }
+            new string[] { "--page <name> [--select <text>]", "With --shot: show a page: welcome, about, shortcuts, commandline, ticket, history, collect, bookmarks, findings, findings-rows, views, views-manage, views-edit or timeline-drag. --select picks a row by its text" }
         };
     }
 

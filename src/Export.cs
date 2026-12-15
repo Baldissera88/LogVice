@@ -20,6 +20,8 @@ namespace LogVice
         public Session State;
         // The notes of rows, by entry of the store. Null when there are none.
         public Dictionary<int, string> Notes;
+        // The findings that touch the rows. Null when there are none.
+        public List<Finding> Findings;
     }
 
     // Export rows as CSV or as one HTML report.
@@ -176,6 +178,7 @@ namespace LogVice
                 foreach (uint u in Codes.Find(st.Msg[i])) if (!codes.Contains(u)) codes.Add(u);
             }
             w.Write("</tbody>\r\n</table>\r\n");
+            w.Write(FindingsText.Html(input.Findings));
             if (codes.Count > 0)
             {
                 w.Write("<h2>Error codes in these rows</h2>\r\n<ul>\r\n");

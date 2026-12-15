@@ -103,6 +103,8 @@ namespace LogVice
         public bool BookmarkedOnly;
         // Two compared logs: the rows say which side they are from.
         public CompareResult Compare;
+        // The findings that touch the rows. Null when there are none.
+        public List<Finding> Findings;
     }
 
     public static class Ticket
@@ -263,6 +265,7 @@ namespace LogVice
             }
             if (input.Omitted > 0) sb.Append("\u2026 ").Append(input.Omitted.ToString("N0", CultureInfo.InvariantCulture)).Append(" more selected rows are not copied. The limit is ").Append(MaxRows).Append(" rows.\r\n");
 
+            sb.Append(FindingsText.Ticket(input.Findings));
             if (codes.Count > 0)
             {
                 sb.Append("\r\nError codes in these lines\r\n");

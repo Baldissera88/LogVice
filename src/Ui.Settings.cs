@@ -667,6 +667,7 @@ namespace LogVice
             tog.SetSilently(merge);
             tog.Changed += Safe.Wrap(delegate { Settings.SetBool("AutoMerge", tog.On); Changed(); });
             l.Add(Bind("automerge", new SettingRow(Glyph.Merge, "Auto-merge spanned logs", null, tog)));
+            l.Add(Bind("findings", new SettingRow(Glyph.Warning, "Look for known problems", null, Toggle("Findings", true, null))));
             if (Program.IsAdmin)
             {
                 SettingRow admin = new SettingRow(Glyph.Shield, "Administrator rights", "LogVice is running as administrator, so it can read protected logs on this computer.", null);

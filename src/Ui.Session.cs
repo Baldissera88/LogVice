@@ -46,6 +46,8 @@ namespace LogVice
         public bool Errors;
         // Set when the options were already used up, so the note is only said once.
         public string Note;
+        // The saved view that is being opened: its time limit is applied once the rows are there.
+        public SavedView View;
 
         public static Landing From(StartOptions o)
         {
@@ -340,6 +342,7 @@ namespace LogVice
         void Landed(Landing l)
         {
             List<string> notes = new List<string>();
+            ViewLanded(l.View);
             RestoreMarks(l.State);
             RefreshMarks();
             if (l.State != null && l.State.SelectedSource >= 0 && l.Line == 0 && l.Time == Store.NoTime)
@@ -474,6 +477,7 @@ namespace LogVice
             input.Omitted = omitted;
             input.BookmarkedOnly = bookmarked;
             input.Notes = NotesOf(r);
+            input.Findings = FindingsForRows(r);
             input.Computer = demoMode ? Demo.Computer : Ticket.ComputerFor(OpenPaths(), Environment.MachineName);
             input.Now = DateTime.Now;
             input.Version = Program.Version;

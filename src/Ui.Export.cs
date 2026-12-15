@@ -26,6 +26,7 @@ namespace LogVice
             input.Version = Program.Version;
             input.State = Snapshot();
             input.Notes = NotesOf(input.Rows);
+            input.Findings = FindingsForRows(input.Rows);
             return input;
         }
 

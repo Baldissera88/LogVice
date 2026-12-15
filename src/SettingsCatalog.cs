@@ -136,6 +136,8 @@ namespace LogVice
             D("automerge", Reading, "Auto-merge spanned logs", "When you open a log, also open the other parts it was split into and merge them by time.",
                 "That is X.lo_, dated copies such as AppEnforce-20261104-101500.log or CbsPersist_*.log, and every WindowsUpdate.*.etl in the folder. Up to " + LogLocations.MaxParts + " of the newest parts are added.",
                 "history merge parts lo_ rolled split", "AutoMerge", "1", "History", "1"),
+            D("findings", Reading, "Look for known problems", "After a log is read, LogVice looks for failed installs, download errors, update errors and other problems it knows.",
+                "The findings are shown in a panel next to the log list. Press F6 to show or hide it. The rows are not changed.", "findings problems errors rules msi 1603 hints", "Findings", "1"),
             D("admin", Reading, "Administrator rights", "Some logs, such as Windows Temp or a site server's logs, can only be read by an administrator.",
                 "LogVice asks when it meets one, or you can restart it as administrator here. It opens the same logs again.", "elevated restart uac"),
             D("defaultapp", Reading, "Default app for .log files", "After installing the MSI, choose LogVice for .log and .lo_ under Default apps.",

@@ -54,7 +54,7 @@ namespace LogVice
         void ShotTick()
         {
             shotWaited += shotTimer.Interval;
-            bool busy = loading || filtering || loadTok != null;
+            bool busy = loading || filtering || loadTok != null || fdBusy > 0;
             if (!shotReady)
             {
                 if (busy && shotWaited < 90000) return;
@@ -141,6 +141,8 @@ namespace LogVice
                 if (timeline.RangeForShot(0.30, 0.46, out from, out to)) LimitTime(from, to);
             }
             else if (page == "bookmarks") ShotBookmarks();
+            else if (page == "findings" || page == "findings-rows") ShotFindings(page == "findings-rows");
+            else if (page != null && page.StartsWith("views")) ShotViews(page);
             else if (page == "save-menu") SaveMenu().Show(bSave, new Point(0, bSave.Height));
             else if (page == "export-html" || page == "export-csv")
             {

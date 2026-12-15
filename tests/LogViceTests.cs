@@ -116,6 +116,12 @@ namespace LogVice.Tests
             CompareWithDemoLogs();
             CompareNames();
             TimeLimitLabels();
+            FindingRulesAndSamples();
+            FindingsInStore();
+            FindingsLimitsAndIncremental();
+            FindingsPerformance();
+            FindingsInDemoLogs();
+            ViewsAll();
 
             Console.WriteLine(failed == 0 ? "ALL TESTS PASSED" : failed + " TEST(S) FAILED");
             return failed == 0 ? 0 : 1;
