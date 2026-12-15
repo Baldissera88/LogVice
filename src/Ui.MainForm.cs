@@ -2574,7 +2574,7 @@ namespace LogVice
                 else parts.Add(n + " files merged by time");
                 if (cmp == null) parts.Add(Fmt.Size(size));
             }
-            parts.Add("LogVice " + Program.Version);
+            parts.Add("LogVice " + UpdatesUi.Have);
             return string.Join("  \u00b7  ", parts.ToArray());
         }
 

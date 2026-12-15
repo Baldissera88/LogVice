@@ -6,7 +6,8 @@ All versions of LogVice, newest first. LogVice was called Trace Lens up to versi
 
 | Version | Highlights | Upgrade |
 |---|---|---|
-| **2.2.0** (latest) | Findings that name the known problems in a log, saved views that open the right logs with one click, names next to the IDs in Intune logs, and a small Watch window that alerts you to new errors | Run the MSI, or select Install in the status bar when LogVice says a new version is out. It replaces Trace Lens and any earlier version |
+| **3.0.0** (latest) | An optional new layout with a sidebar, a top bar and a command palette (Ctrl+K), and one update window that shows each step instead of the Windows Installer window | Run the MSI, or select Install in the status bar when LogVice says a new version is out. It replaces Trace Lens and any earlier version |
+| 2.2.0 | Findings that name the known problems in a log, saved views that open the right logs with one click, names next to the IDs in Intune logs, and a small Watch window that alerts you to new errors | |
 | 2.1.0 | Compare two logs, collect the logs of a PC into one zip, an error timeline, bookmarks and notes, export to CSV or an HTML report, and anonymous usage data that is off until you turn it on | |
 | 2.0.3 | A release is offered only once its files are attached, so Install is always there | |
 | 2.0.2 | Starts at once even when the recent list has logs on computers that are off | |
@@ -28,13 +29,45 @@ All versions of LogVice, newest first. LogVice was called Trace Lens up to versi
 
 ![LogVice in the Vice theme](docs/images/main-vice.png)
 
-## Unreleased
+## LogVice 3.0.0
 
-### New layout (try it)
+15 December 2026.
 
-- An optional new layout: a sidebar with Home, Logs, Findings, Views, Browse and Recent, a top bar with Back and Forward, Open, Live, Watch and Save, and a Home page with what is open, the findings, the recent logs and your views. Press Ctrl+K or Ctrl+P for the command palette in either layout.
-- Try it with the Try the new UI button on the start page, Help, Settings > Appearance or the command line option `--layout new`. Switching reads nothing again, and you can switch back at any time. The classic layout stays the default.
-- Administrators can fix the layout with the policy Layout (Classic or New) in the updated ADMX files.
+| | |
+|---|---|
+| Product code | `{C8E2EC3A-AB9B-4E4C-8C37-052DC764CF5B}` |
+| Upgrade code | `{2A8DF866-E6D4-4A44-ABAC-C64CA0D367B3}` (unchanged) |
+| Files | `LogVice.msi`, `LogVice.exe`, `SHA256SUMS.txt` |
+
+LogVice 3.0.0 has an optional new layout with a sidebar and a command palette, and a new way to update: one LogVice window that shows each step, instead of the Windows Installer window.
+
+### New layout (optional)
+
+- **A second layout beside the classic one.** The new layout has a sidebar with **Home**, **Logs**, **Findings**, **Views**, **Browse** and **Recent**, and **Follow**, **Compare**, **Collect** and **Lookup** under Tools. **Settings** and **Help** are at the bottom. A top bar has Back and Forward, **Open**, the open logs as a breadcrumb, one search box, **Live**, **Watch**, **Save** and the theme button. **Home** shows what is open, the findings at a glance, your recent logs and your views. The log list, the filters, the error timeline, the detail pane and Findings are the same ones as in the classic layout, so nothing is read again when you switch.
+- **Command palette.** Ctrl+K or Ctrl+P, in both layouts, finds a log, an action, a view, a recent file or a setting by typing, and opens it. It shows the keys of the commands next to them.
+- **Keys of the new layout.** Alt+1 to Alt+6 go to Home, Logs, Findings, Views, Browse and Recent, and Alt+Home goes to Home. Ctrl+B folds the sidebar to icons, and it folds by itself in a narrow window. In the classic layout Ctrl+B still opens Browse.
+- **How to switch.** Select **Try the new UI** on the start page, or Help > **Try the new layout**, or Settings > **Appearance** > **Layout**, or the command palette. **Classic layout** on Home and the same places switch back. `--layout new` or `--layout classic` choose the layout for one run, and `--fold` starts with the sidebar folded.
+- **The classic layout stays the default and is unchanged.** You only see the new layout when you choose it, and LogVice remembers your choice.
+- **Policy.** The new policy **Layout of the LogVice window** (`Layout`, Classic or New) fixes the layout for everyone, shows no switch and ignores `--layout`. `policy/LogVice.admx` and `en-US/LogVice.adml` are now revision 1.1.
+
+### Updates
+
+- **One update window.** **Updating LogVice** shows the steps (downloading, checking, closing LogVice, installing, starting again) with a moving bar in the colours of the theme. There is no Windows Installer window and no console window. Windows still asks for administrator rights once. LogVice opens again with the same logs.
+- **A failed update says why.** The window shows the error and where the installer log is (`install.log` in the update folder), and has **Retry**, **Show the log** and **Release page**. LogVice then opens again.
+- **A version that did not change.** When an update was started but LogVice is still the old version, it says so at the next start, with the likely cause.
+- **Release notes read properly.** The update window and What's new show headings, bullets, bold, `code` and links, left aligned, and the list of versions in What's new is easier to scan.
+- **Themed scroll bars** on the start page, Settings, the update window, What's new, Findings and the pages with cards. The log list keeps the Windows scroll bar.
+- **Safer downloads.** The files go to `%LOCALAPPDATA%\LogVice\Updates` and are checked against `SHA256SUMS.txt`, and again, locked, just before the installer runs. LogVice only downloads from GitHub's own hosts, and pre-releases are not offered.
+- **Waits when it must.** An update waits while **Collect logs** runs. The first check is 8 seconds after LogVice starts, then every 6 hours.
+- The update to 3.0.0 itself still shows the old update windows, because the version you have runs it. From the next update you see the new window.
+
+### Other changes
+
+- Help > Keyboard shortcuts and Help > Command line list Ctrl+K and Ctrl+P, Alt+1 to Alt+6, `--layout` and `--fold`, and the shortcuts page shows the keys of the layout you use.
+- Settings has a new subject, **Appearance**, with the layout choice, and the Settings page of the new layout applies a change at once.
+- A word that is longer than a line in the release notes, such as a long path, is broken to fit instead of being cut off.
+- The detail pane keeps its height when you go to another page and back.
+- Scrolling with a touchpad or a fine mouse wheel works over the themed scroll bars.
 
 ## LogVice 2.2.0
 
@@ -496,13 +529,14 @@ LogVice needs Windows 10, Windows 11 or Windows Server 2016 or later. It runs on
 
 | Package | How to upgrade from an earlier version |
 | --- | --- |
-| LogVice.msi | Run the 2.2.0 MSI. It replaces Trace Lens or an earlier LogVice in place, with no uninstall needed |
+| LogVice.msi | Run the 3.0.0 MSI. It replaces Trace Lens or an earlier LogVice in place, with no uninstall needed |
 | LogVice.exe (portable) | Delete TraceLens.exe and use LogVice.exe. Your settings are copied on first start |
 
 | MSI setting | Value |
 | --- | --- |
 | Install command | `msiexec /i LogVice.msi /qn` |
-| Uninstall command | `msiexec /x {60035680-64E9-461A-83FB-89EC7F4656F8} /qn` |
+| Uninstall command | `msiexec /x {C8E2EC3A-AB9B-4E4C-8C37-052DC764CF5B} /qn` |
+| Product code (3.0.0) | `{C8E2EC3A-AB9B-4E4C-8C37-052DC764CF5B}` |
 | Product code (2.2.0) | `{60035680-64E9-461A-83FB-89EC7F4656F8}` |
 | Product code (2.1.0) | `{2C868B46-2894-45E7-8AF2-E4E7F2479A98}` |
 | Product code (2.0.3) | `{8FCC9B1E-38D7-4F37-8837-BABB53695AF3}` |
@@ -529,7 +563,7 @@ LogVice needs Windows 10, Windows 11 or Windows Server 2016 or later. It runs on
 | Install context | System, per machine |
 | Restart | Not needed |
 
-In Intune or ConfigMgr, add 2.2.0 as a new app that supersedes the earlier version and detects the new product code. Devices then upgrade without an uninstall step.
+In Intune or ConfigMgr, add 3.0.0 as a new app that supersedes the earlier version and detects the new product code. Devices then upgrade without an uninstall step.
 
 ## Known limitations
 

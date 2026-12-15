@@ -7,6 +7,7 @@ All logs, names and computers in the pictures are made up.
 **Contents**
 
 - [The window](#the-window)
+- [The new layout](#the-new-layout)
 - [Opening logs](#opening-logs)
 - [Browse logs](#browse-logs)
 - [Collect logs](#collect-logs)
@@ -52,6 +53,37 @@ The **Live** button follows the open logs while they are written. It flashes whe
 The detail pane shows the time, the time since the previous row, the component, the thread (also in hex), the log file and the highlight rule. Its buttons filter by this thread or component, hide earlier or later rows, copy the row, and copy it for a ticket.
 
 ![The detail pane with a decoded error code](images/detail-vice.png)
+
+## The new layout
+
+LogVice 3.0 has a second layout beside the classic one. It is optional. LogVice starts in the classic layout, which is unchanged, and you only see the new one when you choose it. LogVice remembers your choice.
+
+![The new layout](images/new-layout-vice.png)
+
+| Part | What it does |
+|---|---|
+| Sidebar | **Home**, **Logs**, **Findings**, **Views**, **Browse** and **Recent**, and **Follow**, **Compare**, **Collect** and **Lookup** under Tools. **Settings** and **Help** are at the bottom. A number shows the errors in Logs and the findings in Findings |
+| Top bar | Back and Forward, **Open**, the open logs as a breadcrumb, one search box that opens the command palette, **Live**, **Watch**, **Save** and the theme button |
+| Logs | The log list with the counts, the error timeline, the filters and the detail pane. These are the same ones as in the classic layout, with the same keys |
+| Home | What is open, the findings at a glance, your recent logs and your views, and the folders found on this PC |
+
+![Home in the new layout](images/new-home-vice.png)
+
+**Turn it on.** Select **Try the new UI** on the start page, or Help > **Try the new layout**, or Settings > **Appearance** > **Layout**, or type "layout" in the command palette. **Turn it off.** Select **Classic layout** on Home, or use Settings, Help or the command palette. Switching reads nothing again, and your logs, filters, bookmarks and the selected row stay as they are. For one run only, use `--layout new` or `--layout classic`.
+
+**Command palette.** Ctrl+K or Ctrl+P opens it in both layouts. Type to find a log in the open logs, an action, a view, a recent file or a setting, move with Up and Down, open with Enter and close with Esc. It shows the keys of the commands.
+
+![The command palette](images/new-palette-vice.png)
+
+**Keys.** Alt+1 to Alt+6 go to Home, Logs, Findings, Views, Browse and Recent, and Alt+Home goes to Home. Ctrl+B folds the sidebar to icons and opens it again. In the classic layout Ctrl+B still opens Browse. All other keys are the same in both layouts, see [Keyboard shortcuts](#keyboard-shortcuts).
+
+**Narrow windows.** Under about 1000 pixels the sidebar folds to icons by itself, and the top bar keeps the most used buttons. `--fold` starts with the sidebar folded.
+
+![The new layout with the sidebar folded](images/new-folded-vice.png)
+
+![The new layout in a narrow window](images/new-narrow-vice.png)
+
+**Policy.** Administrators can fix the layout for everyone with the policy **Layout of the LogVice window** (`Layout`, Classic or New). LogVice then uses that layout, ignores `--layout`, and shows no button, menu entry or setting to change it. See [Deploy with Intune or ConfigMgr](#deploy-with-intune-or-configmgr).
 
 ## Opening logs
 
@@ -553,6 +585,7 @@ There are six themes: **Light**, **Dark**, **Vice** (the default for new install
 | Subject | What it holds |
 |---|---|
 | General | Theme, reopen the last logs at start, start with Live on |
+| Appearance | The layout of the window: classic or new. Hidden when the policy `Layout` fixes it |
 | Log list | Log text size, row spacing, tinted error and warning rows, line numbers, the error timeline |
 | Reading | Auto-merge of spanned logs, **Look for known problems** ([Findings](#findings)), administrator rights (restart as administrator), default app for `.log` files |
 | Highlights | The highlight rules: add, examples, on or off, order, edit, delete |
@@ -604,6 +637,8 @@ LogVice.exe C:\Temp\CONTOSO-LT0417.logvice
 | `--view "<name>"` | Opens a saved view: its logs, filter, time limit and Live setting. File names after it replace the logs of the view. See [Saved views](#saved-views) |
 | `--watch` | Opens the logs, turns Live on and starts watching with the LogVice window minimised. See [Watch window](#watch-window) |
 | `--theme <name>` | Uses this theme for this run only: Light, Dark, Vice, Terminal, Amber, Synthwave or System |
+| `--layout new\|classic` | Uses this layout for this run only. A policy that fixes the layout wins over it. See [The new layout](#the-new-layout) |
+| `--fold` | With the new layout: starts with the sidebar folded |
 | `--demo` | Opens made-up ConfigMgr, Intune and agent logs of CONTOSO-LT0417, merged by time. Nothing on this PC is read |
 | `--timing` | Writes how long each step of the start took to `%TEMP%\LogVice-start.txt`, to find out why LogVice starts slowly |
 
@@ -613,19 +648,21 @@ The options work with files, event logs and sessions, alone or together. LogVice
 LogVice.exe "C:\ProgramData\Microsoft\IntuneManagementExtension\Logs\AppWorkload.log" --time "2026-11-24 21:21:57" --find "Contoso Timesheet" --theme vice
 ```
 
-For screenshots, `--shot <file.png>` with `--size WxH` saves a picture of the window and exits, and `--page <name>` shows a page instead, such as `welcome`, `browse`, `follow`, `lookup`, `settings`, `about`, `update`, `feedback`, `ticket`, `usage`, `collect`, `compare`, `bookmarks`, `timeline-range`, `findings`, `findings-rows`, `views`, `views-manage`, `views-edit`, `watch`, `signin` or `settings-names`. A run with `--shot` saves no settings, makes no update check and sends no usage data.
+For screenshots, `--shot <file.png>` with `--size WxH` saves a picture of the window and exits, and `--page <name>` shows a page instead, such as `welcome`, `browse`, `follow`, `lookup`, `settings`, `about`, `update`, `feedback`, `ticket`, `usage`, `collect`, `compare`, `bookmarks`, `timeline-range`, `findings`, `findings-rows`, `views`, `views-manage`, `views-edit`, `watch`, `signin` or `settings-names`, `update`, `updating` and `updating-failed`. With `--layout new` the pages are `home`, `logs`, `findings`, `views`, `browse`, `recent`, `settings` and `palette`. A run with `--shot` saves no settings, makes no update check and sends no usage data.
 
 ## Keyboard shortcuts
 
 | Keys | Action |
 |---|---|
-| Alt+Home | Start page |
+| Alt+Home | Start page (Home in the new layout) |
+| Alt+1 to Alt+6 | New layout: go to Home, Logs, Findings, Views, Browse and Recent |
+| Ctrl+K or Ctrl+P | The command palette, in both layouts: find a log, an action, a view, a recent file or a setting by typing |
 | Ctrl+O | Open log files |
 | Ctrl+Shift+O | Merge in more log files, interleaved by time |
 | Alt+Left / Alt+Right | Back and Forward through the logs you had open. The mouse back and forward buttons do the same |
 | Ctrl+S | Save the open logs and filters as a session (`.logvice` file) |
 | Ctrl+Shift+C | Copy the selected rows for a ticket |
-| Ctrl+B | Browse logs on this computer or another one. Press it again to go back |
+| Ctrl+B | Browse logs on this computer or another one. Press it again to go back. In the new layout: fold or unfold the sidebar |
 | Ctrl+I | Follow an item through every client log |
 | Ctrl+1 to Ctrl+9 | Open the first nine saved views: the built-in views first, then yours |
 | F5 | Read the open files again |
@@ -652,18 +689,34 @@ For screenshots, `--shot <file.png>` with `--size WxH` saves a picture of the wi
 
 ### Updates
 
-About 8 seconds after it opens, and then every 6 hours while it stays open, LogVice asks GitHub (`api.github.com`) for its latest release. When it is newer, the status bar says so with **Install**.
+About 8 seconds after it opens, and then every 6 hours while it stays open, LogVice asks GitHub (`api.github.com`) for its latest release. When it is newer, the status bar says so with **Install**. The check waits while **Collect logs** runs, and pre-releases are not offered.
 
 ![The update note in the status bar](images/update-note-vice.png)
 
-1. Select **Install** in the status bar, or **Install** in Settings > Updates.
+1. Select **Install** in the status bar, or **Install** in Settings > Updates. A window shows the version you have, the new one, what Install does and the release notes. Select **Install** again.
 2. LogVice downloads `SHA256SUMS.txt` and the MSI (or the exe, for a copy run from a folder) from that release on `github.com`, to a new folder under `%LOCALAPPDATA%\LogVice\Updates`. It follows redirects only to GitHub's own hosts.
-3. It installs the file only if its SHA-256 checksum matches, and checks the file again, locked, just before the installer runs. One **Updating LogVice** window shows each step (downloading, checking, closing LogVice, installing, starting again) with a bar in the colours of the theme. Windows Installer shows no window of its own, and Windows asks for administrator rights once. LogVice opens again with your logs.
+3. It installs the file only if its SHA-256 checksum matches, and checks the file again, locked, just before the installer runs.
 
-When the install fails, the window says why, names the installer log (`install.log` in the update folder) and offers **Retry** and **Release page**. LogVice then opens again. When an update did not change the version, LogVice says so at the next start with the likely cause: a release that holds the files of an older version.
-4. **What's new** shows what changed.
+![The update window](images/update-dialog-vice.png)
 
-**Settings > Updates** turns the check on or off and has **Check now**. Both calls use the Windows proxy settings. Pre-releases are not offered. There is no check, and no install, when LogVice runs as SYSTEM, in Windows PE, during Windows setup or the Autopilot Enrollment Status Page, while a task sequence runs, or with `--shot`.
+**The update window.** One **Updating LogVice** window shows each step: downloading, checking, closing LogVice, installing and starting again, with a bar in the colours of the theme. Windows Installer shows no window of its own and there is no console window. Windows asks for administrator rights once. LogVice opens again with the same logs.
+
+![The Updating LogVice window while it downloads](images/updating-vice.png)
+
+**If the update fails.** The window shows what went wrong and where the installer log is (`install.log` in the update folder). Choose:
+
+- **Retry** to try again. This helps when another installation was running or you refused the administrator prompt.
+- **Show the log** to read the installer log.
+- **Release page** to download the MSI yourself.
+- **Close** to keep working. LogVice opens again with your logs.
+
+![The update failed](images/updating-failed-vice.png)
+
+When an update did not change the version, LogVice says so at the next start with the likely cause: a release that holds the files of an older version. **What's new** (Settings > Updates, or About) shows what changed in every version.
+
+**Settings > Updates** turns the check on or off and has **Check now**. Both calls use the Windows proxy settings. There is no check, and no install, when LogVice runs as SYSTEM, in Windows PE, during Windows setup or the Autopilot Enrollment Status Page, while a task sequence runs, or with `--shot`.
+
+The update to 3.0.0 itself still shows the older update windows, because the version you have runs it. From the next update you see the window described here.
 
 ### Deploy with Intune or ConfigMgr
 
@@ -672,8 +725,8 @@ The MSI installs per machine, needs no restart and upgrades any earlier version 
 | Setting | Value |
 |---|---|
 | Install command | `msiexec /i LogVice.msi /qn` |
-| Uninstall command | `msiexec /x {60035680-64E9-461A-83FB-89EC7F4656F8} /qn` |
-| Detection | MSI product code `{60035680-64E9-461A-83FB-89EC7F4656F8}` (version 2.2.0) |
+| Uninstall command | `msiexec /x {C8E2EC3A-AB9B-4E4C-8C37-052DC764CF5B} /qn` |
+| Detection | MSI product code `{C8E2EC3A-AB9B-4E4C-8C37-052DC764CF5B}` (version 3.0.0) |
 | Upgrade code | `{2A8DF866-E6D4-4A44-ABAC-C64CA0D367B3}` (the same for every version) |
 | Install context | System |
 
@@ -685,7 +738,13 @@ On managed devices, users without administrator rights cannot install the MSI fr
 |---|---|---|---|
 | `HKLM\SOFTWARE\Policies\LogVice` | `DisableUpdateCheck` | DWORD | `1` |
 
-The template has three more policies: **Turn off usage data** for [anonymous usage data](#anonymous-usage-data), and **Turn off names from Intune** and **Client ID for the sign-in to Intune** for [Names for Intune IDs](#names-for-intune-ids).
+The template (revision 1.1) has four more policies: **Turn off usage data** for [anonymous usage data](#anonymous-usage-data), **Turn off names from Intune** and **Client ID for the sign-in to Intune** for [Names for Intune IDs](#names-for-intune-ids), and **Layout of the LogVice window**, which fixes the layout:
+
+| Key | Value | Type | Data |
+|---|---|---|---|
+| `HKLM\SOFTWARE\Policies\LogVice` | `Layout` | String | `Classic` or `New` |
+
+With the policy set, LogVice uses that layout, the choice in Settings > Appearance is fixed, and the buttons that switch layouts are not shown. Import the new `LogVice.admx` and `LogVice.adml` again to get it.
 
 To check a download, see [Download and install](../README.md#download-and-install) in the README.
 
@@ -695,7 +754,7 @@ LogVice reads your logs on your computer. Files are opened read-only, so nothing
 
 | What | When | Where to | Turn it off |
 |---|---|---|---|
-| Update check | At every start and every 6 hours while LogVice is open | `api.github.com`, which version is the latest. When you select **Install**, the download comes from `github.com` | Settings > Updates, or the policy `DisableUpdateCheck` |
+| Update check | About 8 seconds after LogVice starts, and every 6 hours while it is open | `api.github.com`, which version is the latest. When you select **Install**, the download comes from `github.com` | Settings > Updates, or the policy `DisableUpdateCheck` |
 | Anonymous usage data | Once a day, only after you turned it on | The author of LogVice, over HTTPS | Settings > Data and privacy, or the policy `DisableUsageData` |
 | Names for Intune IDs | Only after you sign in under Settings > Intune names, and when names are looked up | `login.microsoftonline.com` and `graph.microsoft.com`. Only the IDs of Intune items go to Graph, never log text. The names are saved on this PC for 7 days in `%LOCALAPPDATA%\LogVice\names.json` | Do not sign in, or the policy `DisableGraphSignIn`. **Clear the cache** removes the saved names. See [Names for Intune IDs](#names-for-intune-ids) |
 | Report a problem, Suggest a feature | Only when you send it | GitHub, or an e-mail to the author | Do not send. A page shows the text first |

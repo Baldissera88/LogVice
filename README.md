@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <img alt="Version 2.2.0" src="https://img.shields.io/badge/version-2.2.0-005fb8">
+  <img alt="Version 3.0.0" src="https://img.shields.io/badge/version-3.0.0-005fb8">
   <a href="../../actions/workflows/build.yml"><img alt="Build" src="../../actions/workflows/build.yml/badge.svg"></a>
   <img alt="Windows 10, 11 and Server 2016 or later" src="https://img.shields.io/badge/Windows-10%20%7C%2011%20%7C%20Server%202016%2B-0078d4">
   <img alt=".NET Framework 4.8 included in Windows" src="https://img.shields.io/badge/.NET%20Framework-4.8%20(in%20Windows)-512bd4">
@@ -36,6 +36,8 @@ LogVice is a log viewer for endpoint admins. It opens ConfigMgr and Intune logs 
 - **[Watch window](docs/GUIDE.md#watch-window).** A small window on top that follows the logs, with a notification for a new error.
 - **Mark and hand on.** [Bookmarks and notes](docs/GUIDE.md#bookmarks-and-notes), [Copy for ticket](docs/GUIDE.md#copy-for-ticket), and [Export](docs/GUIDE.md#export) to CSV or an HTML report.
 - **Pick up where you left off.** [Saved sessions](docs/GUIDE.md#saved-sessions-and-back-and-forward) keep the logs, filters, bookmarks and notes, and Back and Forward step through what you had open.
+- **[An optional new layout](docs/GUIDE.md#the-new-layout).** A sidebar, a top bar and a command palette (Ctrl+K). The classic layout stays the default.
+- **[Updates in one window](docs/GUIDE.md#updates).** LogVice shows each step of an update itself, and says what went wrong if it fails.
 - **Six themes**: Light, Dark, Vice, Terminal, Amber and Synthwave.
 
 <table>
@@ -68,6 +70,19 @@ LogVice is a log viewer for endpoint admins. It opens ConfigMgr and Intune logs 
 LogVice is a companion to [TrackVice](https://github.com/Baldissera88/TrackVice) and [PolicyVice](https://github.com/Baldissera88/PolicyVice). It was called Trace Lens up to version 1.3.2. The MSI upgrades an installed Trace Lens, and your settings come along.
 
 **Full guide:** [docs/GUIDE.md](docs/GUIDE.md) explains every part of LogVice, one task at a time.
+
+## The new layout
+
+LogVice 3.0 has a second layout beside the classic one. It is optional: LogVice starts in the classic layout, and nothing changes until you choose the new one.
+
+![The new layout: sidebar, top bar and the log list](docs/images/new-layout-vice.png)
+
+- A **sidebar** with Home, Logs, Findings, Views, Browse and Recent, and Follow, Compare, Collect and Lookup under Tools.
+- A **top bar** with Back and Forward, Open, the open logs, one search box, Live, Watch and Save.
+- **Home** shows what is open, the findings, your recent logs and your views.
+- **Ctrl+K** (or Ctrl+P) opens the command palette in both layouts. Type to find a log, an action, a view, a recent file or a setting.
+
+**Turn it on:** select **Try the new UI** on the start page, or Help > **Try the new layout**, or Settings > **Appearance** > **Layout**, or use the command palette. **Turn it off:** select **Classic layout** on Home, or use the same places. Nothing is read again when you switch. For one run only, start `LogVice.exe --layout new` or `--layout classic`. An administrator can fix the layout for everyone with the policy `Layout`. See the [guide](docs/GUIDE.md#the-new-layout).
 
 ## Quick start
 
@@ -126,13 +141,13 @@ LogVice is compiled against the .NET Framework 4.5 API so the same exe runs on e
 | Setting | Value |
 |---|---|
 | Install command | `msiexec /i LogVice.msi /qn` |
-| Uninstall command | `msiexec /x {60035680-64E9-461A-83FB-89EC7F4656F8} /qn` |
-| Detection | MSI product code `{60035680-64E9-461A-83FB-89EC7F4656F8}` (version 2.2.0) |
+| Uninstall command | `msiexec /x {C8E2EC3A-AB9B-4E4C-8C37-052DC764CF5B} /qn` |
+| Detection | MSI product code `{C8E2EC3A-AB9B-4E4C-8C37-052DC764CF5B}` (version 3.0.0) |
 | Upgrade code | `{2A8DF866-E6D4-4A44-ABAC-C64CA0D367B3}` (the same for every version) |
 
 Each new version has a new product code, listed in the [changelog](CHANGELOG.md) and in the release notes. More in [Deploy with Intune or ConfigMgr](docs/GUIDE.md#deploy-with-intune-or-configmgr).
 
-At every start and every 6 hours while it is open, LogVice asks GitHub for its latest release. When it is newer, the status bar says so with **Install**. LogVice downloads the file, checks it against the release's checksums and installs it. Policy values, set with the administrative template in [`policy/`](policy), turn features off for everyone or set the sign-in app:
+About 8 seconds after it starts, and then every 6 hours while it is open, LogVice asks GitHub for its latest release. When it is newer, the status bar says so with **Install**. LogVice downloads the file, checks it against the release's checksums and installs it in one window that shows each step, and opens again with your logs. If an update fails, the window says why and has **Retry**. See [Updates](docs/GUIDE.md#updates). Policy values, set with the administrative template in [`policy/`](policy), turn features off for everyone or set the sign-in app:
 
 | Key | Value | Type | Data | Turns off |
 |---|---|---|---|---|
@@ -140,12 +155,13 @@ At every start and every 6 hours while it is open, LogVice asks GitHub for its l
 | `HKLM\SOFTWARE\Policies\LogVice` | `DisableUsageData` | DWORD | `1` | Anonymous usage data, and the question about it |
 | `HKLM\SOFTWARE\Policies\LogVice` | `DisableGraphSignIn` | DWORD | `1` | The optional sign-in for [names of Intune IDs](docs/GUIDE.md#names-for-intune-ids) |
 | `HKLM\SOFTWARE\Policies\LogVice` | `GraphClientId` | String | A client ID | Not a switch: the app registration the sign-in uses, instead of the default |
+| `HKLM\SOFTWARE\Policies\LogVice` | `Layout` | String | `Classic` or `New` | Not a switch: fixes the layout of the window and hides the buttons that change it. The ADMX and ADML files are revision 1.1 |
 
 ## Privacy
 
 LogVice reads your logs on your computer. Files are opened read-only with full sharing, so clients keep writing and rolling them. LogVice writes nothing else, except its settings in `HKEY_CURRENT_USER\Software\LogVice`, the names of Intune IDs if you use that feature, a temporary copy of an ETL file while it is read, the files of an update you choose to install, and the files you save, such as sessions, exports and collected zips.
 
-- **Updates.** At every start and every 6 hours while it is open, LogVice asks `api.github.com` for the latest release of this repository. Turn it off under Settings > Updates, or with `DisableUpdateCheck`.
+- **Updates.** About 8 seconds after it starts and then every 6 hours while it is open, LogVice asks `api.github.com` for the latest release of this repository. Turn it off under Settings > Updates, or with `DisableUpdateCheck`.
 - **Anonymous usage data.** Off until you turn it on. Then, once a day, LogVice sends the version, the Windows build, which features you used and how often, the log formats you opened, and the type of a crash, with a random install ID. Never paths, file names, log text, or computer, user or domain names. Settings > Data and privacy shows the exact text before anything is sent. Turn it off there, or for everyone with `DisableUsageData`. The [guide](docs/GUIDE.md#privacy) lists everything.
 - **Names for Intune IDs.** Optional. Only if you sign in under Settings > Intune names, LogVice asks Microsoft Graph for the names of the IDs in your logs, read only, and sends only the IDs, never log text. The names are saved on this PC for 7 days. Turn it off for everyone with `DisableGraphSignIn`. The [guide](docs/GUIDE.md#names-for-intune-ids) lists the permissions.
 - **Report a problem** and **Suggest a feature** show exactly what goes along before anything leaves, and you send it yourself.
@@ -177,6 +193,8 @@ The tests parse a set of small synthetic logs and compare the result with `tests
 | `src/Findings.cs`, `src/Views.cs`, `src/Watch.cs` | The findings rules, saved views and the Watch rules, with `Ui.Findings.cs`, `Ui.Views.cs` and `Ui.Watch.cs` for their windows |
 | `src/Graph*.cs`, `src/IntuneNames.cs` | The optional sign-in to Microsoft Graph and the names of Intune IDs |
 | `src/Palettes.cs`, `src/Ui.*.cs` | The themes, the window, header, start page, log list, Settings and dialogs |
+| `src/ShellModel.cs`, `src/Ui.Shell*.cs`, `src/Ui.V3*.cs`, `src/Ui.CommandPalette.cs` | The new layout: sidebar, top bar, pages and the command palette |
+| `src/Ui.Update.cs`, `src/Ui.Updater.cs`, `src/Ui.Notes.cs` | The update window and the release notes |
 | `src/Demo.cs` | The made-up logs of Look around and `--demo` |
 | `LogVice.wxs` | WiX source for the MSI |
 | `tests/` | Synthetic sample logs and the test runner used by the build |
