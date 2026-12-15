@@ -73,6 +73,7 @@ namespace LogVice
             shellCtx.IsShot = delegate { return Program.Options.Shot != null; };
             string choice = LayoutChoice.Resolve(layoutPolicy, Settings.Get(LayoutChoice.PrefKey), Program.Options.Layout, Program.Options.Shot != null);
             if (choice == LayoutChoice.New) ShowNewChrome(true);
+            start.TryShown = !newLayout && LayoutChoice.CanSwitch(layoutPolicy);
         }
 
         // Only the chrome: the header goes, the sidebar and the top bar come. What fills the window is not touched.
@@ -585,8 +586,17 @@ namespace LogVice
         {
             ShotRecentData();
             if (!newLayout) SetLayout(true, false);
-            if (Program.Options.Page == ShellPlaces.Browse) { ShotBrowseData(); return; }
-            ShowPlace(Program.Options.Page, null, true);
+            string state = null;
+            if (Program.Options.Page == ShellPlaces.Browse) pendingBrowse = ShotBrowseData();
+            else if (Program.Options.Page == ShellPlaces.Settings)
+            {
+                SettingsDialog.RememberPage = false;
+                string pick = Program.Options.Select;
+                if (SettingsCatalog.Page(pick) != null) state = PlaceState.Make("page", pick);
+                else if (pick != null && SettingsCatalog.Find(pick) != null) state = PlaceState.Make("setting", pick);
+            }
+            else if (Program.Options.Page == ShellPlaces.Findings && Program.Options.Select != null) state = PlaceState.Make("rule", Program.Options.Select);
+            ShowPlace(Program.Options.Page, state, true);
             IShellPage p = activePage;
             if (p != null)
             {

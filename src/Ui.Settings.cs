@@ -694,12 +694,10 @@ namespace LogVice
 
         void BuildAppearance(List<Control> l)
         {
-            string saved = LayoutChoice.Normalized(Settings.Get(LayoutChoice.PrefKey)) ?? LayoutChoice.Classic;
             Segmented seg = new Segmented("Classic", "New");
             seg.SetSilently(LayoutNow == LayoutChoice.New ? 1 : 0);
             if (!layoutFixed)
             {
-                seg.SetSilently(saved == LayoutChoice.New ? 1 : 0);
                 seg.Changed += Safe.Wrap(delegate
                 {
                     string v = seg.Selected == 1 ? LayoutChoice.New : LayoutChoice.Classic;

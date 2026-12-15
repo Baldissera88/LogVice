@@ -303,7 +303,7 @@ namespace LogVice
             if (demo)
             {
                 l.Add(new CrumbPart("Demo", "pc", null));
-                l.Add(new CrumbPart(demoComputer ?? "", "pc", demoComputer));
+                l.Add(new CrumbPart(demoComputer ?? "", "pc", null));
                 l.Add(new CrumbPart(paths.Length == 1 ? NameOf(paths[0]) : paths.Length.ToString(CultureInfo.InvariantCulture) + " logs merged", "files", null));
                 return l;
             }

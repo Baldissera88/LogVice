@@ -80,12 +80,14 @@ namespace LogVice
         {
             // Mono draws a text cursor in the read-only message box while it keeps its selection visible; a picture shows none.
             tMsg.HideSelection = true;
+            // The pointer starts in the middle of the screen, which would show a row of a page as hovered.
+            try { Cursor.Position = new Point(Screen.PrimaryScreen.Bounds.Right - 2, Screen.PrimaryScreen.Bounds.Bottom - 2); } catch (Exception) { }
             grid.Focus();
             string sel = Program.Options.Select;
             // A demo screenshot opens on the failed install, so the detail pane shows something worth reading.
             StartOptions so = Program.Options;
             bool placed = so.Line > 0 || so.Time != Store.NoTime || so.Find != null || so.SessionPath != null;
-            if (sel == null && so.Demo && !placed) sel = "Unmatched exit code (1603)";
+            if ((sel == null || so.Page == "palette") && so.Demo && !placed) sel = "Unmatched exit code (1603)";
             if (!string.IsNullOrEmpty(sel) && viewKind == ViewKind.Logs)
             {
                 for (int p = 0; p < viewCount; p++)

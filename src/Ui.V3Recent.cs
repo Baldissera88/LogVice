@@ -68,6 +68,11 @@ namespace LogVice
             return PlaceState.Make("q", search.Text);
         }
 
+        public override void Shot(ShotRequest r)
+        {
+            if (r != null && r.Select != null) search.Text = r.Select;
+        }
+
         public override bool FocusSearch()
         {
             search.Focus();

@@ -453,6 +453,12 @@ namespace LogVice
             foreach (Control c in Controls) { IThemed th = c as IThemed; if (th != null) th.ApplyTheme(t); }
         }
 
+        // The page is what it is: nothing more to set for a screenshot.
+        public override void Shot(ShotRequest r)
+        {
+            RefreshPage();
+        }
+
         public override void FocusFirst()
         {
             if (startCard.Visible) startCard.Focus();

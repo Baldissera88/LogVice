@@ -67,6 +67,11 @@ namespace LogVice
             head.Set(string.IsNullOrEmpty(f) ? "Findings" : "Findings in " + f, summary());
         }
 
+        public override void Shot(ShotRequest r)
+        {
+            if (r != null && r.Select != null) reveal(r.Select);
+        }
+
         public override void ApplyTheme(Theme t)
         {
             base.ApplyTheme(t);

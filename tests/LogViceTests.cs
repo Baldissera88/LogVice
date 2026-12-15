@@ -138,6 +138,7 @@ namespace LogVice.Tests
             NamesSettingsCatalog();
             WatchAlertClasses();
             WatchFindingAlerts();
+            ShellTestsAll();
             MergedSettingsSearch();
             WatchThrottle();
             WatchRowsAndHour();

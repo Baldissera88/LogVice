@@ -28,6 +28,14 @@ All versions of LogVice, newest first. LogVice was called Trace Lens up to versi
 
 ![LogVice in the Vice theme](docs/images/main-vice.png)
 
+## Unreleased
+
+### New layout (try it)
+
+- An optional new layout: a sidebar with Home, Logs, Findings, Views, Browse and Recent, a top bar with Back and Forward, Open, Live, Watch and Save, and a Home page with what is open, the findings, the recent logs and your views. Press Ctrl+K or Ctrl+P for the command palette in either layout.
+- Try it with the Try the new UI button on the start page, Help, Settings > Appearance or the command line option `--layout new`. Switching reads nothing again, and you can switch back at any time. The classic layout stays the default.
+- Administrators can fix the layout with the policy Layout (Classic or New) in the updated ADMX files.
+
 ## LogVice 2.2.0
 
 15 December 2026.

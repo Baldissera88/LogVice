@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<policyDefinitionResources xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" revision="1.0" schemaVersion="1.0" xmlns="http://schemas.microsoft.com/GroupPolicy/2006/07/PolicyDefinitions">
+<policyDefinitionResources xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" revision="1.1" schemaVersion="1.0" xmlns="http://schemas.microsoft.com/GroupPolicy/2006/07/PolicyDefinitions">
   <displayName>LogVice</displayName>
   <description>Policy settings for the LogVice log viewer.</description>
   <resources>
@@ -8,6 +8,7 @@
       <string id="SUPPORTED_LogVice_1_5">LogVice 1.5.0 or later</string>
       <string id="SUPPORTED_LogVice_2_1">LogVice 2.1.0 or later</string>
       <string id="SUPPORTED_LogVice_2_2">LogVice 2.2.0 or later</string>
+      <string id="SUPPORTED_LogVice_3_0">LogVice 3.0.0 or later</string>
       <string id="DisableUpdateCheck">Turn off the update check</string>
       <string id="DisableUpdateCheck_Help">LogVice checks GitHub once a day for a newer version and says so in the status bar when one is available. From version 1.5.2 the user can install the new version from LogVice: it downloads it from GitHub, checks it against the release's SHA-256 checksums and runs it. It sends nothing about the user or the logs.
 
@@ -34,12 +35,25 @@ The app needs the delegated permissions DeviceManagementApps.Read.All, DeviceMan
 If you enable this policy, LogVice uses this client ID, and the client ID that users can set under Settings > Intune names is not used. The value must be an ID such as 00000000-0000-0000-0000-000000000000; anything else is ignored.
 
 If you disable or do not configure this policy, users can set their own client ID, and otherwise LogVice uses the Microsoft Graph Command Line Tools app.</string>
+      <string id="Layout">Layout of the LogVice window</string>
+      <string id="Layout_Help">From version 3.0.0, LogVice has a new layout with a sidebar, a top bar and a command palette, beside the classic layout.
+
+If you enable this policy, choose Classic or New. LogVice uses that layout, the choice in Settings &gt; Appearance is fixed, and the buttons that switch layouts are not shown.
+
+If you disable or do not configure this policy, users choose in Settings &gt; Appearance. The default is Classic.
+
+The policy is the registry value Layout (string, Classic or New) under HKLM\SOFTWARE\Policies\LogVice.</string>
+      <string id="Layout_Classic">Classic</string>
+      <string id="Layout_New">New</string>
     </stringTable>
     <presentationTable>
       <presentation id="GraphClientId">
         <textBox refId="GraphClientId">
           <label>Client ID</label>
         </textBox>
+      </presentation>
+      <presentation id="Layout">
+        <dropdownList refId="Layout" defaultItem="0">Layout:</dropdownList>
       </presentation>
     </presentationTable>
   </resources>

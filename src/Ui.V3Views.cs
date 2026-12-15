@@ -75,6 +75,11 @@ namespace LogVice
             if (form != null) form.Retheme(t);
         }
 
+        public override void Shot(ShotRequest r)
+        {
+            RefreshPage();
+        }
+
         public override void FocusFirst()
         {
             if (form != null) form.Focus();

@@ -54,6 +54,11 @@ namespace LogVice
             d.Dispose();
         }
 
+        public override void Shot(ShotRequest r)
+        {
+            // The dialog was made for the state: a subject or a setting.
+        }
+
         public override string SaveState()
         {
             return dialog == null ? null : PlaceState.Make("page", dialog.CurrentPage);

@@ -142,7 +142,7 @@ namespace LogVice
             foreach (string n in Palettes.Choices)
             {
                 string name = n;
-                if (string.Equals(name, theme.Name, StringComparison.OrdinalIgnoreCase) && Settings.Get("Theme") != null && string.Equals(Settings.Get("Theme"), name, StringComparison.OrdinalIgnoreCase)) continue;
+                if (string.Equals(name, Theme.SavedName(), StringComparison.OrdinalIgnoreCase)) continue;
                 l.Add(Cmd(CommandGroups.LogVice, "Theme: " + name, name == "System" ? "Follow the Windows app mode" : "Change the colours of LogVice", "colour color dark light appearance", "", Glyph.Palette, delegate { Theme.Override = null; Settings.Set("Theme", name); ApplySettings(); }));
             }
             if (LayoutChoice.CanSwitch(layoutPolicy))

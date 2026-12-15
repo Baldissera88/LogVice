@@ -542,7 +542,9 @@ namespace LogVice
         void ShotPalette()
         {
             palette.Animate = false;
-            OpenPalette(Program.Options.Select ?? "");
+            // After the window has been drawn once, so the picture behind the palette is complete.
+            string typed = Program.Options.Select ?? "";
+            shotQueue.Enqueue(delegate { OpenPalette(typed); });
         }
     }
 }
