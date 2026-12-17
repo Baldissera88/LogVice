@@ -9,7 +9,7 @@ namespace LogVice
     {
         public const string StateArg = "--update";
         // The states a picture can show with --update.
-        public static readonly string[] ShotStates = { "checking", "uptodate", "available", "failed", "off", "managed", "noinstall" };
+        public static readonly string[] ShotStates = { "checking", "uptodate", "available", "failed", "off", "managed", "noinstall", "waiting", "untrusted" };
 
         public static VersionCheck ToCard(UpdateInfo r)
         {
@@ -18,6 +18,7 @@ namespace LogVice
             c.Latest = r.Latest;
             c.Newer = r.Error == null && r.Newer;
             c.Error = r.Error;
+            c.Wait = r.Wait;
             c.CheckedUtc = r.CheckedUtc;
             return c;
         }
@@ -52,6 +53,13 @@ namespace LogVice
             {
                 case "checking": m.State = VersionCardState.Checking; return;
                 case "failed": c.Error = "GitHub could not be reached."; m.Last = c; m.State = VersionCardState.Failed; return;
+                case "waiting":
+                    c.Error = UpdateReasons.WaitText(new DateTime(localNow.Year, localNow.Month, localNow.Day, 10, 42, 0, DateTimeKind.Local).ToUniversalTime());
+                    c.Wait = true;
+                    m.Last = c;
+                    m.State = VersionCardState.Failed;
+                    return;
+                case "untrusted": c.Error = UpdateReasons.NotTrusted; m.Last = c; m.State = VersionCardState.Failed; return;
                 case "off": m.State = VersionCardState.Off; return;
                 case "managed": m.State = VersionCardState.Managed; return;
                 case "available":

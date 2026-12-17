@@ -107,8 +107,9 @@ namespace LogVice
                 ShowShotPage(MakeAbout(page), true);
             else if (SettingsDialog.IsShotPage(page))
             {
+                // The made-up answer is set before the page is made, which reads it.
+                if (page == "settings-" + SettingsCatalog.Updates) UpdatesUi.Demo = Program.Options.UpdateState == "waiting" || Program.Options.UpdateState == "untrusted" ? UpdatesUi.DemoFailed(Program.Options.UpdateState) : UpdatesUi.DemoInfo();
                 Form f = SettingsDialog.ForShot(theme, page, Program.Options.Select, DemoLocations());
-                if (page == "settings-" + SettingsCatalog.Updates) UpdatesUi.Demo = UpdatesUi.DemoInfo();
                 ShowShotPage(f, Program.Options.Select != "narrow");
             }
             else if (page == "browse") OpenBrowse(ShotBrowseData());

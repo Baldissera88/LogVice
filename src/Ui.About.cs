@@ -274,14 +274,14 @@ namespace LogVice
             {
                 if (IsDisposed || !IsHandleCreated) return;
                 try { BeginInvoke((Action)delegate { bUpdate.Enabled = true; ShowUpdate(r); }); } catch (InvalidOperationException) { }
-            });
+            }, true);
         }
 
         public void ShowUpdate(UpdateInfo r)
         {
             update = r;
             if (r == null || rowUpdate == null) return;
-            if (r.Error != null) SetUpdateText(r.Error + " Releases are published on " + Updates.ReleasesUrl, "Check now");
+            if (r.Error != null) SetUpdateText(UpdatesUi.FailedText(r, " Releases are published on " + Updates.ReleasesUrl), "Check now");
             else if (r.Newer) SetUpdateText("LogVice " + r.Latest + " is available. You have " + Program.Version + ". " + (r.CanInstall ? "Install downloads it from GitHub, checks it against the release's checksum and installs it. LogVice then opens again with the same logs." : "Download opens the release page."), (r.CanInstall ? "Install " : "Download ") + r.Latest);
             else SetUpdateText("You have the latest version, " + Program.Version + ".", "Check now");
         }

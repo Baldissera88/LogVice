@@ -88,7 +88,7 @@ namespace LogVice.Tests
         static void VersionHostShots()
         {
             DateTime day = new DateTime(2026, 12, 16, 12, 0, 0, DateTimeKind.Local);
-            string[] want = { "Checking for updates\u2026", "Up to date, checked at 08:41", "3.1.0 is ready", "GitHub could not be reached", "Update check is off", "Updates are managed by your organization", "3.1.0 is ready" };
+            string[] want = { "Checking for updates\u2026", "Up to date, checked at 08:41", "3.1.0 is ready", "GitHub could not be reached", "Update check is off", "Updates are managed by your organization", "3.1.0 is ready", "GitHub asked LogVice to wait. It checks again after 10:42", "The connection to GitHub was not trusted. A proxy that inspects HTTPS may be in the way" };
             for (int k = 0; k < VersionHost.ShotStates.Length; k++)
             {
                 VersionCardModel m = new VersionCardModel(new VHost());

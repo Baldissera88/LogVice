@@ -113,24 +113,29 @@ namespace LogVice.Tests
             Check(other.MsiUrl == null && other.SumsUrl == null, "files of another repository are not taken");
 
             Func<string> gate = Updates.Gate;
-            Func<string, string> fetch = Updates.Fetch;
+            Func<UpdateRequest, UpdateReply> send = Updates.Send;
+            string cachePath = Updates.CachePath;
+            Updates.CachePath = null;
+            Updates.WaitUntil = null;
             bool ro = Settings.ReadOnly;
             Settings.ReadOnly = true;
             try
             {
                 Updates.Gate = delegate { return null; };
-                Updates.Fetch = delegate (string url) { return url == Updates.ApiUrl ? json : null; };
-                UpdateInfo c = Updates.Check();
+                Updates.Send = delegate (UpdateRequest q) { UpdateReply a = new UpdateReply(); a.Status = q.Url == Updates.ApiUrl ? 200 : 404; a.Body = json; return a; };
+                UpdateInfo c = Updates.Check(true);
                 Check(c.Error == null && c.Newer && c.Latest == "99.0.0", "the check asks the release address and reads the answer");
-                Updates.Fetch = delegate { throw new System.Net.WebException("offline"); };
-                Check(Updates.Check().Error == "GitHub could not be reached.", "no answer from GitHub is said in one line");
+                Updates.Send = delegate { throw new System.Net.WebException("offline", System.Net.WebExceptionStatus.ConnectFailure); };
+                Check(Updates.Check(true).Error == "GitHub could not be reached.", "no answer from GitHub is said in one line");
                 Updates.Gate = delegate { return "No update check in Windows PE."; };
-                Check(Updates.Check().Error == "No update check in Windows PE.", "a blocked check does not ask GitHub");
+                Check(Updates.Check(true).Error == "No update check in Windows PE.", "a blocked check does not ask GitHub");
             }
             finally
             {
                 Updates.Gate = gate;
-                Updates.Fetch = fetch;
+                Updates.Send = send;
+                Updates.CachePath = cachePath;
+                Updates.WaitUntil = null;
                 Settings.ReadOnly = ro;
             }
 

@@ -6,7 +6,8 @@ All versions of LogVice, newest first. LogVice was called Trace Lens up to versi
 
 | Version | Highlights | Upgrade |
 |---|---|---|
-| **3.1.0** (latest) | A version card at the top of the start page with the installed version and the update state, and an update check every time LogVice opens | Run the MSI, or select Install in the status bar or on the card when LogVice says a new version is out. It replaces Trace Lens and any earlier version |
+| **3.1.1** (latest) | The update check says why it failed, uses far fewer calls to GitHub, and works around a rate limit | Run the MSI, or select Install in the status bar or on the card when LogVice says a new version is out. It replaces Trace Lens and any earlier version |
+| 3.1.0 | A version card at the top of the start page with the installed version and the update state, and an update check every time LogVice opens | |
 | 3.0.1 | Follow an item finds a Microsoft 365 Apps install that failed, read from the Office CSP | |
 | 3.0.0 | An optional new layout with a sidebar, a top bar and a command palette (Ctrl+K), and one update window that shows each step instead of the Windows Installer window | |
 | 2.2.0 | Findings that name the known problems in a log, saved views that open the right logs with one click, names next to the IDs in Intune logs, and a small Watch window that alerts you to new errors | |
@@ -30,6 +31,30 @@ All versions of LogVice, newest first. LogVice was called Trace Lens up to versi
 | 1.1.0 | Windows 11 style with light and dark themes | |
 
 ![LogVice in the Vice theme](docs/images/main-vice.png)
+
+## LogVice 3.1.1
+
+17 December 2026.
+
+| | |
+|---|---|
+| Product code | `{2AA1FE04-A016-4E5D-B6D1-ACC614C4E80F}` |
+| Upgrade code | `{2A8DF866-E6D4-4A44-ABAC-C64CA0D367B3}` (unchanged) |
+| Files | `LogVice.msi`, `LogVice.exe`, `SHA256SUMS.txt` |
+
+LogVice 3.1.1 says why an update check failed, and asks GitHub less often, so a shared office address no longer runs out of calls.
+
+### New
+
+- **The reason a check failed.** "GitHub could not be reached" is now one of the short texts below, on the version card, in Settings > Updates and in About: GitHub asked LogVice to wait (a rate limit, with the time of the next try, shown quietly and not as an error), the proxy asked for a sign-in, the connection was not trusted (a proxy that inspects HTTPS), github.com could not be found, GitHub did not answer in time, or GitHub answered with a status such as 502 Bad Gateway.
+- **Details for a ticket.** Settings > Updates shows the exact status in small text under the line, for example `Details: ProtocolError 403 rate limit`, and **Last tried 10:05** after a failed check. **Last checked** now only changes when a check worked.
+- **Pictures: `--update waiting` and `--update untrusted`.** Show the card and Settings > Updates in those two states.
+
+### Changed
+
+- **Fewer calls to GitHub.** LogVice keeps the last answer with its ETag in `%LOCALAPPDATA%\LogVice` and asks "has it changed?". A "not modified" answer does not count against GitHub's limit of 60 calls an hour for each public address, which every PC behind the same office address shares.
+- **LogVice waits when GitHub asks it to.** After a rate limit, automatic checks keep still until the time GitHub gave; **Check now** may still try.
+- **A way around the API.** When the API is limited or blocked (403), LogVice reads the latest tag from `github.com/Baldissera88/LogVice/releases/latest`, builds the addresses of the files and reads the release notes from CHANGELOG.md at that tag. The allowed hosts and the SHA256 check of the download are as strict as before. Pre-releases are not offered, as before.
 
 ## LogVice 3.1.0
 
@@ -578,13 +603,14 @@ LogVice needs Windows 10, Windows 11 or Windows Server 2016 or later. It runs on
 
 | Package | How to upgrade from an earlier version |
 | --- | --- |
-| LogVice.msi | Run the 3.1.0 MSI. It replaces Trace Lens or an earlier LogVice in place, with no uninstall needed |
+| LogVice.msi | Run the 3.1.1 MSI. It replaces Trace Lens or an earlier LogVice in place, with no uninstall needed |
 | LogVice.exe (portable) | Delete TraceLens.exe and use LogVice.exe. Your settings are copied on first start |
 
 | MSI setting | Value |
 | --- | --- |
 | Install command | `msiexec /i LogVice.msi /qn` |
-| Uninstall command | `msiexec /x {144DFFE8-2FFE-4BCE-900F-62DD664FE194} /qn` |
+| Uninstall command | `msiexec /x {2AA1FE04-A016-4E5D-B6D1-ACC614C4E80F} /qn` |
+| Product code (3.1.1) | `{2AA1FE04-A016-4E5D-B6D1-ACC614C4E80F}` |
 | Product code (3.1.0) | `{144DFFE8-2FFE-4BCE-900F-62DD664FE194}` |
 | Product code (3.0.1) | `{4F15E3B9-ABFE-4187-984C-561AECF8BCA0}` |
 | Product code (3.0.0) | `{C8E2EC3A-AB9B-4E4C-8C37-052DC764CF5B}` |
@@ -614,7 +640,7 @@ LogVice needs Windows 10, Windows 11 or Windows Server 2016 or later. It runs on
 | Install context | System, per machine |
 | Restart | Not needed |
 
-In Intune or ConfigMgr, add 3.1.0 as a new app that supersedes the earlier version and detects the new product code. Devices then upgrade without an uninstall step.
+In Intune or ConfigMgr, add 3.1.1 as a new app that supersedes the earlier version and detects the new product code. Devices then upgrade without an uninstall step.
 
 ## Known limitations
 

@@ -101,7 +101,7 @@ namespace LogVice
                 {
                     f.SafeInvoke(delegate { f.UpdateFound(r); });
                     done(VersionHost.ToCard(r));
-                });
+                }, f.versionDriver != null && f.versionDriver.Model.Manual);
             }
 
             // Looks at the release again, then installs what it found, as Install in the status bar does. InstallUpdate
@@ -112,7 +112,7 @@ namespace LogVice
                 Thread th = new Thread(delegate ()
                 {
                     UpdateInfo fresh = null;
-                    try { fresh = Updates.Check(); }
+                    try { fresh = Updates.Check(true); }
                     catch (Exception) { fresh = null; }
                     UpdateInfo go = VersionHost.PickForInstall(old, fresh);
                     resolved(fresh != null && fresh.Error == null ? VersionHost.ToCard(fresh) : null);

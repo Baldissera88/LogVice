@@ -181,7 +181,7 @@ namespace LogVice.Tests
             try
             {
                 Updates.Gate = delegate { return "blocked for the test"; };
-                UpdateInfo r = Updates.Check();
+                UpdateInfo r = Updates.Check(true);
                 Check(r.Error == "blocked for the test" && r.Latest == null, "a check that the gate stops asks nobody and says why");
                 Updates.Gate = delegate { throw new InvalidOperationException(); };
                 Check(Updates.Blocked == UpdateGate.NoWindow, "a gate that fails stops the check");

@@ -22,6 +22,12 @@ namespace LogVice
         public string Notes;
         public bool Prerelease;
         public DateTime CheckedUtc;
+        // For a failed check: the exact reason for Settings (such as "ProtocolError 403 rate limit"), when LogVice tried,
+        // and whether GitHub only asked it to wait (Wait, with the time of the next try in RetryUtc), which is not an error.
+        public string Detail;
+        public DateTime TriedUtc;
+        public bool Wait;
+        public DateTime RetryUtc;
 
         // An MSI install takes the MSI, a copy run from a folder the exe. Both need SHA256SUMS.txt.
         public bool CanInstallWith(bool installed)
@@ -251,8 +257,14 @@ namespace LogVice
         // Says why no check or download may happen now, or null. Unless the window sets it, nothing may happen.
         public static Func<string> Gate = delegate { return UpdateGate.NoWindow; };
 
-        // Reads a URL as text. Replaced in the tests.
-        public static Func<string, string> Fetch = FetchText;
+        // Asks GitHub. Throws a WebException when there is no answer at all. Replaced in the tests.
+        public static Func<UpdateRequest, UpdateReply> Send = SendRequest;
+
+        // The clock. Replaced in the tests.
+        public static Func<DateTime> UtcNow = delegate { return DateTime.UtcNow; };
+
+        // The page that redirects to the latest release; it does not use the API, so it is not counted against its limit.
+        public const string LatestPageUrl = ReleasesUrl + "/latest";
 
         // Writes a URL to a new file: url, path, progress (bytes so far, whole size or 0), cancelled. Replaced in the tests.
         public static Action<string, string, Action<long, long>, Func<bool>> Downloader = DownloadFile;
@@ -297,35 +309,210 @@ namespace LogVice
             }
         }
 
-        public static void CheckAsync(Action<UpdateInfo> done)
+        // manual: Check now, or a look before Update. An automatic check keeps still while GitHub has asked LogVice to wait.
+        public static void CheckAsync(Action<UpdateInfo> done, bool manual)
         {
             ThreadPool.QueueUserWorkItem(delegate
             {
-                UpdateInfo r = Check();
+                UpdateInfo r = Check(manual);
                 if (done != null) done(r);
             });
         }
 
-        public static UpdateInfo Check()
+        // Where the answer of releases/latest is kept with its ETag. Null: nowhere. Replaced in the tests.
+        public static string CachePath = DefaultCachePath();
+
+        static string DefaultCachePath()
+        {
+            string local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+            return string.IsNullOrEmpty(local) ? null : Path.Combine(Path.Combine(local, "LogVice"), "update-latest.txt");
+        }
+
+        static DateTime? waitUntil, lastTried;
+        static bool waitLoaded, triedLoaded;
+
+        static DateTime? ReadTicks(string name)
+        {
+            long ticks;
+            string s = Settings.Get(name);
+            if (string.IsNullOrEmpty(s) || !long.TryParse(s, NumberStyles.Integer, CultureInfo.InvariantCulture, out ticks)) return null;
+            try { return new DateTime(ticks, DateTimeKind.Utc); }
+            catch (ArgumentException) { return null; }
+        }
+
+        // Until when GitHub has asked LogVice to wait, or null.
+        public static DateTime? WaitUntil
+        {
+            get
+            {
+                if (!waitLoaded) { waitUntil = ReadTicks("UpdateWaitUntil"); waitLoaded = true; }
+                return waitUntil;
+            }
+            set
+            {
+                waitUntil = value;
+                waitLoaded = true;
+                if (value.HasValue) Settings.Set("UpdateWaitUntil", value.Value.Ticks.ToString(CultureInfo.InvariantCulture));
+                else Settings.Remove("UpdateWaitUntil");
+            }
+        }
+
+        // When the last check failed, the time of that try; null when the last try worked.
+        public static DateTime? LastFailedTry
+        {
+            get
+            {
+                if (!triedLoaded) { lastTried = ReadTicks("UpdateTried"); triedLoaded = true; }
+                return lastTried;
+            }
+            set
+            {
+                lastTried = value;
+                triedLoaded = true;
+                if (value.HasValue) Settings.Set("UpdateTried", value.Value.Ticks.ToString(CultureInfo.InvariantCulture));
+                else Settings.Remove("UpdateTried");
+            }
+        }
+
+        public static UpdateInfo Check(bool manual)
         {
             UpdateInfo r = new UpdateInfo();
             string blocked = Blocked;
             if (blocked != null) { r.Error = blocked; return r; }
+            DateTime now = UtcNow();
+            DateTime? until = WaitUntil;
+            if (UpdateReasons.ShouldSkip(until, now, manual))
+            {
+                // No call to GitHub: the answer kept from the last one when there is one, otherwise the wait.
+                UpdateCache kept = UpdateCache.Load(CachePath);
+                if (kept != null)
+                {
+                    Parse(kept.Body, r);
+                    r.CheckedUtc = kept.SavedUtc;
+                    if (r.Error == null && !StillPublishing(r)) return r;
+                    r = new UpdateInfo();
+                }
+                r.Wait = true;
+                r.RetryUtc = until.Value;
+                r.Error = UpdateReasons.WaitText(until.Value);
+                r.Detail = "Waiting until " + UpdateReasons.Clock(until.Value);
+                return r;
+            }
+            UpdateFailure f;
+            int code = 0;
             try
             {
-                string json = Fetch(ApiUrl);
-                Parse(json, r);
-                r.CheckedUtc = DateTime.UtcNow;
-                if (StillPublishing(r)) return r;
-                Settings.Set("UpdateChecked", r.CheckedUtc.Ticks.ToString(CultureInfo.InvariantCulture));
+                UpdateCache cache = UpdateCache.Load(CachePath);
+                UpdateRequest q = new UpdateRequest();
+                q.Url = ApiUrl;
+                q.Accept = "application/vnd.github+json";
+                if (cache != null) { q.IfNoneMatch = cache.ETag; q.IfModifiedSince = cache.LastModified; }
+                UpdateReply a = Send(q);
+                if (a.Status == 200 || (a.Status == 304 && cache != null))
+                {
+                    string json = a.Status == 200 ? a.Body : cache.Body;
+                    if (!Settings.ReadOnly)
+                    {
+                        if (a.Status == 200) UpdateCache.Save(CachePath, a.ETag, a.LastModified, json, now);
+                        else UpdateCache.Save(CachePath, cache.ETag, cache.LastModified, json, now);
+                    }
+                    // With no call left, the next try waits for the reset; otherwise an old wait is over.
+                    if (a.RateRemaining != null && a.RateRemaining.Trim() == "0") WaitUntil = UpdateReasons.RetryAt(a.RateReset, a.RetryAfter, now);
+                    else if (WaitUntil.HasValue) WaitUntil = null;
+                    Parse(json, r);
+                    r.CheckedUtc = now;
+                    if (r.Error != null) { RecordTry(r, now); return r; }
+                    if (StillPublishing(r)) return r;
+                    RecordChecked(r);
+                    return r;
+                }
+                code = a.Status;
+                f = UpdateReasons.ForReply(a, now);
             }
-            catch (WebException ex)
+            catch (WebException ex) { f = UpdateReasons.ForException(ex); }
+            catch (Exception ex) { f = UpdateReasons.ForException(ex); }
+            if (f.Wait) WaitUntil = f.RetryUtc;
+            if (code == 403 || code == 429)
             {
-                HttpWebResponse hr = ex.Response as HttpWebResponse;
-                r.Error = hr != null && hr.StatusCode == HttpStatusCode.NotFound ? "No release has been published yet." : "GitHub could not be reached.";
+                // The API is limited or blocked: the release page of github.com says the same without it.
+                UpdateInfo alt = CheckPages(now);
+                if (alt != null && (alt.Error == null || alt.Latest != null)) return alt;
             }
-            catch (Exception) { r.Error = "GitHub could not be reached."; }
+            r.Error = f.Text;
+            r.Detail = f.Detail;
+            r.Wait = f.Wait;
+            r.RetryUtc = f.RetryUtc;
+            RecordTry(r, now);
             return r;
+        }
+
+        static void RecordChecked(UpdateInfo r)
+        {
+            Settings.Set("UpdateChecked", r.CheckedUtc.Ticks.ToString(CultureInfo.InvariantCulture));
+            LastFailedTry = null;
+        }
+
+        static void RecordTry(UpdateInfo r, DateTime now)
+        {
+            r.TriedUtc = now;
+            LastFailedTry = now;
+        }
+
+        // The latest release without the API: github.com/<repo>/releases/latest redirects to the tag, and the files of a
+        // release have fixed addresses. Pre-releases do not come through it. Null when it does not work either.
+        static UpdateInfo CheckPages(DateTime now)
+        {
+            try
+            {
+                UpdateRequest q = new UpdateRequest();
+                q.Url = LatestPageUrl;
+                q.Accept = "text/html";
+                q.NoRedirect = true;
+                UpdateReply a = Send(q);
+                if (a.Status < 300 || a.Status > 399) return null;
+                string tag = UpdateReasons.TagFromLocation(LatestPageUrl, a.Location);
+                if (tag == null) return null;
+                UpdateInfo r = new UpdateInfo();
+                r.Latest = tag.TrimStart('v', 'V');
+                r.Url = ReleasesUrl + "/tag/" + tag;
+                r.Prerelease = r.Latest.IndexOf('-') >= 0;
+                r.Newer = !r.Prerelease && IsNewer(r.Latest, Program.Version);
+                r.MsiUrl = UpdateReasons.AssetUrl(tag, MsiName);
+                r.ExeUrl = UpdateReasons.AssetUrl(tag, ExeName);
+                if (r.Newer)
+                {
+                    // SHA256SUMS.txt is added last: a release without it is still being published.
+                    UpdateRequest h = new UpdateRequest();
+                    h.Url = UpdateReasons.AssetUrl(tag, SumsName);
+                    h.Head = true;
+                    h.NoRedirect = true;
+                    UpdateReply s = Send(h);
+                    if (s.Status >= 200 && s.Status < 400) r.SumsUrl = h.Url;
+                    r.Notes = NotesFromChangelog(tag, r.Latest);
+                }
+                r.CheckedUtc = now;
+                r.Detail = "github.com";
+                if (StillPublishing(r)) return r;
+                RecordChecked(r);
+                return r;
+            }
+            catch (Exception) { return null; }
+        }
+
+        // The section of this version in CHANGELOG.md at its tag, or null: the release page has the notes then.
+        static string NotesFromChangelog(string tag, string version)
+        {
+            try
+            {
+                UpdateRequest n = new UpdateRequest();
+                n.Url = UpdateReasons.ChangelogUrl(tag);
+                UpdateReply a = Send(n);
+                if (a.Status != 200 || string.IsNullOrEmpty(a.Body)) return null;
+                string notes = ReleaseNotes.Section(a.Body, version);
+                if (string.IsNullOrEmpty(notes)) return null;
+                return notes.Length > MaxNotes ? notes.Substring(0, MaxNotes) : notes;
+            }
+            catch (Exception) { return null; }
         }
 
         // A new release whose files are not attached yet: GitHub Actions adds them a few minutes after it is published.
@@ -510,11 +697,53 @@ namespace LogVice
             throw new WebException("GitHub sent too many redirects.");
         }
 
-        static string FetchText(string url)
+        static UpdateReply SendRequest(UpdateRequest q)
         {
-            using (WebResponse resp = Open(url, 10000, "application/vnd.github+json"))
-            using (Stream s = resp.GetResponseStream())
-                return ReadText(s, MaxText);
+            string url = q.Url;
+            for (int hop = 0; hop <= MaxRedirects; hop++)
+            {
+                HttpWebRequest req = Request(url, 10000);
+                if (q.Accept != null) req.Accept = q.Accept;
+                if (q.Head) req.Method = "HEAD";
+                if (!string.IsNullOrEmpty(q.IfNoneMatch)) req.Headers[HttpRequestHeader.IfNoneMatch] = q.IfNoneMatch;
+                DateTime since;
+                if (!string.IsNullOrEmpty(q.IfModifiedSince) && DateTime.TryParse(q.IfModifiedSince, CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out since)) req.IfModifiedSince = since;
+                HttpWebResponse resp;
+                try { resp = (HttpWebResponse)req.GetResponse(); }
+                catch (WebException ex)
+                {
+                    resp = ex.Response as HttpWebResponse;
+                    if (resp == null) throw;
+                }
+                using (resp)
+                {
+                    UpdateReply a = new UpdateReply();
+                    a.Status = (int)resp.StatusCode;
+                    a.Reason = resp.StatusDescription;
+                    a.ETag = resp.Headers["ETag"];
+                    a.LastModified = resp.Headers["Last-Modified"];
+                    a.Location = resp.Headers["Location"];
+                    a.RateRemaining = resp.Headers["X-RateLimit-Remaining"];
+                    a.RateReset = resp.Headers["X-RateLimit-Reset"];
+                    a.RetryAfter = resp.Headers["Retry-After"];
+                    if (a.Status >= 300 && a.Status <= 399 && a.Status != 304)
+                    {
+                        if (q.NoRedirect) return a;
+                        url = NextUrl(url, a.Location);
+                        continue;
+                    }
+                    if (!q.Head && a.Status != 304)
+                    {
+                        try
+                        {
+                            using (Stream s = resp.GetResponseStream()) a.Body = ReadText(s, a.Status == 200 ? MaxText : 65536);
+                        }
+                        catch (Exception) { if (a.Status == 200) throw; }
+                    }
+                    return a;
+                }
+            }
+            throw new WebException("GitHub sent too many redirects.");
         }
 
         // Reads UTF-8 text up to max bytes; a longer reply is refused rather than held in memory.

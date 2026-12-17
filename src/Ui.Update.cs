@@ -28,6 +28,28 @@ namespace LogVice
             get { return Demo != null ? "2.2.0" : Program.Version; }
         }
 
+        // The made-up answer of a picture: a failed check in the state that --update names, with the last good check the day before.
+        public static UpdateInfo DemoFailed(string state)
+        {
+            UpdateInfo r = new UpdateInfo();
+            DateTime day = DateTime.Now.Date;
+            r.CheckedUtc = day.AddDays(-1).AddHours(8).AddMinutes(41).ToUniversalTime();
+            r.TriedUtc = day.AddHours(10).AddMinutes(5).ToUniversalTime();
+            if (state == "waiting")
+            {
+                r.Wait = true;
+                r.RetryUtc = day.AddHours(10).AddMinutes(42).ToUniversalTime();
+                r.Error = UpdateReasons.WaitText(r.RetryUtc);
+                r.Detail = "ProtocolError 403 rate limit";
+            }
+            else
+            {
+                r.Error = UpdateReasons.NotTrusted;
+                r.Detail = "TrustFailure";
+            }
+            return r;
+        }
+
         public static UpdateInfo DemoInfo()
         {
             UpdateInfo r = new UpdateInfo();
@@ -52,6 +74,25 @@ namespace LogVice
         static string WhenText(DateTime utc)
         {
             return utc.ToLocalTime().ToString("d MMMM yyyy HH:mm", CultureInfo.CurrentCulture);
+        }
+
+        // The reason of a failed check, the rest of the line, and under it in small text the exact status for a ticket.
+        public static string FailedText(UpdateInfo r, string rest)
+        {
+            string s = r.Error + rest;
+            if (!string.IsNullOrEmpty(r.Detail)) s += "\r\nDetails: " + r.Detail;
+            return s;
+        }
+
+        // " Last tried 10:05." after a check that failed, with the day when it was not today. Empty when the last try worked.
+        public static string TriedText(UpdateInfo r)
+        {
+            DateTime? t = null;
+            if (r != null) { if (r.Error != null && r.TriedUtc != default(DateTime)) t = r.TriedUtc; }
+            else if (Demo == null) t = Updates.LastFailedTry;
+            if (!t.HasValue) return "";
+            DateTime local = DateTime.SpecifyKind(t.Value, DateTimeKind.Utc).ToLocalTime();
+            return " Last tried " + (local.Date == DateTime.Now.Date ? local.ToString("HH:mm", CultureInfo.InvariantCulture) : local.ToString("d MMMM HH:mm", CultureInfo.CurrentCulture)) + ".";
         }
 
         // The rows of Settings > Updates that LogVice makes: the check, and the version with Check now and Install.
@@ -94,8 +135,8 @@ namespace LogVice
                 string where = " Releases are published on " + Updates.ReleasesUrl + ".";
                 if (blocked != null && !policy) { desc = blocked + where; text = "Check now"; }
                 else if (policy) { desc = where.TrimStart(); text = "Check now"; }
-                else if (r == null) { desc = "You have LogVice " + Program.Version + "." + when + where; text = "Check now"; }
-                else if (r.Error != null) { desc = r.Error + when + where; text = "Check now"; }
+                else if (r == null) { desc = "You have LogVice " + Program.Version + "." + when + TriedText(null) + where; text = "Check now"; }
+                else if (r.Error != null) { desc = FailedText(r, when + TriedText(r) + where); text = "Check now"; }
                 else if (r.Newer)
                 {
                     bool can = Demo != null || r.CanInstall;
@@ -151,7 +192,7 @@ namespace LogVice
                         });
                     }
                     catch (InvalidOperationException) { }
-                });
+                }, true);
             });
             b.ApplyTheme(theme);
             show();

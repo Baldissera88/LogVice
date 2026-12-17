@@ -32,6 +32,8 @@ namespace Vice.Shared
         public bool Newer;
         // Null when GitHub answered. Otherwise the reason, such as "GitHub could not be reached.".
         public string Error;
+        // GitHub only asked the tool to wait (a limit): the card shows it quietly, not as a failure.
+        public bool Wait;
         public DateTime CheckedUtc;
     }
 
@@ -121,6 +123,9 @@ namespace Vice.Shared
         // Called on the UI thread when the card must be drawn again.
         public event Action Changed;
 
+        // True while the running check was asked for by the person (Check now, Check again); false for the automatic ones.
+        public bool Manual;
+
         public VersionCardState State = VersionCardState.NotChecked;
         public VersionCheck Last;
         DateTime? started;
@@ -190,6 +195,7 @@ namespace Vice.Shared
                 return false;
             }
             inFlight = true;
+            Manual = manual;
             started = UtcNow();
             State = VersionCardState.Checking;
             int gen = ++generation;
@@ -351,8 +357,8 @@ namespace Vice.Shared
                     return v;
                 case VersionCardState.Failed:
                     string err = last != null ? Plain(last.Error) : "";
-                    v.Status = err.Length == 0 || err.IndexOf("reached", StringComparison.OrdinalIgnoreCase) >= 0 ? "GitHub could not be reached" : err;
-                    v.Tone = 3;
+                    v.Status = err.Length == 0 ? "GitHub could not be reached" : err;
+                    v.Tone = last != null && last.Wait ? 0 : 3;
                     v.Actions = new VersionCardAction[] { VersionCardAction.CheckAgain };
                     return v;
                 case VersionCardState.Off:

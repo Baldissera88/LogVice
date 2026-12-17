@@ -13,7 +13,7 @@ namespace Vice.Shared.Tests
     {
         // The SHA-256 of the shared files, with \r\n read as \n. A change to them changes these, in every tool at once:
         // sha256sum src/VersionCard.cs src/Ui.VersionCard.cs
-        public const string ModelSha = "5b9507e749ca62f6d36c3c0bc8b33443e88634ecac8288b29a32ea3eed004b1c";
+        public const string ModelSha = "6f891a7e7c2e6b34b061dccb00cbc7ab8b16c7183d0374dd956f915690554c7f";
         public const string CardSha = "f269f1b0133bcd8206a3c8bb84531adec9ed62fc7eb15fed0be3c3db4f4390bc";
 
         static Action<bool, string> check;
@@ -196,6 +196,21 @@ namespace Vice.Shared.Tests
             Check(f.Checks == 2, "Check again asks again");
             f.Pending(Failed("No release has been published yet."));
             Check(mf.View().Status == "No release has been published yet", "another reason is said as it is");
+            VersionCheck wait = Failed("GitHub asked LogVice to wait. It checks again after 10:42.");
+            wait.Wait = true;
+            mf.CheckNow();
+            f.Pending(wait);
+            v = mf.View();
+            Check(v.Status == "GitHub asked LogVice to wait. It checks again after 10:42" && v.Tone == 0 && Actions(v) == "Check again", "a wait is said quietly, not as a failure");
+            mf.CheckNow();
+            f.Pending(Failed("The proxy asked for a sign-in, so GitHub could not be reached."));
+            Check(mf.View().Status == "The proxy asked for a sign-in, so GitHub could not be reached" && mf.View().Tone == 3, "a reason with the word reached is said as it is");
+            mf.Opened();
+            Check(!mf.Manual, "an automatic check is not manual");
+            f.Pending(Failed("x"));
+            mf.CheckNow();
+            Check(mf.Manual, "Check now is manual");
+            f.Pending(Failed("x"));
 
             Host off = new Host();
             off.On = false;
