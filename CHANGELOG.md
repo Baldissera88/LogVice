@@ -6,7 +6,8 @@ All versions of LogVice, newest first. LogVice was called Trace Lens up to versi
 
 | Version | Highlights | Upgrade |
 |---|---|---|
-| **3.0.1** (latest) | | Run the MSI, or select Install in the status bar when LogVice says a new version is out. It replaces Trace Lens and any earlier version |
+| **3.1.0** (latest) | A version card at the top of the start page with the installed version and the update state, and an update check every time LogVice opens | Run the MSI, or select Install in the status bar or on the card when LogVice says a new version is out. It replaces Trace Lens and any earlier version |
+| 3.0.1 | Follow an item finds a Microsoft 365 Apps install that failed, read from the Office CSP | |
 | 3.0.0 | An optional new layout with a sidebar, a top bar and a command palette (Ctrl+K), and one update window that shows each step instead of the Windows Installer window | |
 | 2.2.0 | Findings that name the known problems in a log, saved views that open the right logs with one click, names next to the IDs in Intune logs, and a small Watch window that alerts you to new errors | |
 | 2.1.0 | Compare two logs, collect the logs of a PC into one zip, an error timeline, bookmarks and notes, export to CSV or an HTML report, and anonymous usage data that is off until you turn it on | |
@@ -29,6 +30,28 @@ All versions of LogVice, newest first. LogVice was called Trace Lens up to versi
 | 1.1.0 | Windows 11 style with light and dark themes | |
 
 ![LogVice in the Vice theme](docs/images/main-vice.png)
+
+## LogVice 3.1.0
+
+17 December 2026.
+
+| | |
+|---|---|
+| Product code | `{144DFFE8-2FFE-4BCE-900F-62DD664FE194}` |
+| Upgrade code | `{2A8DF866-E6D4-4A44-ABAC-C64CA0D367B3}` (unchanged) |
+| Files | `LogVice.msi`, `LogVice.exe`, `SHA256SUMS.txt` |
+
+LogVice 3.1.0 shows the version and the update state on the start page, and checks for a new version every time it opens.
+
+### New
+
+- **A version card on the start page.** A card at the top of the start page, in both layouts, shows the installed version, how it was installed (MSI or exe), its build date and the answer of the update check. **Check now** is on the card.
+- **Command line: `--update <state>`.** Shows the version card in a given state in pictures (`--shot`), without asking GitHub.
+
+### Changed
+
+- **The update check runs every time LogVice opens.** LogVice now checks for a new version right when it opens, not 8 seconds later, and then every 6 hours.
+- **Update on the card looks at the release again before it installs.** A release whose files were added after it was published still installs.
 
 ## LogVice 3.0.1
 
@@ -555,13 +578,14 @@ LogVice needs Windows 10, Windows 11 or Windows Server 2016 or later. It runs on
 
 | Package | How to upgrade from an earlier version |
 | --- | --- |
-| LogVice.msi | Run the 3.0.1 MSI. It replaces Trace Lens or an earlier LogVice in place, with no uninstall needed |
+| LogVice.msi | Run the 3.1.0 MSI. It replaces Trace Lens or an earlier LogVice in place, with no uninstall needed |
 | LogVice.exe (portable) | Delete TraceLens.exe and use LogVice.exe. Your settings are copied on first start |
 
 | MSI setting | Value |
 | --- | --- |
 | Install command | `msiexec /i LogVice.msi /qn` |
-| Uninstall command | `msiexec /x {4F15E3B9-ABFE-4187-984C-561AECF8BCA0} /qn` |
+| Uninstall command | `msiexec /x {144DFFE8-2FFE-4BCE-900F-62DD664FE194} /qn` |
+| Product code (3.1.0) | `{144DFFE8-2FFE-4BCE-900F-62DD664FE194}` |
 | Product code (3.0.1) | `{4F15E3B9-ABFE-4187-984C-561AECF8BCA0}` |
 | Product code (3.0.0) | `{C8E2EC3A-AB9B-4E4C-8C37-052DC764CF5B}` |
 | Product code (2.2.0) | `{60035680-64E9-461A-83FB-89EC7F4656F8}` |
@@ -590,7 +614,7 @@ LogVice needs Windows 10, Windows 11 or Windows Server 2016 or later. It runs on
 | Install context | System, per machine |
 | Restart | Not needed |
 
-In Intune or ConfigMgr, add 3.0.1 as a new app that supersedes the earlier version and detects the new product code. Devices then upgrade without an uninstall step.
+In Intune or ConfigMgr, add 3.1.0 as a new app that supersedes the earlier version and detects the new product code. Devices then upgrade without an uninstall step.
 
 ## Known limitations
 
