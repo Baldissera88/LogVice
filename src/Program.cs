@@ -194,12 +194,14 @@ namespace LogVice
         public bool Watch;
         // --layout new|classic: the layout for this run only. Null when not given.
         public string Layout;
+        // --update: the state of the version card in a picture (VersionHost.ShotStates).
+        public string UpdateState;
         // --fold: start with the sidebar folded (the new layout).
         public bool Fold;
         // Options that were ignored, each with the reason. The window says so in its status bar.
         public readonly List<string> Ignored = new List<string>();
 
-        static readonly string[] WithValue = { "--shot", "--theme", "--page", "--select", "--scale", "--size", "--line", "--time", "--find", "--filter", "--view", "--layout" };
+        static readonly string[] WithValue = { "--shot", "--theme", "--page", "--select", "--scale", "--size", "--line", "--time", "--find", "--filter", "--view", "--layout", VersionHost.StateArg };
         static readonly string[] TimeFormats =
         {
             "yyyy-MM-dd HH:mm:ss.fffffff", "yyyy-MM-dd HH:mm:ss.ffffff", "yyyy-MM-dd HH:mm:ss.fffff", "yyyy-MM-dd HH:mm:ss.ffff",
@@ -251,6 +253,7 @@ namespace LogVice
                 else if (low == "--shot" && more) o.Shot = args[++i];
                 else if (low == "--theme" && more) o.Theme = args[++i];
                 else if (low == "--page" && more) o.Page = args[++i];
+                else if (low == VersionHost.StateArg && more) o.UpdateState = args[++i].ToLowerInvariant();
                 else if (low == "--select" && more) o.Select = args[++i];
                 else if (low == "--scale" && more) o.Scale = args[++i];
                 else if (low == "--find" && more) o.Find = args[++i];

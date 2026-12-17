@@ -280,8 +280,9 @@ namespace LogVice
             get { return !BlockedByPolicy && Settings.GetBool("UpdateCheck", true); }
         }
 
-        // The first check comes this long after the window is shown, then one every CheckEvery while LogVice stays open.
-        public static readonly TimeSpan FirstCheckAfter = TimeSpan.FromSeconds(8);
+        // The first check comes this long after the window is shown (at once), then one every CheckEvery while LogVice stays open.
+        // The version card runs them (VersionCardModel).
+        public static readonly TimeSpan FirstCheckAfter = TimeSpan.Zero;
         public static readonly TimeSpan CheckEvery = TimeSpan.FromHours(6);
 
         public static DateTime? LastChecked

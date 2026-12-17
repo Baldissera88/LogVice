@@ -219,6 +219,7 @@ namespace LogVice
         const int MaxRecent = 8;
 
         readonly WelcomeHead head = new WelcomeHead(HeadTitle, HeadDesc);
+        Vice.Shared.VersionCard versionCard;
         readonly WelcomeCard cOpen, cBrowse, cFollow, cLook;
         public readonly FlatButton ResumeButton;
         readonly FlatButton bCollect;
@@ -279,6 +280,20 @@ namespace LogVice
             InitViews();
             if (Telemetry.CanAsk) AddUsageQuestion();
             ThemedScroll.Attach(this, new PageScroll(this), delegate { return theme; });
+        }
+
+        // The installed version and the update check, under the headline. Set once by the window.
+        public Vice.Shared.VersionCard VersionCard
+        {
+            get { return versionCard; }
+            set
+            {
+                if (versionCard != null || value == null) return;
+                versionCard = value;
+                versionCard.Relayout += delegate { PerformLayout(); };
+                Controls.Add(versionCard);
+                PerformLayout();
+            }
         }
 
         // Asked once: either answer hides it for good.
@@ -468,6 +483,7 @@ namespace LogVice
                 IThemed th = c as IThemed;
                 if (th != null) th.ApplyTheme(t);
             }
+            if (versionCard != null) versionCard.Invalidate();
         }
 
         int ColumnWidth()
@@ -493,6 +509,8 @@ namespace LogVice
             int gap = Dpi.S(12);
             int colW = (cw - gap * (cols - 1)) / cols;
             int headH = head.Measure(cw);
+            int cardH0 = versionCard != null && versionCard.Visible ? versionCard.Measure(cw) : 0;
+            int vcH = cardH0 > 0 ? cardH0 + Dpi.S(16) : 0;
             WelcomeCard[] wc = { cOpen, cBrowse, cFollow, cLook };
             int cardsH = 0;
             int[] heights = new int[wc.Length];
@@ -516,13 +534,18 @@ namespace LogVice
             int usageH = usage != null ? usage.Measure(cw) : 0;
             int collectH = bCollect.Height + Dpi.S(14);
             int viewsH = views.Measure(cw) + Dpi.S(22);
-            int total = headH + Dpi.S(20) + resumeH + cardsH + collectH + viewsH + (usageH > 0 ? usageH + Dpi.S(20) : 0) + Dpi.S(32) + recentHead + recentBody + Dpi.S(32) + labelH + Dpi.S(8) + locBody + Dpi.S(32) + footH;
+            int total = headH + Dpi.S(20) + vcH + resumeH + cardsH + collectH + viewsH + (usageH > 0 ? usageH + Dpi.S(20) : 0) + Dpi.S(32) + recentHead + recentBody + Dpi.S(32) + labelH + Dpi.S(8) + locBody + Dpi.S(32) + footH;
             contentH = total + Dpi.S(56);
             int max = Math.Max(0, contentH - Height);
             if (scrollY > max) scrollY = max;
             int y = Math.Max(Dpi.S(28), (Height - total) / 3) - scrollY;
             head.SetBounds(x0, y, cw, headH);
             y += headH + Dpi.S(20);
+            if (vcH > 0)
+            {
+                versionCard.SetBounds(x0, y - Dpi.S(4), cw, cardH0);
+                y += vcH;
+            }
             if (hasResume)
             {
                 ResumeButton.SetBounds(x0, y, Math.Min(ResumeButton.Width, cw), ResumeButton.Height);

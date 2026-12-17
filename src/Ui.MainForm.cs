@@ -486,6 +486,7 @@ namespace LogVice
             start.RecentRemoved += delegate (RecentEntry en) { Settings.RemoveRecent(en.Paths); RefreshRecent(); };
             start.ResumeRequested += delegate { LeaveHome(); };
             start.TryNewLayout += delegate { SetLayoutLater(true, true); };
+            start.VersionCard = NewVersionCard();
 
             split = new SplitContainer();
             split.Dock = DockStyle.Fill;

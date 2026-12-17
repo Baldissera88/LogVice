@@ -338,6 +338,7 @@ namespace LogVice
         readonly Func<HomeModel> build;
         readonly Func<bool> canSwitch;
         HomeModel model = new HomeModel();
+        Vice.Shared.VersionCard versionCard;
         int headY, recentY, viewsY, placesY, emptyY;
 
         public event Action<string> Go;
@@ -381,6 +382,21 @@ namespace LogVice
         void Raise(string id)
         {
             if (Go != null) Go(id);
+        }
+
+        // The installed version and the update check, under the headline. Set once by the window.
+        public Vice.Shared.VersionCard VersionCard
+        {
+            get { return versionCard; }
+            set
+            {
+                if (versionCard != null || value == null) return;
+                versionCard = value;
+                versionCard.Relayout += delegate { PerformLayout(); };
+                Controls.Add(versionCard);
+                Track(versionCard);
+                PerformLayout();
+            }
         }
 
         public override string Id { get { return ShellPlaces.Home; } }
@@ -451,6 +467,7 @@ namespace LogVice
         {
             base.ApplyTheme(t);
             foreach (Control c in Controls) { IThemed th = c as IThemed; if (th != null) th.ApplyTheme(t); }
+            if (versionCard != null) versionCard.Invalidate();
         }
 
         // The page is what it is: nothing more to set for a screenshot.
@@ -475,6 +492,12 @@ namespace LogVice
             headY = y;
             bClassic.Location = new Point(x0 + cw - bClassic.Width, y + (Fonts.Title.Height - bClassic.Height) / 2 + Dpi.S(2));
             y += Fonts.Title.Height + Dpi.S(18);
+            if (versionCard != null && versionCard.Visible)
+            {
+                int vch = versionCard.Measure(cw);
+                versionCard.SetBounds(x0, y, cw, vch);
+                y += vch + gap;
+            }
             if (model.HasLogs)
             {
                 bool two = W >= Dpi.S(900);
@@ -571,6 +594,7 @@ namespace LogVice
         IShellPage MakeHomePage()
         {
             HomePage p = new HomePage(HomeModelNow, delegate { return LayoutChoice.CanSwitch(layoutPolicy); });
+            p.VersionCard = NewVersionCard();
             p.Go += delegate (string id) { ShowPlace(id, null, true); };
             p.OpenRequested += delegate { PickFiles(false, null); };
             p.BrowseRequested += delegate { ShowPlace(ShellPlaces.Browse, null, true); };

@@ -18,6 +18,9 @@ namespace LogVice
         public static Action<UpdateInfo> Install;
         // Screenshots show this instead of asking GitHub.
         public static UpdateInfo Demo;
+        // Set by the main window: the answer of Check now here, and a change of the setting, for the version card.
+        public static Action<UpdateInfo> Checked;
+        public static Action SettingChanged;
 
         // The version in use: the real one, or the made-up older one of a screenshot.
         public static string Have
@@ -67,7 +70,12 @@ namespace LogVice
             {
                 FluentToggle tog = new FluentToggle();
                 tog.SetSilently(Settings.GetBool("UpdateCheck", true));
-                tog.Changed += Safe.Wrap(delegate { if (Demo == null) Settings.SetBool("UpdateCheck", tog.On); });
+                tog.Changed += Safe.Wrap(delegate
+                {
+                    if (Demo != null) return;
+                    Settings.SetBool("UpdateCheck", tog.On);
+                    if (SettingChanged != null) SettingChanged();
+                });
                 l.Add(new SettingRow(Glyph.Reload, "Check for updates", "", tog));
             }
 
@@ -139,6 +147,7 @@ namespace LogVice
                             shown = res;
                             if (res.Error == null) Last = res;
                             show();
+                            if (Checked != null) Checked(res);
                         });
                     }
                     catch (InvalidOperationException) { }
@@ -285,7 +294,6 @@ namespace LogVice
         bool installingUpdate;
         // Set by the worker before it closes the update window when the helper took over, so it is never read too early.
         volatile bool updateHandedOff;
-        System.Windows.Forms.Timer updateTimer;
 
         // What stops an update check here. Runs on any thread.
         string UpdateBlocked()
@@ -301,7 +309,7 @@ namespace LogVice
             return why;
         }
 
-        // About 8 seconds after the window is shown, then every 6 hours while LogVice is open.
+        // Right after the window is shown, then every 6 hours while LogVice is open.
         void StartUpdateCheck()
         {
             Updates.Gate = UpdateBlocked;
@@ -329,15 +337,8 @@ namespace LogVice
                     once.Start();
                 }
             }
-            updateTimer = new System.Windows.Forms.Timer();
-            updateTimer.Interval = (int)Updates.FirstCheckAfter.TotalMilliseconds;
-            updateTimer.Tick += Safe.Wrap(delegate
-            {
-                updateTimer.Interval = (int)Updates.CheckEvery.TotalMilliseconds;
-                if (!Updates.Enabled || installingUpdate) return;
-                Updates.CheckAsync(delegate (UpdateInfo r) { SafeInvoke(delegate { UpdateFound(r); }); });
-            });
-            updateTimer.Start();
+            // At once, then every 6 hours, one check at a time: the version card runs it and shows the answer.
+            OpenVersionCard();
         }
 
         void UpdateFound(UpdateInfo r)
