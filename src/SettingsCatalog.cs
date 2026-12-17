@@ -193,7 +193,7 @@ namespace LogVice
 
             // Updates
             D("updatecheck", Updates, "Check for updates", "At every start and every 6 hours while it is open, LogVice asks GitHub for the latest version.",
-                "A line in the status bar shows when there is a newer one. Nothing about you or your logs is sent. Never on the command line, as SYSTEM, in Windows PE, during Windows setup or the ESP, or while a task sequence runs. Administrators can turn it off for everyone with the DWORD DisableUpdateCheck = 1 under HKLM\\SOFTWARE\\Policies\\LogVice.",
+                "The card at the top of the start page shows the answer, and a line in the status bar shows when there is a newer one. Nothing about you or your logs is sent. Never on the command line, as SYSTEM, in Windows PE, during Windows setup or the ESP, or while a task sequence runs. Administrators can turn it off for everyone with the DWORD DisableUpdateCheck = 1 under HKLM\\SOFTWARE\\Policies\\LogVice.",
                 "github version release policy", "UpdateCheck", "1"),
             Row(D("updates", Updates, "Updates", "The version you have and the newest on GitHub, with Check now and Install.", null, "github version release install download"), "Updates"),
             D("releasepage", Updates, "Release page", "The releases of LogVice on GitHub.", null, "github download msi exe"),

@@ -65,7 +65,7 @@ LogVice 3.0 has a second layout beside the classic one. It is optional. LogVice 
 | Sidebar | **Home**, **Logs**, **Findings**, **Views**, **Browse** and **Recent**, and **Follow**, **Compare**, **Collect** and **Lookup** under Tools. **Settings** and **Help** are at the bottom. A number shows the errors in Logs and the findings in Findings |
 | Top bar | Back and Forward, **Open**, the open logs as a breadcrumb, one search box that opens the command palette, **Live**, **Watch**, **Save** and the theme button |
 | Logs | The log list with the counts, the error timeline, the filters and the detail pane. These are the same ones as in the classic layout, with the same keys |
-| Home | What is open, the findings at a glance, your recent logs and your views, and the folders found on this PC |
+| Home | The installed version and the update check, what is open, the findings at a glance, your recent logs and your views, and the folders found on this PC |
 
 ![Home in the new layout](images/new-home-vice.png)
 
@@ -102,6 +102,8 @@ Other ways to open logs:
 - **Wildcards.** From the command line, `LogVice.exe "C:\Windows\CCM\Logs\CcmExec*.lo*"` opens every match.
 
 Files are opened read-only with full sharing, so clients keep writing and rolling them.
+
+A card under the headline shows the installed version, its build date and the answer of the update check, with **Check now**. See [Updates](#updates).
 
 ![The start page](images/start-vice.png)
 
@@ -641,6 +643,7 @@ LogVice.exe C:\Temp\CONTOSO-LT0417.logvice
 | `--watch` | Opens the logs, turns Live on and starts watching with the LogVice window minimised. See [Watch window](#watch-window) |
 | `--theme <name>` | Uses this theme for this run only: Light, Dark, Vice, Terminal, Amber, Synthwave or System |
 | `--layout new\|classic` | Uses this layout for this run only. A policy that fixes the layout wins over it. See [The new layout](#the-new-layout) |
+| `--update <state>` | For pictures with `--shot`: the state of the version card, one of `uptodate`, `available`, `noinstall`, `checking`, `failed`, `off` or `managed`. Nothing is asked from GitHub |
 | `--fold` | With the new layout: starts with the sidebar folded |
 | `--demo` | Opens made-up ConfigMgr, Intune and agent logs of CONTOSO-LT0417, merged by time. Nothing on this PC is read |
 | `--timing` | Writes how long each step of the start took to `%TEMP%\LogVice-start.txt`, to find out why LogVice starts slowly |
@@ -692,7 +695,7 @@ For screenshots, `--shot <file.png>` with `--size WxH` saves a picture of the wi
 
 ### Updates
 
-About 8 seconds after it opens, and then every 6 hours while it stays open, LogVice asks GitHub (`api.github.com`) for its latest release. When it is newer, the status bar says so with **Install**. The check waits while **Collect logs** runs, and pre-releases are not offered.
+Right after the window is shown (also when an earlier check was recent), and then every 6 hours while it stays open, LogVice asks GitHub (`api.github.com`) for its latest release, one check at a time. The card at the top of the start page, in both layouts, shows the installed version ("Installed: 3.0.1 (MSI), 15 December 2026") and the answer: "Checking for updates…", "Up to date, checked at 08:41", "3.1.0 is ready" with **Update** and **What's new**, "GitHub could not be reached" with **Check again**, "Update check is off" or "Updates are managed by your organization". **Check now** is on the card. **Update** looks at the release again before it installs, so a release whose files were attached after it was published still installs. When a newer one is out, the status bar also says so with **Install**. **Install** waits while **Collect logs** runs, and pre-releases are not offered.
 
 ![The update note in the status bar](images/update-note-vice.png)
 
@@ -757,7 +760,7 @@ LogVice reads your logs on your computer. Files are opened read-only, so nothing
 
 | What | When | Where to | Turn it off |
 |---|---|---|---|
-| Update check | About 8 seconds after LogVice starts, and every 6 hours while it is open | `api.github.com`, which version is the latest. When you select **Install**, the download comes from `github.com` | Settings > Updates, or the policy `DisableUpdateCheck` |
+| Update check | Right after the window is shown, and every 6 hours while it is open | `api.github.com`, which version is the latest. When you select **Install**, the download comes from `github.com` | Settings > Updates, or the policy `DisableUpdateCheck` |
 | Anonymous usage data | Once a day, only after you turned it on | The author of LogVice, over HTTPS | Settings > Data and privacy, or the policy `DisableUsageData` |
 | Names for Intune IDs | Only after you sign in under Settings > Intune names, and when names are looked up | `login.microsoftonline.com` and `graph.microsoft.com`. Only the IDs of Intune items go to Graph, never log text. The names are saved on this PC for 7 days in `%LOCALAPPDATA%\LogVice\names.json` | Do not sign in, or the policy `DisableGraphSignIn`. **Clear the cache** removes the saved names. See [Names for Intune IDs](#names-for-intune-ids) |
 | Report a problem, Suggest a feature | Only when you send it | GitHub, or an e-mail to the author | Do not send. A page shows the text first |
