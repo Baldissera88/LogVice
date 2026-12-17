@@ -4,6 +4,16 @@ What is planned after LogVice 2.2.0. Everything released so far is in [CHANGELOG
 
 ## Next
 
+### Next release: version on the start page, and a check for updates at every start
+
+The same in every Vice app (TrackVice, LogVice, PolicyVice, PxeVice, NotifyVice, DiagVice, and PackVice and PatchVice when they ship):
+
+- **The start page shows the version.** At the top of the start page (Overview or Home), beside the app's name: the installed version, and the update state in plain words: "Up to date", "Checking for updates…", "LogVice X.Y.Z is out" with **Install**, or "Could not check: no connection" with **Try again**. The same place, words and look in every app.
+- **A check at every start.** Each time the app opens it asks GitHub for the latest release in the background, a few seconds after the window is shown, without slowing the start. No skip because an earlier check was recent; while it stays open it checks again every 6 hours, as today.
+- **Install looks again on click**, so a release whose files were attached after it was published still installs (as TrackVice 3.0.2 does).
+- **Policy and settings stay in charge.** The existing "Check for updates" setting and its ADMX policy turn the check off; then the start page shows the version and "Updates are managed by your organization".
+- **One shared piece of code** for the check, the words and the start-page line, so a fix in one app reaches the others.
+
 ### 1. Code signing
 
 The exe and the MSI are unsigned, so SmartScreen warns on a download, and AppLocker or WDAC need your own certificate. Signing them would remove the first and make the second easier.
