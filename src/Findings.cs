@@ -329,10 +329,23 @@ namespace LogVice
                 Next = S("Read the lines just before it. AgentExecutor.log shows the output and the errors of the script.",
                     "Run the script on a test device as SYSTEM, with the same PowerShell version and the same 32 or 64 bit setting.",
                     "Check that the script ends with the exit code you expect."),
-                Files = @"IntuneManagementExtension|AgentExecutor|HealthScripts",
+                Files = @"IntuneManagementExtension|AgentExecutor",
                 Patterns = S(@"(?:script|remediation).{0,100}?(?:finished|exited|ended|completed|returned|failed).{0,40}?exit ?code\W{0,6}(?<code>-?\d+)",
                     @"policy result\s*=\s*Failed(?:\s*\(exit code\s*(?<code>-?\d+)\))?"),
                 Codes = L(0), CodesExclude = true, Needles = S("script", "policy result"), SeenLabel = "Exit codes"
+            },
+            new FindingRule
+            {
+                // In HealthScripts.log a detection script ends with 1 when it found what it looks for; that is its answer, not a failure.
+                Id = "remediation-failed", Severity = FindingSeverity.Problem, Title = "A PowerShell script or remediation failed",
+                Meaning = "A remediation script ended with an exit code other than 0 or 1, or Intune marked its policy as failed. A detection script that ends with 1 found what it looks for, which is not a failure.",
+                Next = S("Read the lines just before it. HealthScripts.log shows the output and the errors of the script.",
+                    "Run the script on a test device as SYSTEM, with the same PowerShell version and the same 32 or 64 bit setting.",
+                    "Check that the script ends with the exit code you expect."),
+                Files = @"HealthScripts",
+                Patterns = S(@"(?:script|remediation).{0,100}?(?:finished|exited|ended|completed|returned|failed).{0,40}?exit ?code\W{0,6}(?<code>-?\d+)",
+                    @"policy result\s*=\s*Failed(?:\s*\(exit code\s*(?<code>-?\d+)\))?"),
+                Codes = L(0, 1), CodesExclude = true, Needles = S("script", "policy result"), SeenLabel = "Exit codes"
             },
             new FindingRule
             {
