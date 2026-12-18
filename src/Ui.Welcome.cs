@@ -82,6 +82,12 @@ namespace LogVice
             get { return Dpi.S(76); }
         }
 
+        // Where the title ends, in the coordinates of the head: the version chip goes right after it.
+        public int TitleRight
+        {
+            get { return TextX + TextRenderer.MeasureText(Title, Fonts.Title, new Size(int.MaxValue, int.MaxValue), TextFormatFlags.NoPadding | TextFormatFlags.SingleLine).Width; }
+        }
+
         public int Measure(int width)
         {
             return Math.Max(Dpi.S(64), Fonts.Title.Height + Dpi.S(6) + Draw.WrapHeight(Desc, Fonts.Ui, Math.Max(Dpi.S(80), width - TextX)) + Dpi.S(4));
@@ -219,7 +225,8 @@ namespace LogVice
         const int MaxRecent = 8;
 
         readonly WelcomeHead head = new WelcomeHead(HeadTitle, HeadDesc);
-        Vice.Shared.VersionCard versionCard;
+        Vice.Shared.VersionChip versionChip;
+        Vice.Shared.VersionBar versionBar;
         readonly WelcomeCard cOpen, cBrowse, cFollow, cLook;
         public readonly FlatButton ResumeButton;
         readonly FlatButton bCollect;
@@ -282,18 +289,17 @@ namespace LogVice
             ThemedScroll.Attach(this, new PageScroll(this), delegate { return theme; });
         }
 
-        // The installed version and the update check, under the headline. Set once by the window.
-        public Vice.Shared.VersionCard VersionCard
+        // The version chip after the title and the bar for a newer release under it. Set once by the window.
+        public void SetVersion(Vice.Shared.VersionChip chip, Vice.Shared.VersionBar bar)
         {
-            get { return versionCard; }
-            set
-            {
-                if (versionCard != null || value == null) return;
-                versionCard = value;
-                versionCard.Relayout += delegate { PerformLayout(); };
-                Controls.Add(versionCard);
-                PerformLayout();
-            }
+            if (versionChip != null || chip == null || bar == null) return;
+            versionChip = chip;
+            versionBar = bar;
+            chip.Relayout += delegate { PerformLayout(); };
+            bar.Relayout += delegate { PerformLayout(); };
+            Controls.Add(chip);
+            Controls.Add(bar);
+            PerformLayout();
         }
 
         // Asked once: either answer hides it for good.
@@ -483,7 +489,7 @@ namespace LogVice
                 IThemed th = c as IThemed;
                 if (th != null) th.ApplyTheme(t);
             }
-            if (versionCard != null) versionCard.Invalidate();
+            if (versionChip != null) { versionChip.Invalidate(); versionBar.Invalidate(); }
         }
 
         int ColumnWidth()
@@ -509,8 +515,8 @@ namespace LogVice
             int gap = Dpi.S(12);
             int colW = (cw - gap * (cols - 1)) / cols;
             int headH = head.Measure(cw);
-            int cardH0 = versionCard != null && versionCard.Visible ? versionCard.Measure(cw) : 0;
-            int vcH = cardH0 > 0 ? cardH0 + Dpi.S(16) : 0;
+            int barH0 = versionBar != null && versionBar.Wanted ? versionBar.Measure(cw) : 0;
+            int vcH = barH0 > 0 ? barH0 + Dpi.S(16) : 0;
             WelcomeCard[] wc = { cOpen, cBrowse, cFollow, cLook };
             int cardsH = 0;
             int[] heights = new int[wc.Length];
@@ -540,10 +546,17 @@ namespace LogVice
             if (scrollY > max) scrollY = max;
             int y = Math.Max(Dpi.S(28), (Height - total) / 3) - scrollY;
             head.SetBounds(x0, y, cw, headH);
+            if (versionChip != null)
+            {
+                Size cs = versionChip.Measure();
+                int cx = x0 + head.TitleRight + Dpi.S(12);
+                versionChip.SetBounds(Math.Min(cx, x0 + cw - cs.Width), y + (Fonts.Title.Height - cs.Height) / 2 + Dpi.S(1), cs.Width, cs.Height);
+                versionChip.BringToFront();
+            }
             y += headH + Dpi.S(20);
             if (vcH > 0)
             {
-                versionCard.SetBounds(x0, y - Dpi.S(4), cw, cardH0);
+                versionBar.SetBounds(x0, y - Dpi.S(4), cw, barH0);
                 y += vcH;
             }
             if (hasResume)

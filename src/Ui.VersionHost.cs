@@ -6,12 +6,12 @@ namespace LogVice
     using System.Windows.Forms;
     using Vice.Shared;
 
-    // The version card on Home and on the classic start page: LogVice's side of src/VersionCard.cs and src/Ui.VersionCard.cs.
+    // The version chip and the update bar on Home and on the classic start page: LogVice's side of src/VersionCard.cs and src/Ui.VersionCard.cs.
     public sealed partial class MainForm
     {
         VersionCardDriver versionDriver;
 
-        // One model for the window; the classic start page and Home each have a card that shows it.
+        // One model for the window; the classic start page and Home each have a chip and a bar that show it.
         VersionCardDriver VersionDriver
         {
             get
@@ -26,12 +26,23 @@ namespace LogVice
             }
         }
 
-        VersionCard NewVersionCard()
+        // One chip and one bar for each page; both show the one model of the window.
+        VersionChip NewVersionChip()
         {
-            VersionCard c = new VersionCard(VersionDriver.Model);
-            c.Font = Fonts.Ui;
+            VersionChip c = new VersionChip(VersionDriver.Model);
+            c.Font = Fonts.Small;
             c.UiScale = Dpi.Scale;
+            c.Animate = Program.Options.Shot == null;
+            c.Activated += delegate { OpenSettings(SettingsCatalog.Updates); };
             return c;
+        }
+
+        VersionBar NewVersionBar()
+        {
+            VersionBar b = new VersionBar(VersionDriver.Model);
+            b.Font = Fonts.Ui;
+            b.UiScale = Dpi.Scale;
+            return b;
         }
 
         // The check at once when the window is shown, then every 6 hours. Not in a picture: it shows its made-up state.
@@ -40,6 +51,8 @@ namespace LogVice
             if (Program.Options.Shot != null) return;
             VersionDriver.Open();
         }
+
+        const string DismissedKey = "UpdateBarDismissed";
 
         sealed class CardHost : IVersionHost
         {
@@ -88,10 +101,22 @@ namespace LogVice
 
             public bool PolicyOff { get { return Updates.BlockedByPolicy; } }
 
-            // LogVice has one policy value for both: DisableUpdateCheck. A picture can show the card without Update.
+            // LogVice has one policy value for both: DisableUpdateCheck. A picture can show the bar without Update.
             public bool InstallOff { get { return Program.Options.Shot != null && Program.Options.UpdateState == "noinstall"; } }
 
             public bool CheckOn { get { return Updates.Enabled; } }
+
+            // The newest version whose bar was closed. A picture never reads or writes it.
+            string shotDismissed;
+            public string DismissedVersion
+            {
+                get { return Program.Options.Shot != null ? shotDismissed : Settings.Get(DismissedKey); }
+                set
+                {
+                    if (Program.Options.Shot != null) shotDismissed = value;
+                    else Settings.Set(DismissedKey, value ?? "");
+                }
+            }
 
             public void CheckNow(Action<VersionCheck> done)
             {

@@ -80,6 +80,7 @@ namespace LogVice.Tests
             public bool PolicyOff { get { return false; } }
             public bool InstallOff { get { return false; } }
             public bool CheckOn { get { return true; } }
+            public string DismissedVersion { get { return ""; } set { } }
             public void CheckNow(Action<VersionCheck> done) { }
             public void Install(VersionCheck shown, Action<VersionCheck> resolved) { }
             public void WhatsNew() { }
@@ -93,14 +94,20 @@ namespace LogVice.Tests
             {
                 VersionCardModel m = new VersionCardModel(new VHost());
                 VersionHost.Shot(m, VersionHost.ShotStates[k], "3.0.3", day);
-                Check(want[k] == m.View().Status, "picture of the card: " + VersionHost.ShotStates[k]);
+                Check(want[k] == m.View().Status, "picture of the chip: " + VersionHost.ShotStates[k]);
             }
+            VersionCardModel rd = new VersionCardModel(new VHost());
+            VersionHost.Shot(rd, "ready", "3.0.3", day);
+            VersionCardModel of = new VersionCardModel(new VHost());
+            VersionHost.Shot(of, "offline", "3.0.3", day);
+            Check(rd.State == VersionCardState.Available && rd.View().BarVisible && rd.View().BarText.EndsWith("3.1.0 is ready"), "picture of the bar: ready");
+            Check(of.State == VersionCardState.Failed && of.View().Dot == ChipDot.Grey, "picture of the chip: offline");
             VersionCardModel d = new VersionCardModel(new VHost());
             VersionHost.Shot(d, null, "3.0.3", day);
-            Check(d.State == VersionCardState.UpToDate, "picture of the card: up to date when no state is given");
-            Check(VersionHost.NextMinor("3.0.3") == "3.1.0" && VersionHost.NextMinor("x") == "3.1.0" && VersionHost.NextMinor("4.9.1") == "4.10.0", "picture of the card: the next version");
+            Check(d.State == VersionCardState.UpToDate, "picture of the chip: up to date when no state is given");
+            Check(VersionHost.NextMinor("3.0.3") == "3.1.0" && VersionHost.NextMinor("x") == "3.1.0" && VersionHost.NextMinor("4.9.1") == "4.10.0", "picture of the chip: the next version");
             StartOptions o = StartOptions.Parse(new string[] { "--update", "Available", "--shot", "x.png" });
-            Check(o.UpdateState == "available" && o.Ignored.Count == 0, "--update takes the state of the card for a picture");
+            Check(o.UpdateState == "available" && o.Ignored.Count == 0, "--update takes the state of the chip for a picture");
             Check(StartOptions.Parse(new string[] { "--update" }).Ignored.Count == 1, "--update without a state is said to be ignored");
         }
 
@@ -111,13 +118,14 @@ namespace LogVice.Tests
 
         static void VersionHostWired()
         {
-            Check(VSrc("Ui.MainForm.cs").Contains("start.VersionCard = NewVersionCard();"), "card on the classic start page");
-            Check(VSrc("Ui.V3Home.cs").Contains("p.VersionCard = NewVersionCard();"), "card on Home");
+            Check(VSrc("Ui.MainForm.cs").Contains("start.SetVersion(NewVersionChip(), NewVersionBar());"), "chip and bar on the classic start page");
+            Check(VSrc("Ui.V3Home.cs").Contains("p.SetVersion(NewVersionChip(), NewVersionBar());"), "chip and bar on Home");
+            Check(VSrc("Ui.VersionHost.cs").Contains("OpenSettings(SettingsCatalog.Updates)"), "the chip opens Settings > Updates");
             string up = VSrc("Ui.Update.cs");
-            Check(up.Contains("OpenVersionCard();") && !up.Contains("FirstCheckAfter.TotalMilliseconds"), "the check at open is the card's, with no delay");
+            Check(up.Contains("OpenVersionCard();") && !up.Contains("FirstCheckAfter.TotalMilliseconds"), "the check at open is the driver's, with no delay");
             Check(Updates.FirstCheckAfter == TimeSpan.Zero, "no waiting before the first check");
             Check(VSrc("Ui.VersionHost.cs").Contains("if (Program.Options.Shot != null) return;"), "no check in a picture");
-            Check(VSrc("Ui.VersionHost.cs").Contains("UpdateGate.ForThisDevice(Program.Options.Shot != null, true)"), "the policy is the card's own state, not a quiet place");
+            Check(VSrc("Ui.VersionHost.cs").Contains("UpdateGate.ForThisDevice(Program.Options.Shot != null, true)"), "the policy is its own state, not a quiet place");
         }
     }
 }

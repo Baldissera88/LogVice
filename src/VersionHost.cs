@@ -3,13 +3,14 @@ namespace LogVice
     using System;
     using Vice.Shared;
 
-    // LogVice's side of the version card that is the same in every Vice tool (src/VersionCard.cs): the answers of
-    // Updates in the words of the card, and what Update installs. The window's side is in Ui.VersionHost.cs.
+    // LogVice's side of the version chip and bar that are the same in every Vice tool (src/VersionCard.cs): the answers of
+    // Updates in the words of the chip, and what Update installs. The window's side is in Ui.VersionHost.cs.
     public static class VersionHost
     {
         public const string StateArg = "--update";
         // The states a picture can show with --update.
         public static readonly string[] ShotStates = { "checking", "uptodate", "available", "failed", "off", "managed", "noinstall", "waiting", "untrusted" };
+        // ready is another word for available, and offline for failed.
 
         public static VersionCheck ToCard(UpdateInfo r)
         {
@@ -31,7 +32,7 @@ namespace LogVice
             return fresh.Newer ? fresh : null;
         }
 
-        // The why of no check at all here: every reason of the update gate except the policy, which the card shows by
+        // The why of no check at all here: every reason of the update gate except the policy, which the chip shows by
         // itself as "Updates are managed by your organization".
         public static string Quiet(UpdateContext c)
         {
@@ -42,7 +43,7 @@ namespace LogVice
             finally { c.Policy = policy; }
         }
 
-        // The made-up state of a picture: the card as it looks after the check, with no network. localNow is the local
+        // The made-up state of a picture: the chip and the bar as they look after the check, with no network. localNow is the local
         // time of the picture; the check is at 08:41 that day.
         public static void Shot(VersionCardModel m, string state, string version, DateTime localNow)
         {
@@ -52,6 +53,7 @@ namespace LogVice
             switch ((state ?? "").ToLowerInvariant())
             {
                 case "checking": m.State = VersionCardState.Checking; return;
+                case "offline":
                 case "failed": c.Error = "GitHub could not be reached."; m.Last = c; m.State = VersionCardState.Failed; return;
                 case "waiting":
                     c.Error = UpdateReasons.WaitText(new DateTime(localNow.Year, localNow.Month, localNow.Day, 10, 42, 0, DateTimeKind.Local).ToUniversalTime());
@@ -62,6 +64,7 @@ namespace LogVice
                 case "untrusted": c.Error = UpdateReasons.NotTrusted; m.Last = c; m.State = VersionCardState.Failed; return;
                 case "off": m.State = VersionCardState.Off; return;
                 case "managed": m.State = VersionCardState.Managed; return;
+                case "ready":
                 case "available":
                 case "noinstall":
                     c.Latest = NextMinor(version);

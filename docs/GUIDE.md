@@ -103,7 +103,7 @@ Other ways to open logs:
 
 Files are opened read-only with full sharing, so clients keep writing and rolling them.
 
-A card under the headline shows the installed version, its build date and the answer of the update check, with **Check now**. See [Updates](#updates).
+A small chip after the headline shows the installed version and a dot for the update check. Point at it for the full line; select it to open Settings > Updates. When a newer version is ready, a slim bar under the headline offers **Update** and **What's new**. See [Updates](#updates).
 
 ![The start page](images/start-vice.png)
 
@@ -643,7 +643,7 @@ LogVice.exe C:\Temp\CONTOSO-LT0417.logvice
 | `--watch` | Opens the logs, turns Live on and starts watching with the LogVice window minimised. See [Watch window](#watch-window) |
 | `--theme <name>` | Uses this theme for this run only: Light, Dark, Vice, Terminal, Amber, Synthwave or System |
 | `--layout new\|classic` | Uses this layout for this run only. A policy that fixes the layout wins over it. See [The new layout](#the-new-layout) |
-| `--update <state>` | For pictures with `--shot`: the state of the version card, one of `uptodate`, `available`, `noinstall`, `checking`, `failed`, `off`, `managed`, `waiting` or `untrusted`. Nothing is asked from GitHub |
+| `--update <state>` | For pictures with `--shot`: the state of the version chip and bar, one of `uptodate`, `ready` (or `available`), `noinstall`, `checking`, `offline` (or `failed`), `off`, `managed`, `waiting` or `untrusted`. Nothing is asked from GitHub |
 | `--fold` | With the new layout: starts with the sidebar folded |
 | `--demo` | Opens made-up ConfigMgr, Intune and agent logs of CONTOSO-LT0417, merged by time. Nothing on this PC is read |
 | `--timing` | Writes how long each step of the start took to `%TEMP%\LogVice-start.txt`, to find out why LogVice starts slowly |
@@ -695,7 +695,7 @@ For screenshots, `--shot <file.png>` with `--size WxH` saves a picture of the wi
 
 ### Updates
 
-Right after the window is shown (also when an earlier check was recent), and then every 6 hours while it stays open, LogVice asks GitHub (`api.github.com`) for its latest release, one check at a time. The card at the top of the start page, in both layouts, shows the installed version ("Installed: 3.1.0 (MSI), 17 December 2026") and the answer: "Checking for updates…", "Up to date, checked at 08:41", "3.1.0 is ready" with **Update** and **What's new**, "GitHub could not be reached" with **Check again**, "Update check is off" or "Updates are managed by your organization". **Check now** is on the card. **Update** looks at the release again before it installs, so a release whose files were attached after it was published still installs. When a newer one is out, the status bar also says so with **Install**. **Install** waits while **Collect logs** runs, and pre-releases are not offered. When a check fails, the card says why; see [Troubleshooting](#troubleshooting).
+Right after the window is shown (also when an earlier check was recent), and then every 6 hours while it stays open, LogVice asks GitHub (`api.github.com`) for its latest release, one check at a time. The chip after the title of the start page, in both layouts, shows the installed version with a dot: green when up to date, grey when the check could not be made, pulsing while it checks, and no dot when the check is off or not made here. Its tooltip has the answer: "Checking for updates…", "Up to date, checked at 08:41", "3.3.0 is ready", "GitHub could not be reached", "Update check is off" or "Updates are managed by your organization". Select the chip, or press Enter or Space on it, to open Settings > Updates, which has **Check now**, the installed version ("Installed: 3.2.0 (MSI), 18 December 2026"), **Last checked** and **Last tried**. When a newer version is ready, a slim bar under the title says "LogVice 3.3.0 is ready" with **What's new**, **Update** and an X; the X hides the bar until an even newer version comes out. **Update** looks at the release again before it installs, so a release whose files were attached after it was published still installs. When a newer one is out, the status bar also says so with **Install**. **Install** waits while **Collect logs** runs, and pre-releases are not offered. When a check fails, the tooltip of the chip says why; see [Troubleshooting](#troubleshooting).
 
 ![The update note in the status bar](images/update-note-vice.png)
 

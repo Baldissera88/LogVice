@@ -120,6 +120,10 @@ namespace LogVice
                 l.Add(new SettingRow(Glyph.Reload, "Check for updates", "", tog));
             }
 
+            // What is installed: the version, how it was installed and when it was built. The chip on the start page opens here.
+            bool msi = Demo != null ? true : Updates.IsInstalled;
+            l.Add(new SettingRow(Glyph.Code, "Version", Vice.Shared.VersionCardModel.InstalledText(Program.Version, msi, Program.BuildDate), null));
+
             FlatButton b = new FlatButton("Check now", Glyph.None);
             b.Compact = true;
             b.Outline = true;
