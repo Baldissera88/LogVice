@@ -1,0 +1,724 @@
+namespace LogVice
+{
+    using System;
+    using System.Collections.Generic;
+    using System.Drawing;
+    using System.Drawing.Drawing2D;
+    using System.Globalization;
+    using System.Text;
+    using System.Threading.Tasks;
+    using System.Windows.Forms;
+
+    // The look of a story: the colour of its verdict and of its facts.
+    static class StoryLook
+    {
+        public static Color Tint(Theme t, StoryVerdict v)
+        {
+            return v == StoryVerdict.Problems ? t.ErrFg : v == StoryVerdict.Warnings ? t.WarnFg : v == StoryVerdict.Healthy ? t.OkFg : t.Text3;
+        }
+
+        public static Color Tint(Theme t, FactSeverity s)
+        {
+            return s == FactSeverity.Problem ? t.ErrFg : s == FactSeverity.Warning ? t.WarnFg : s == FactSeverity.Good ? t.OkFg : t.Text3;
+        }
+    }
+
+    // "What happened": the panel above the log list. One line with the verdict and the headline, and the facts under it.
+    public sealed class StoryPanel : FluentControl
+    {
+        Story story = Story.None;
+        bool busy = true, collapsed = true, kbHeader = true;
+        int maxHeight = int.MaxValue / 2;
+        int hotRow = -1, kb = -1;
+        int visibleFacts;
+        int hiddenFacts;
+        readonly FlatButton bCopy, bFindings;
+        readonly List<int> rowTop = new List<int>();
+        readonly List<int> rowH = new List<int>();
+        int moreTop, moreH;
+        int tipRow = -2;
+        public ToolTip Tips;
+        public event Action<StoryFact> FactClicked;
+        public event EventHandler CopyClicked, FindingsClicked, ToggleClicked;
+
+        public StoryPanel()
+        {
+            TabStop = true;
+            Height = Collapsed;
+            AccessibleName = "What happened";
+            bCopy = new FlatButton("Copy", Glyph.None);
+            bFindings = new FlatButton("Findings", Glyph.None);
+            foreach (FlatButton b in new FlatButton[] { bCopy, bFindings })
+            {
+                b.Compact = true;
+                b.Outline = true;
+                b.Height = Dpi.S(26);
+                b.AutoWidth();
+                b.Cursor = Cursors.Hand;
+                b.TabStop = true;
+                Controls.Add(b);
+            }
+            bCopy.Click += delegate { if (CopyClicked != null) CopyClicked(this, EventArgs.Empty); };
+            bFindings.Click += delegate { if (FindingsClicked != null) FindingsClicked(this, EventArgs.Empty); };
+            Visible = false;
+        }
+
+        public static int HeaderHeight
+        {
+            get { return Dpi.S(34); }
+        }
+
+        static int Gap
+        {
+            get { return Dpi.S(6); }
+        }
+
+        // The height of the panel when it is folded: the room that is kept while the logs are read.
+        public static int Collapsed
+        {
+            get { return HeaderHeight + Gap; }
+        }
+
+        public Story Story
+        {
+            get { return story; }
+        }
+
+        public bool IsCollapsed
+        {
+            get { return collapsed; }
+        }
+
+        public override void ApplyTheme(Theme t)
+        {
+            base.ApplyTheme(t);
+            bCopy.ApplyTheme(t);
+            bFindings.ApplyTheme(t);
+        }
+
+        public void SetStory(Story s, bool reading)
+        {
+            story = s ?? Story.None;
+            busy = reading;
+            tipRow = -2;
+            Relayout();
+        }
+
+        public void SetCollapsed(bool c)
+        {
+            collapsed = c;
+            Relayout();
+        }
+
+        // The most the panel may take, so that the list keeps its rows.
+        public int MaxHeight
+        {
+            get { return maxHeight; }
+            set
+            {
+                if (value == maxHeight) return;
+                maxHeight = value;
+                Relayout();
+            }
+        }
+
+        int TextLeft
+        {
+            get { return Dpi.S(14) + Dpi.S(18) + Dpi.S(66); }
+        }
+
+        int TextWidth
+        {
+            get { return Math.Max(Dpi.S(80), Width - TextLeft - Dpi.S(16)); }
+        }
+
+        bool Expanded
+        {
+            get { return !collapsed && !busy && story.Facts.Count > 0; }
+        }
+
+        int RowHeightOf(StoryFact f)
+        {
+            int one = Fonts.Ui.Height;
+            int h = Draw.WrapHeight(f.Text, Fonts.Ui, TextWidth);
+            int lines = Math.Max(1, Math.Min(2, (h + one / 2) / Math.Max(1, one)));
+            return lines * one + Dpi.S(10);
+        }
+
+        // Works out which rows fit and sets the height. Safe to call as often as needed.
+        public void Relayout()
+        {
+            rowTop.Clear();
+            rowH.Clear();
+            visibleFacts = 0;
+            hiddenFacts = 0;
+            moreTop = moreH = 0;
+            int want = Collapsed;
+            if (Expanded && Width > 40)
+            {
+                int y = HeaderHeight + Dpi.S(2);
+                int room = Math.Max(Collapsed, maxHeight) - Gap - Dpi.S(8);
+                int moreRow = Fonts.Ui.Height + Dpi.S(10);
+                for (int k = 0; k < story.Facts.Count; k++)
+                {
+                    int h = RowHeightOf(story.Facts[k]);
+                    int left = story.Facts.Count - k - 1 + story.More;
+                    // Keep room for the "and N more" line when something is left over.
+                    int need = y + h + (left > 0 ? moreRow : 0);
+                    if (need > room && k > 0) break;
+                    rowTop.Add(y);
+                    rowH.Add(h);
+                    y += h;
+                    visibleFacts++;
+                }
+                hiddenFacts = story.Facts.Count - visibleFacts + story.More;
+                if (hiddenFacts > 0) { moreTop = y; moreH = moreRow; y += moreRow; }
+                want = y + Dpi.S(8) + Gap;
+            }
+            want = Math.Max(Collapsed, Math.Min(want, Math.Max(Collapsed, maxHeight)));
+            if (Height != want) Height = want;
+            PlaceButtons();
+            Invalidate();
+        }
+
+        void PlaceButtons()
+        {
+            bool room = Width >= Dpi.S(430);
+            bCopy.Visible = room && !busy && story.Facts.Count > 0;
+            bFindings.Visible = room && !busy && story != Story.None;
+            int y = (HeaderHeight - bCopy.Height) / 2;
+            int x = Width - Dpi.S(12);
+            bFindings.Location = new Point(x - bFindings.Width, y);
+            x -= bFindings.Width + Dpi.S(6);
+            bCopy.Location = new Point(x - bCopy.Width, y);
+        }
+
+        protected override void OnResize(EventArgs e)
+        {
+            base.OnResize(e);
+            if (Width > 40) Relayout();
+        }
+
+        // ---------- painting ----------
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            Graphics g = e.Graphics;
+            g.Clear(Surface);
+            StoryVerdict v = busy ? StoryVerdict.Unknown : story.Verdict;
+            Color tint = StoryLook.Tint(theme, v);
+            RectangleF card = new RectangleF(0, 0, Width - 1, Height - Gap);
+            Draw.Fill(g, card, Dpi.F(8), Theme.Mix(theme.Card, tint, v == StoryVerdict.Unknown ? 0.03f : 0.07f));
+            Draw.Stroke(g, card, Dpi.F(8), Theme.Mix(theme.Card, tint, v == StoryVerdict.Unknown ? 0.3f : 0.5f), 1f);
+
+            // Chevron, dot and headline.
+            int mid = HeaderHeight / 2 - Dpi.S(2);
+            DrawChevron(g, Dpi.S(14), mid, !Expanded, theme.Text2);
+            float d = Dpi.F(10);
+            Draw.Fill(g, new RectangleF(Dpi.S(36), mid - d / 2f, d, d), d / 2f, tint);
+            string head = busy ? "Reading\u2026" : story.Headline;
+            int right = Width - Dpi.S(14);
+            if (bFindings.Visible) right = bCopy.Visible ? bCopy.Left - Dpi.S(10) : bFindings.Left - Dpi.S(10);
+            string meta = "";
+            if (!busy && story != Story.None && Width >= Dpi.S(860) && story.Logs > 0)
+                meta = story.Range.Length > 0 ? StoryText.Plural(story.Logs, "log", "logs") + " \u00B7 " + story.Range : StoryText.Plural(story.Logs, "log", "logs");
+            int mw = meta.Length > 0 ? Draw.Measure(meta, Fonts.Small).Width + Dpi.S(14) : 0;
+            Rectangle headR = new Rectangle(Dpi.S(54), 0, Math.Max(0, right - Dpi.S(54) - mw), HeaderHeight - Dpi.S(4));
+            Draw.Text(g, head, Fonts.UiSemibold, headR, busy ? theme.Text2 : theme.Text, Draw.Line);
+            if (mw > 0) Draw.Text(g, meta, Fonts.Small, new Rectangle(right - mw + Dpi.S(14), 0, mw - Dpi.S(14), HeaderHeight - Dpi.S(4)), theme.Text3, Draw.Line | TextFormatFlags.Right);
+            if (Focused && ShowFocusCues && kbHeader) Draw.Stroke(g, new RectangleF(1, 1, Width - 3, HeaderHeight - Dpi.S(3)), Dpi.F(7), theme.Accent, Dpi.F(1.5f));
+
+            if (!Expanded) return;
+            using (Pen p = new Pen(Theme.Mix(theme.Card, tint, 0.25f))) g.DrawLine(p, Dpi.S(12), HeaderHeight - Dpi.S(2), Width - Dpi.S(13), HeaderHeight - Dpi.S(2));
+            for (int k = 0; k < visibleFacts; k++)
+            {
+                StoryFact f = story.Facts[k];
+                Rectangle r = new Rectangle(Dpi.S(6), rowTop[k], Width - Dpi.S(13), rowH[k]);
+                bool isHot = hotRow == k;
+                bool isKb = kb == k && Focused;
+                if (isHot) Draw.Fill(g, r, Dpi.F(6), theme.Hover);
+                if (isKb && ShowFocusCues) Draw.Stroke(g, new RectangleF(r.X, r.Y, r.Width - 1, r.Height - 1), Dpi.F(6), theme.Accent, Dpi.F(1.5f));
+                float dd = Dpi.F(8);
+                Draw.Fill(g, new RectangleF(Dpi.S(37), r.Y + Dpi.S(5) + (Fonts.Ui.Height - dd) / 2f, dd, dd), dd / 2f, StoryLook.Tint(theme, f.Severity));
+                string tm = f.Time == Store.NoTime ? "" : story.Time(f.Time);
+                Draw.Text(g, tm, Fonts.Small, new Rectangle(Dpi.S(54), r.Y + Dpi.S(5), Dpi.S(70), Fonts.Ui.Height), theme.Text3, Draw.Line);
+                Rectangle tr = new Rectangle(TextLeft, r.Y + Dpi.S(5), TextWidth, r.Height - Dpi.S(8));
+                Draw.Text(g, f.Text, Fonts.Ui, tr, theme.Text, Draw.Wrap | TextFormatFlags.EndEllipsis);
+            }
+            if (hiddenFacts > 0)
+            {
+                Rectangle r = new Rectangle(Dpi.S(6), moreTop, Width - Dpi.S(13), moreH);
+                bool isHot = hotRow == -3;
+                if (isHot) Draw.Fill(g, r, Dpi.F(6), theme.Hover);
+                if (kb == -3 && Focused && ShowFocusCues) Draw.Stroke(g, new RectangleF(r.X, r.Y, r.Width - 1, r.Height - 1), Dpi.F(6), theme.Accent, Dpi.F(1.5f));
+                Draw.Text(g, "and " + hiddenFacts + " more. Show them in Findings", Fonts.Small, new Rectangle(TextLeft, r.Y, TextWidth, r.Height), theme.Accent, Draw.Line);
+            }
+        }
+
+        void DrawChevron(Graphics g, int x, int cy, bool right, Color c)
+        {
+            SmoothingMode old = g.SmoothingMode;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            int s = Dpi.S(4);
+            Point[] pts = right
+                ? new Point[] { new Point(x + s, cy - s - 1), new Point(x + s + s, cy), new Point(x + s, cy + s + 1) }
+                : new Point[] { new Point(x, cy - s / 2), new Point(x + s * 2 + s / 2, cy - s / 2), new Point(x + s + s / 4, cy + s) };
+            using (SolidBrush b = new SolidBrush(c)) g.FillPolygon(b, pts);
+            g.SmoothingMode = old;
+        }
+
+        // ---------- mouse and keys ----------
+
+        // -1 nothing, -2 the header, -3 the "more" line, or the number of a fact.
+        int HitTest(Point p)
+        {
+            if (p.Y < HeaderHeight) return -2;
+            if (!Expanded) return -1;
+            for (int k = 0; k < visibleFacts; k++) if (p.Y >= rowTop[k] && p.Y < rowTop[k] + rowH[k]) return k;
+            if (hiddenFacts > 0 && p.Y >= moreTop && p.Y < moreTop + moreH) return -3;
+            return -1;
+        }
+
+        protected override void OnMouseMove(MouseEventArgs e)
+        {
+            base.OnMouseMove(e);
+            int h = HitTest(e.Location);
+            int newHot = h >= 0 || h == -3 ? h : -1;
+            if (newHot != hotRow) { hotRow = newHot; Invalidate(); }
+            Cursor = h == -1 ? Cursors.Default : Cursors.Hand;
+            if (Tips != null && h != tipRow)
+            {
+                tipRow = h;
+                string tip = "";
+                if (h == -2) tip = Expanded ? "Fold this panel" : "Show the facts";
+                else if (h >= 0)
+                {
+                    StoryFact f = story.Facts[h];
+                    tip = f.Text + (f.Why.Length > 0 ? "\r\nCheck: " + f.Why : "") + "\r\nSelect it to go to the line.";
+                }
+                else if (h == -3) tip = "Open Findings to see the rest";
+                Tips.SetToolTip(this, tip);
+            }
+        }
+
+        protected override void OnMouseLeave(EventArgs e)
+        {
+            base.OnMouseLeave(e);
+            if (hotRow != -1) { hotRow = -1; Invalidate(); }
+            tipRow = -2;
+        }
+
+        protected override void OnMouseClick(MouseEventArgs e)
+        {
+            base.OnMouseClick(e);
+            if (e.Button != MouseButtons.Left) return;
+            Focus();
+            Activate(HitTest(e.Location));
+        }
+
+        void Activate(int h)
+        {
+            if (h == -2) { if (ToggleClicked != null) ToggleClicked(this, EventArgs.Empty); }
+            else if (h == -3) { if (FindingsClicked != null) FindingsClicked(this, EventArgs.Empty); }
+            else if (h >= 0 && h < visibleFacts && FactClicked != null) FactClicked(story.Facts[h]);
+        }
+
+        protected override bool IsInputKey(Keys keyData)
+        {
+            return keyData == Keys.Down || keyData == Keys.Up || base.IsInputKey(keyData);
+        }
+
+        protected override void OnKeyDown(KeyEventArgs e)
+        {
+            if (e.KeyCode == Keys.Down && Expanded)
+            {
+                e.Handled = true;
+                if (kbHeader) { kbHeader = false; kb = visibleFacts > 0 ? 0 : -1; }
+                else if (kb >= 0 && kb < visibleFacts - 1) kb++;
+                else if (kb >= 0 && hiddenFacts > 0) kb = -3;
+                Invalidate();
+            }
+            else if (e.KeyCode == Keys.Up && Expanded)
+            {
+                e.Handled = true;
+                if (kb == -3) kb = visibleFacts - 1;
+                else if (kb > 0) kb--;
+                else { kb = -1; kbHeader = true; }
+                Invalidate();
+            }
+            else if (e.KeyCode == Keys.Enter || e.KeyCode == Keys.Space)
+            {
+                e.Handled = true;
+                Activate(kbHeader ? -2 : kb);
+            }
+            base.OnKeyDown(e);
+        }
+
+        protected override void OnGotFocus(EventArgs e) { Invalidate(); base.OnGotFocus(e); }
+        protected override void OnLostFocus(EventArgs e) { Invalidate(); base.OnLostFocus(e); }
+    }
+
+    // The card of the Explain window: the line, then what it means, its codes and what to check.
+    public sealed class ExplainCard : FluentControl, IMeasured
+    {
+        readonly List<string[]> blocks = new List<string[]>();
+        readonly string line;
+
+        public ExplainCard(Explanation x, string line)
+        {
+            this.line = line;
+            TabStop = false;
+            SetStyle(ControlStyles.Selectable, false);
+            blocks.Add(new string[] { "Where it comes from", x.Origin });
+            if (x.Means.Count > 0) blocks.Add(new string[] { x.Specific ? "What it means" : "What LogVice knows", string.Join("\r\n", x.Means.ToArray()) });
+            if (x.Codes.Count > 0) blocks.Add(new string[] { x.Codes.Count == 1 ? "Code" : "Codes", Bullets(x.Codes) });
+            if (x.Names.Count > 0) blocks.Add(new string[] { "Names", Bullets(x.Names) });
+            if (x.Belongs.Length > 0) blocks.Add(new string[] { "Where it belongs", x.Belongs + (x.Next.Length > 0 ? "\r\n" + x.Next : "") });
+            else if (x.Next.Length > 0) blocks.Add(new string[] { "What happened next", x.Next });
+            if (x.Check.Count > 0) blocks.Add(new string[] { "What to check", Bullets(x.Check) });
+        }
+
+        static string Bullets(List<string> l)
+        {
+            StringBuilder sb = new StringBuilder();
+            foreach (string s in l)
+            {
+                if (sb.Length > 0) sb.Append("\r\n");
+                sb.Append("\u2022 ").Append(s);
+            }
+            return sb.ToString();
+        }
+
+        int W
+        {
+            get { return Math.Max(Dpi.S(120), Width - Dpi.S(40)); }
+        }
+
+        string Shown
+        {
+            get
+            {
+                string s = (line ?? "").Replace("\r\n", "\n").Replace("\t", "    ").Trim();
+                string[] parts = s.Split('\n');
+                StringBuilder sb = new StringBuilder();
+                for (int i = 0; i < parts.Length && i < 4; i++) { if (i > 0) sb.Append('\n'); sb.Append(parts[i].TrimEnd()); }
+                if (parts.Length > 4) sb.Append("\n\u2026");
+                string r = sb.ToString();
+                return r.Length > 600 ? r.Substring(0, 599) + "\u2026" : r;
+            }
+        }
+
+        int LineH(int width)
+        {
+            return Math.Min(Draw.WrapHeight(Shown, Fonts.MonoSmall, width - Dpi.S(24)) + Dpi.S(18), Dpi.S(120));
+        }
+
+        public int Measure(int width)
+        {
+            int w = Math.Max(Dpi.S(120), width - Dpi.S(40));
+            int h = Dpi.S(16);
+            h += LineH(width) + Dpi.S(14);
+            foreach (string[] b in blocks) h += Fonts.Small.Height + Dpi.S(2) + Draw.WrapHeight(b[1], Fonts.Ui, w) + Dpi.S(14);
+            return h + Dpi.S(6);
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            Graphics g = e.Graphics;
+            g.Clear(Surface);
+            Draw.Card(g, ClientRectangle, theme);
+            int x = Dpi.S(20), y = Dpi.S(16);
+            int lh = LineH(Width);
+            RectangleF lr = new RectangleF(x, y, W, lh);
+            Draw.Fill(g, lr, Dpi.F(6), theme.CardAlt);
+            Draw.Text(g, Shown, Fonts.MonoSmall, new Rectangle(x + Dpi.S(12), y + Dpi.S(8), W - Dpi.S(24), lh - Dpi.S(12)), theme.Text, Draw.Wrap | TextFormatFlags.EndEllipsis);
+            y += lh + Dpi.S(14);
+            foreach (string[] b in blocks)
+            {
+                Draw.Text(g, b[0], Fonts.SmallSemibold, new Rectangle(x, y, W, Fonts.Small.Height + 2), theme.Text3, Draw.Line);
+                y += Fonts.Small.Height + Dpi.S(2);
+                int h = Draw.WrapHeight(b[1], Fonts.Ui, W);
+                Draw.Text(g, b[1], Fonts.Ui, new Rectangle(x, y, W, h + 2), theme.Text, Draw.Wrap);
+                y += h + Dpi.S(14);
+            }
+        }
+    }
+
+    // Explain this line, in a window of its own.
+    public sealed class ExplainForm : PageForm
+    {
+        readonly Explanation x;
+        FlatButton bCopy;
+        // What the person chose: go to that entry, or look up that code. -1 and null when nothing.
+        public int GoTo = -1;
+        public string LookupCode;
+
+        public ExplainForm(Theme t, Explanation x, string line) : base("Explain this line", t)
+        {
+            this.x = x;
+            Size = new Size(Dpi.S(780), Dpi.S(660));
+            Add(new SectionTitle("Explain this line"));
+            Add(new SettingRow(Glyph.Info, x.Title, x.Specific ? "This is what LogVice's own rules and tables say about the line. They run on this PC and nothing is sent anywhere." : "LogVice has no rule for this line. It says so instead of guessing.", null));
+            Add(new ExplainCard(x, line));
+            bCopy = Footer("Copy", false, delegate { bCopy.Text = Menus.Copy(this.x.ToText()) ? "Copied" : "Clipboard busy"; });
+            if (x.CodeValues.Count > 0)
+            {
+                uint u = x.CodeValues[0];
+                string code = Codes.Describe(u).Title;
+                Footer("Look up " + code, false, delegate { LookupCode = code; Close(); });
+            }
+            if (x.NextEntry >= 0) Footer("Go to that line", true, delegate { GoTo = this.x.NextEntry; Close(); });
+        }
+    }
+
+    // The main window's side of the story: the panel, the work in the background, the clicks and Explain this line.
+    public sealed partial class MainForm
+    {
+        StoryPanel stPanel;
+        Story story = Story.None;
+        int storyGen;
+        bool storyBusy, storyWaitFindings, storyShownCounted;
+        readonly Timer storyTimer = new Timer();
+
+        static bool StoryOn
+        {
+            get { return Settings.GetBool("StoryOn", true); }
+        }
+
+        // Folded by the person, or by the story: expanded when something is wrong.
+        bool StoryFolded()
+        {
+            string v = Settings.Get("StoryFolded");
+            if (v == "1") return true;
+            if (v == "0") return false;
+            return story.Verdict != StoryVerdict.Problems && story.Verdict != StoryVerdict.Warnings;
+        }
+
+        void BuildStoryPanel()
+        {
+            stPanel = new StoryPanel();
+            stPanel.Dock = DockStyle.Top;
+            stPanel.Tips = tips;
+            split.Panel1.Controls.Add(stPanel);
+            storyTimer.Interval = 2000;
+            storyTimer.Tick += delegate { storyTimer.Stop(); StoryRun(); };
+            stPanel.FactClicked += delegate (StoryFact f) { StoryGo(f); };
+            stPanel.CopyClicked += delegate { CopyStory(); };
+            stPanel.FindingsClicked += delegate { ShowFindingsBeside(); };
+            stPanel.ToggleClicked += delegate
+            {
+                bool fold = !stPanel.IsCollapsed;
+                Settings.Set("StoryFolded", fold ? "1" : "0");
+                stPanel.SetCollapsed(fold);
+                FitStory();
+            };
+            split.Panel1.Resize += delegate { FitStory(); };
+        }
+
+        // The panel never takes more than a share of the list's space.
+        void FitStory()
+        {
+            if (stPanel == null) return;
+            int room = split.Panel1.Height;
+            int most = Math.Max(StoryPanel.Collapsed, Math.Min(room - (grid != null ? grid.HeightFor(5) : Dpi.S(160)), (int)(room * 0.5)));
+            stPanel.MaxHeight = most;
+            stPanel.Relayout();
+            FitDetail();
+        }
+
+        int StoryHeight
+        {
+            get { return stPanel != null && stPanel.Visible ? stPanel.Height : 0; }
+        }
+
+        // What shows follows the setting, the logs and the view.
+        void SyncStory()
+        {
+            if (stPanel == null) return;
+            bool show = StoryOn && cmp == null && st.Sources.Count > 0 && viewKind == ViewKind.Logs && !start.Visible && !LogsHidden;
+            if (stPanel.Visible != show)
+            {
+                stPanel.Visible = show;
+                if (show) { stPanel.Relayout(); FitStory(); }
+                else FitDetail();
+            }
+            if (show && !storyShownCounted && !storyBusy && story.Verdict != StoryVerdict.Unknown)
+            {
+                storyShownCounted = true;
+                Telemetry.Count("story_shown");
+            }
+        }
+
+        // The rows of the old logs are gone, or new logs were read: start again.
+        void StoryBegin()
+        {
+            storyGen++;
+            storyTimer.Stop();
+            story = Story.None;
+            storyShownCounted = false;
+            storyBusy = st.Sources.Count > 0 && cmp == null && StoryOn;
+            storyWaitFindings = storyBusy && FindingsOn && st.Count > 0;
+            if (stPanel != null)
+            {
+                stPanel.SetStory(Story.None, storyBusy);
+                stPanel.SetCollapsed(true);
+            }
+            SyncStory();
+            if (storyBusy && !storyWaitFindings) StoryRun();
+        }
+
+        void StoryClear()
+        {
+            storyGen++;
+            storyTimer.Stop();
+            story = Story.None;
+            storyBusy = false;
+            storyWaitFindings = false;
+            if (stPanel != null) stPanel.SetStory(Story.None, loading);
+            SyncStory();
+        }
+
+        // The scan for known problems has an answer: the first one starts the story, later ones follow every 2 seconds at most.
+        void StoryAfterFindings()
+        {
+            if (!StoryOn || cmp != null || st.Sources.Count == 0 || loading || fdBusy > 0) return;
+            if (storyWaitFindings) { storyWaitFindings = false; StoryRun(); return; }
+            if (!storyTimer.Enabled) storyTimer.Start();
+        }
+
+        static string StoryNameOf(string id)
+        {
+            if (!IdNames.Enabled) return null;
+            NameEntry e = IdNames.Book.Find(id);
+            return e != null ? e.Name : null;
+        }
+
+        void StoryRun()
+        {
+            if (!StoryOn || cmp != null || st.Sources.Count == 0 || loading) return;
+            int gen = ++storyGen;
+            Store s = st;
+            int n = st.Count;
+            FindingsResult fr = FindingsOn && fdScan != null && fdScan.Store == st ? fdResult : FindingsResult.None;
+            storyBusy = story == Story.None;
+            if (storyBusy && stPanel != null) stPanel.SetStory(Story.None, true);
+            Task.Factory.StartNew(delegate
+            {
+                Story r = null;
+                try { r = StoryEngine.Build(s, n, fr, StoryNameOf, delegate { return gen != storyGen; }); }
+                catch (Exception) { }
+                SafeInvoke(delegate
+                {
+                    if (gen != storyGen) return;
+                    storyBusy = false;
+                    if (r != null) story = r;
+                    ApplyStory();
+                });
+            });
+        }
+
+        void ApplyStory()
+        {
+            if (stPanel == null) return;
+            stPanel.SetStory(story, false);
+            stPanel.SetCollapsed(StoryFolded());
+            SyncStory();
+            FitStory();
+            if (stPanel.Visible) stPanel.Invalidate();
+        }
+
+        void StorySettingChanged()
+        {
+            if (stPanel == null) return;
+            if (!StoryOn) { StoryClear(); return; }
+            if (story == Story.None && st.Sources.Count > 0 && !loading && cmp == null) StoryBegin();
+            else SyncStory();
+        }
+
+        // A click on a fact selects its line.
+        void StoryGo(StoryFact f)
+        {
+            if (viewKind != ViewKind.Logs || loading) return;
+            if (f.Entry < 0 || f.Entry >= st.Count) { Note("This fact does not point at one line."); return; }
+            Telemetry.Count("story_click");
+            int entry = f.Entry;
+            if (SelectEntry(entry)) { grid.Focus(); return; }
+            afterView = delegate { SelectEntry(entry); if (grid.Visible) grid.Focus(); };
+            ClearFilters();
+        }
+
+        void CopyStory()
+        {
+            if (story == Story.None || story.Verdict == StoryVerdict.Unknown && story.Facts.Count == 0) { Note("There is nothing to copy yet."); return; }
+            try
+            {
+                Clipboard.SetText(story.ToText());
+                Telemetry.Count("story_copy");
+                Note("Copied what happened as text.");
+            }
+            catch (Exception) { Note("The clipboard is busy. Try again."); }
+        }
+
+        void ToggleStoryShown()
+        {
+            Settings.SetBool("StoryOn", !StoryOn);
+            StorySettingChanged();
+            Note(StoryOn ? "What happened is shown above the log list." : "What happened is hidden. Turn it on in Settings > Log list, or from the command palette.");
+        }
+
+        // The story for the ticket and the report, or null.
+        Story StoryForText()
+        {
+            if (!StoryOn || cmp != null || storyBusy || story == Story.None || story.Entries == 0) return null;
+            return story;
+        }
+
+        // ---------- Explain this line ----------
+
+        Explanation ExplainEntry(int entry)
+        {
+            Func<string, string> names = StoryNameOf;
+            FindingsResult fr = FindingsOn && fdScan != null && fdScan.Store == st ? fdResult : null;
+            return Explainer.For(st, entry, story == Story.None ? null : story, fr, names);
+        }
+
+        void ExplainThisLine()
+        {
+            if (viewKind != ViewKind.Logs || st.Sources.Count == 0 || loading || cmp != null) { Note("Select a row of an open log, then explain it."); return; }
+            int p = CurPos();
+            if (p < 0) { Note("Select a row first, then press Ctrl+E to explain it."); return; }
+            int entry = view[p];
+            Telemetry.Count("explain_open");
+            Explanation x = ExplainEntry(entry);
+            using (ExplainForm f = new ExplainForm(theme, x, st.Msg[entry]))
+            {
+                f.ShowDialog(this);
+                if (f.LookupCode != null) ShowLookup(f.LookupCode);
+                else if (f.GoTo >= 0)
+                {
+                    int target = f.GoTo;
+                    if (!SelectEntry(target))
+                    {
+                        afterView = delegate { SelectEntry(target); if (grid.Visible) grid.Focus(); };
+                        ClearFilters();
+                    }
+                    else grid.Focus();
+                }
+            }
+        }
+
+        // For screenshots: the Explain window for the failed install of the demo.
+        Form ShotExplain()
+        {
+            int entry = -1;
+            for (int i = 0; i < st.Count; i++)
+                if (st.Msg[i].IndexOf("Process", StringComparison.Ordinal) >= 0 && st.Msg[i].IndexOf("terminated with exitcode: 1603", StringComparison.Ordinal) >= 0) { entry = i; break; }
+            if (entry < 0) return null;
+            SelectEntry(entry);
+            Explanation x = ExplainEntry(entry);
+            ExplainForm f = new ExplainForm(theme, x, st.Msg[entry]);
+            f.Size = new Size(Math.Min(Dpi.S(780), Width - Dpi.S(60)), Math.Min(Dpi.S(660), Height - Dpi.S(40)));
+            return f;
+        }
+    }
+}

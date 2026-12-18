@@ -324,7 +324,7 @@ namespace LogVice.Tests
                 string log = Path.Combine(dir, "AppEnforce.log");
                 Store st = Load(log);
                 int hit = -1;
-                for (int i = 0; i < st.Count; i++) if (st.Msg[i].Contains("Unmatched exit code (1603)")) hit = i;
+                for (int i = 0; i < st.Count; i++) if (hit < 0 && st.Msg[i].Contains("Unmatched exit code (1603)")) hit = i;
                 Check(hit > 6, "the demo AppEnforce.log has the 1603 row");
 
                 int first, last, marked, omitted;

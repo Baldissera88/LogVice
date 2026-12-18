@@ -143,6 +143,9 @@ namespace LogVice
             D("timeline", List, "Show the error timeline", "A thin strip under the counts that shows where the errors and warnings are in time.",
                 "Click a bar to jump to its first error. Drag over bars to show only that time. Press Esc to show all times again. The strip is hidden for logs without times.", "chart errors warnings time strip bar", "ShowTimeline", "1"),
 
+            D("story", List, "Show What happened above the log list", "A short summary of what the open logs say: which apps installed or failed, which step of a task sequence failed, which updates failed and which errors repeat.",
+                "LogVice works it out on this PC from its own rules and tables. Nothing is sent anywhere and the logs are not changed. Select a line of the summary to go to the row, or fold the panel with its arrow.", "what happened summary story headline facts panel explain", "StoryOn", "1"),
+
             // Reading
             D("automerge", Reading, "Auto-merge spanned logs", "When you open a log, also open the other parts it was split into and merge them by time.",
                 "That is X.lo_, dated copies such as AppEnforce-20261104-101500.log or CbsPersist_*.log, and every WindowsUpdate.*.etl in the folder. Up to " + LogLocations.MaxParts + " of the newest parts are added.",

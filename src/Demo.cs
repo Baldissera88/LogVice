@@ -338,7 +338,10 @@ namespace LogVice
                     Cm(f, t, c, th, 1, "Retrying download of content " + a.Content + ".1");
                     Cm(f, t + 0.5, c, th, 3, "Download of content " + a.Content + ".1 failed again with error 0x80072EE7 on distribution point dp01.contoso.example.");
                     Cm(f, t + 0.8, c, th, 1, "Trying the next distribution point: dp02.contoso.example");
-                    t += 4;
+                    // The name server stays unreachable for a short while: the same error comes back a few times.
+                    for (int k = 0; k < 5; k++)
+                        Cm(f, t + 2.5 + k * 9, c, th, 2, "Request to dp0" + (1 + k % 2) + ".contoso.example for content " + a.Content + ".1 failed with error 0x80072EE7 (the server name or address could not be resolved). Attempt " + (k + 3) + ".");
+                    t += 50;
                 }
                 int parts = 4 + rnd.Next(3);
                 for (int i = 1; i <= parts; i++)
@@ -362,7 +365,7 @@ namespace LogVice
                 Enforce(timesheet, 1952, 1603, false, "in 60 minutes");
                 Cm("AppIntentEval.log", 2030, "AppIntentEval", 4128, 2, timesheet.Id + ".3 :- Retry scheduled, attempt 2 of 3 in 60 minutes");
                 Cm("AppEnforce.log", 5600, "AppEnforce", 4128, 1, "Retry timer elapsed for " + timesheet.Name);
-                Enforce(timesheet, 5620, 0, false, null);
+                Enforce(timesheet, 5620, 1603, false, "in 4 hours");
             }
 
             void Reporter()
@@ -422,7 +425,7 @@ namespace LogVice
             string StateAt(App a, double c)
             {
                 if (a == fabrikam) return c > 1620 ? "Installed" : "NotInstalled";
-                if (a == timesheet) return c > 5700 ? "Installed" : c > 2000 ? "Failed" : "NotInstalled";
+                if (a == timesheet) return c > 2000 ? "Failed" : "NotInstalled";
                 if (a == reporter) return c > 2420 ? "Installed" : "NotInstalled";
                 if (a == printer) return c > 3150 ? "Failed" : "NotInstalled";
                 if (a == expenses) return c > 3420 ? "Installed" : "NotInstalled";

@@ -710,6 +710,7 @@ namespace LogVice
             cFindings.Invalidate();
             tips.SetToolTip(cFindings, fdResult.Any ? fdResult.Summary() + ". Click, or press F6, to show or hide them" : "No known problems found. Click, or press F6, to show the panel");
             fdPanel.SetResult(fdResult, fdBusy > 0 || loading, !FindingsOn);
+            SyncStory();
             if (newLayout)
             {
                 SyncShell();
@@ -743,6 +744,7 @@ namespace LogVice
         // New logs were read: look for the rules from the start.
         void FindingsStart()
         {
+            StoryBegin();
             FindingsClear();
             fdAlerts.Reset();
             if (!FindingsOn || cmp != null || st.Count == 0 || st.Sources.Count == 0) return;
@@ -795,6 +797,12 @@ namespace LogVice
         }
 
         void ApplyFindings(FindingsResult r)
+        {
+            try { ApplyFindingsNow(r); }
+            finally { StoryAfterFindings(); }
+        }
+
+        void ApplyFindingsNow(FindingsResult r)
         {
             bool changed = r.Version != fdResult.Version || !ReferenceEquals(r.Items, fdResult.Items);
             fdResult = r;

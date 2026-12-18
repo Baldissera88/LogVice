@@ -247,6 +247,16 @@ namespace LogVice
             return Phrase(t);
         }
 
+        public static string Label(uint u)
+        {
+            return u < 0x10000 ? u.ToString(CultureInfo.InvariantCulture) : "0x" + u.ToString("X8", CultureInfo.InvariantCulture);
+        }
+
+        public static bool Known(uint u)
+        {
+            return Codes.TableText(u) != null || ErrorAdvice.Meaning(u) != null;
+        }
+
         public static uint Convert(long code)
         {
             if (code < 0 && code >= int.MinValue) return unchecked((uint)(int)code);

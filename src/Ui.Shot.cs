@@ -54,7 +54,7 @@ namespace LogVice
         void ShotTick()
         {
             shotWaited += shotTimer.Interval;
-            bool busy = loading || filtering || loadTok != null || fdBusy > 0;
+            bool busy = loading || filtering || loadTok != null || fdBusy > 0 || storyBusy;
             if (!shotReady)
             {
                 if (busy && shotWaited < 90000) return;
@@ -135,6 +135,9 @@ namespace LogVice
             }
             else if (page == "bookmarks") ShotBookmarks();
             else if (page == "findings" || page == "findings-rows") ShotFindings(page == "findings-rows");
+            else if (page == "story-collapsed") { stPanel.SetCollapsed(true); FitStory(); }
+            else if (page == "story") { stPanel.SetCollapsed(false); FitStory(); }
+            else if (page == "explain") ShowShotPage(ShotExplain(), true);
             else if (page != null && page.StartsWith("views")) ShotViews(page);
             else if (page == "watch") ShotWatch();
             else if (page == "signin") ShowShotPage(new SignInForm(theme, null, true), true);

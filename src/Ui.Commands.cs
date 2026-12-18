@@ -87,6 +87,15 @@ namespace LogVice
             c = Cmd(CommandGroups.Actions, "Add a note", "A note on the selected row, saved with the session", "note comment", "Ctrl+Shift+M", Glyph.Text, delegate { ShowPlace(ShellPlaces.Logs, null, true); AddNote(); });
             c.Enabled = has && grid.Cur >= 0;
             actions.Add(c);
+            c = Cmd(CommandGroups.Actions, StoryOn ? "Hide What happened" : "Show What happened", "The summary above the log list: what the open logs say", "story summary headline panel", "", Glyph.Info, delegate { ShowPlace(ShellPlaces.Logs, null, true); ToggleStoryShown(); });
+            c.Enabled = has && !compare;
+            actions.Add(c);
+            c = Cmd(CommandGroups.Actions, "Copy what happened", "The summary of the open logs, as plain text", "story summary copy clipboard", "", Glyph.Copy, delegate { CopyStory(); });
+            c.Enabled = has && !compare;
+            actions.Add(c);
+            c = Cmd(CommandGroups.Actions, "Explain this line", "Say in plain words what the selected row means and what to check", "meaning explain codes help", "Ctrl+E", Glyph.Info, delegate { ShowPlace(ShellPlaces.Logs, null, true); ExplainThisLine(); });
+            c.Enabled = has && grid.Cur >= 0 && !compare;
+            actions.Add(c);
             c = Cmd(CommandGroups.Actions, "Show findings beside the list", "The known problems next to the log list", "problems panel", "F6", Glyph.Warning, delegate { ShowFindingsBeside(); });
             c.Enabled = has && FindingsOn && !compare;
             actions.Add(c);

@@ -27,6 +27,7 @@ namespace LogVice
             input.State = Snapshot();
             input.Notes = NotesOf(input.Rows);
             input.Findings = FindingsForRows(input.Rows);
+            input.Story = StoryForText();
             return input;
         }
 

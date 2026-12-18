@@ -79,6 +79,7 @@ namespace LogVice.Tests
             StoryTextOut();
             StoryCodes();
             StoryPerformance();
+            ExplainTests();
         }
 
         static void StoryAppEnforce()
@@ -420,7 +421,7 @@ namespace LogVice.Tests
             Story s = StoryOf(st, null);
             StoryFact a = StoryFind(s, "finding", "Access denied");
             StoryFact d = StoryFind(s, "finding", "Content download failed");
-            Check(a != null && d != null && a.Severity == FactSeverity.Warning && a.Why.Contains("Windows refused") && a.Entry >= 0, "a finding that no extractor covers becomes a fact with its meaning (" + StoryDump(s) + ")");
+            Check(a != null && d != null && a.Severity == FactSeverity.Warning && a.Text.Contains("Windows refused") && a.Why.StartsWith("Find out which account") && a.Entry >= 0, "a finding that no extractor covers becomes a fact with its meaning (" + StoryDump(s) + ")");
             Check(s.Verdict == StoryVerdict.Warnings, "warnings make the verdict Warnings");
 
             // Ranking: problems, then warnings, then information, then good news. At most 8 facts, and "more" counts the rest.
@@ -585,6 +586,50 @@ namespace LogVice.Tests
             }
             Check(story != null && story.Facts.Count > 0 && story.Verdict == StoryVerdict.Problems, "the story of 200,000 rows has facts (" + (story == null ? "none" : StoryDump(story).Substring(0, Math.Min(200, StoryDump(story).Length))) + ")");
             Check(best < 300, "the story of 200,000 rows takes " + best + " ms, under 300 ms");
+        }
+
+        static void ExplainTests()
+        {
+            string id1 = "e1bdab12-2e72-4351-bf06-908c6a2b7d11";
+            string app = "App DT \"Contoso VPN 5.1\" ApplicationDeliveryType - x/DeploymentType_5, Revision - 3";
+            Store st = StoryStore(
+                Enf("10:09:00", "+++ Starting Install enforcement for " + app, "i"),
+                Enf("10:09:01", "    Prepared command line: \"C:\\Windows\\system32\\msiexec.exe\" /i \"ContosoVpn51.msi\" /qn /norestart", "i"),
+                Enf("10:12:10", "    Process 6944 terminated with exitcode: 1603", "i"),
+                Enf("10:12:11", "    Unmatched exit code (1603) is considered an execution failure.", "e"),
+                Enf("10:12:12", "++++++ App enforcement completed (190 seconds) for App DT \"Contoso VPN 5.1\" [x], Revision: 3 ++++++", "e"),
+                "Widget.log|cm|Widget|10:20:00|i|Cache check: 6 content items in cache",
+                "CAS.log|cm|ContentAccess|10:20:05|e|Request for " + id1 + " failed with 0x8FFF1234");
+            FindingsResult fr = FindingScanner.Scan(st);
+            Story s = StoryEngine.Build(st, st.Count, fr, null, null);
+            Func<string, string> names = delegate (string id) { return id == id1 ? "Fabrikam PDF Reader 11" : null; };
+
+            Explanation x = Explainer.For(st, 2, s, fr, names);
+            Check(x.Origin == "AppEnforce (it installs and removes apps for ConfigMgr) wrote this line as information in AppEnforce.log.", "the origin says who wrote the line (" + x.Origin + ")");
+            Check(x.Codes.Count == 1 && x.Codes[0] == "exit code 1603 (fatal error during installation)" && x.CodeValues[0] == 1603, "the exit code in the line is explained once (" + string.Join("; ", x.Codes.ToArray()) + ")");
+            Check(x.Means.Count > 0 && x.Means[0].Contains("The install process has ended"), "the line is explained in words (" + string.Join(" ", x.Means.ToArray()) + ")");
+            Check(x.Belongs.StartsWith("This line belongs to the install of Contoso VPN 5.1, from 10:09 to 10:12."), "the line belongs to the install (" + x.Belongs + ")");
+            Check(x.Next.StartsWith("What happened next: it failed with exit code 1603") && x.NextEntry == 2 || x.Next == "This is the line that says how it ended." , "the line says what came next (" + x.Next + ")");
+            Check(x.Specific, "the explanation is specific");
+
+            Explanation first = Explainer.For(st, 0, s, fr, names);
+            Check(first.Next.StartsWith("What happened next: it failed with exit code 1603") && first.NextEntry == 2 && first.Means[0].Contains("starts to install"), "the first line points at the outcome line (" + first.Next + ")");
+            Explanation un = Explainer.For(st, 3, s, fr, names);
+            Check(un.Means[0].Contains("no return code entry") && un.Check.Count > 0 && un.Check[0].Contains("/l*v"), "an unmatched code says what to check, from the rules (" + string.Join(" | ", un.Check.ToArray()) + ")");
+
+            // A line that is not part of anything, with an unknown code and a named ID.
+            Explanation u2 = Explainer.For(st, 6, s, fr, names);
+            Check(u2.Names.Count == 1 && u2.Names[0] == "e1bdab12\u2026 is Fabrikam PDF Reader 11", "an ID with a known name is named (" + string.Join(";", u2.Names.ToArray()) + ")");
+            Check(u2.Codes.Count == 1 && u2.Codes[0] == "0x8FFF1234 (unknown code, search it with Lookup)" && u2.Check.Count == 1 && u2.Check[0].Contains("0x8FFF1234") && u2.Check[0].Contains("no meaning"), "an unknown code is said to be unknown (" + string.Join(";", u2.Codes.ToArray()) + ")");
+            Check(u2.Belongs.Length == 0, "a line outside every item belongs to nothing");
+
+            // A line that LogVice knows nothing about.
+            Explanation n = Explainer.For(st, 5, s, fr, names);
+            Check(!n.Specific && n.Means.Count == 1 && n.Means[0].StartsWith("LogVice has nothing specific to say about this line") && n.Codes.Count == 0, "a line with nothing known says so (" + string.Join(" ", n.Means.ToArray()) + ")");
+            Check(n.Origin.StartsWith("Widget wrote this line as information in Widget.log") && !n.Origin.Contains("(it "), "a component with no known role is not described (" + n.Origin + ")");
+            string text = x.ToText();
+            Check(text.Contains("Codes\r\n- exit code 1603") && text.Contains("This line belongs to"), "the explanation can be copied as text");
+            Check(Explainer.For(st, -1, s, fr, names).Origin == "" && Explainer.For(st, 99, s, fr, names).Origin == "", "a row that does not exist gives an empty explanation");
         }
     }
 }

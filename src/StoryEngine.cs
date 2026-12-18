@@ -417,6 +417,7 @@ namespace LogVice
                 int at;
                 string id = null;
                 int p = m.IndexOf("Processing app ", StringComparison.Ordinal);
+                if (p < 0) p = m.IndexOf(" retry is due", StringComparison.Ordinal);
                 if (p >= 0)
                 {
                     id = StoryScan.Guid(m, out at);
@@ -1187,6 +1188,7 @@ namespace LogVice
                 f.Text = fin.Name + (fin.Outcome == Outcome_Removed ? " removed" : " installed") + " at " + Fmt(f.Time) + " on attempt " + attempt + ". The first attempt " + what + AfterWhen(bad) + ".";
                 f.Short = fin.Name + " (needed " + attempt + " attempts)";
                 f.Why = AppWhy(bad);
+                if (bad.ReportCode != 0) usedCodes.Add(bad.ReportCode);
                 f.Covers = new int[] { bad.ExitEntry, bad.DetectEntry, bad.EndEntry };
                 facts.Add(f);
             }
@@ -1478,9 +1480,9 @@ namespace LogVice
                     f.Severity = fd.Rule.Severity == FindingSeverity.Problem ? FactSeverity.Problem : fd.Rule.Severity == FindingSeverity.Warning ? FactSeverity.Warning : FactSeverity.Info;
                     f.Kind = "finding"; f.Weight = 4;
                     f.Time = fd.First; f.Entry = fd.FirstEntry;
-                    f.Text = fd.Rule.Title + " (" + StoryText.Times(fd.Count) + (fd.Seen.Length > 0 ? ", " + string.Join(", ", fd.Seen) : "") + ")" + (fd.First != Store.NoTime ? ", first at " + Fmt(fd.First) : "") + ".";
+                    f.Text = fd.Rule.Title + " (" + StoryText.Times(fd.Count) + (fd.Seen.Length > 0 ? ", " + string.Join(", ", fd.Seen) : "") + (fd.First != Store.NoTime ? ", first at " + Fmt(fd.First) : "") + "). " + fd.Rule.Meaning;
                     f.Short = fd.Rule.Title;
-                    f.Why = fd.Rule.Meaning + (fd.Rule.Next.Length > 0 ? " " + fd.Rule.Next[0] : "");
+                    f.Why = fd.Rule.Next.Length > 0 ? fd.Rule.Next[0] : "";
                     if (fd.Rows.Length > 0) f.Covers = new int[] { fd.Rows[0] };
                     facts.Add(f);
                 }

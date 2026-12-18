@@ -115,6 +115,8 @@ namespace LogVice
         public CompareResult Compare;
         // The findings that touch the rows. Null when there are none.
         public List<Finding> Findings;
+        // What happened. Null for none.
+        public Story Story;
     }
 
     public static class Ticket
@@ -204,6 +206,11 @@ namespace LogVice
         {
             Store st = input.Store;
             StringBuilder sb = new StringBuilder();
+            if (input.Story != null)
+            {
+                string happened = input.Story.ForTicket();
+                if (happened.Length > 0) sb.Append(happened).Append("\r\n");
+            }
             sb.Append("LogVice ").Append(input.Version);
             if (!string.IsNullOrEmpty(input.Computer)) sb.Append(" \u00B7 ").Append(input.Computer);
             sb.Append(" \u00B7 copied ").Append(input.Now.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)).Append(" (").Append(Utc(input.Now)).Append(")\r\n");

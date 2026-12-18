@@ -106,7 +106,7 @@ namespace LogVice
         FlowLayoutPanel metaFlow, actFlow;
         SeverityBadge badge;
         MetaItem mTime, mDelta, mLine, mComp, mThread, mSource, mFile, mHl;
-        FluentButton aThread, aComp, aFrom, aTo, aCopy;
+        FluentButton aThread, aComp, aFrom, aTo, aCopy, aExplain;
         Panel body;
         RichTextBox tMsg;
         CodePanel codes;
@@ -394,7 +394,7 @@ namespace LogVice
             int meta = metaFlow.Height + (noteCard != null && noteCard.Visible ? noteCard.Height : 0) + FindingLineHeight, act = actFlow.Visible ? actFlow.Height : 0;
             int bodyMin = Math.Max(tMsg.Font.Height * 2 + Dpi.S(14), Dpi.S(124));
             int need = detailCard.Padding.Vertical + meta + act + Dpi.S(2) + bodyMin;
-            int listMin = grid.HeightFor(8);
+            int listMin = grid.HeightFor(8) + StoryHeight;
             int total = split.Height;
             int gap = split.SplitterWidth;
             int p2 = Math.Min(need, Math.Max(Dpi.S(120), total - listMin - gap));
@@ -538,7 +538,8 @@ namespace LogVice
             aTo = Btn(ButtonKind.Standard, Glyph.Down, "Hide later", "Hide rows after this one", delegate { HideBefore(false); });
             aCopy = Btn(ButtonKind.Standard, Glyph.Copy, "Copy", "Copy the selected rows (Ctrl+C)", delegate { CopySelection(false); });
             aTicket = Btn(ButtonKind.Standard, Glyph.File, "Copy for ticket", "Copy the selected rows, with the rows around a single one and the error codes in them, as plain text for a ticket (Ctrl+Shift+C)", delegate { CopyTicket(); });
-            foreach (FluentButton b in new FluentButton[] { aThread, aComp, aFrom, aTo, aCopy, aTicket })
+            aExplain = Btn(ButtonKind.Standard, Glyph.Info, "Explain", "Say in plain words what this line means and what to check (Ctrl+E)", delegate { ExplainThisLine(); });
+            foreach (FluentButton b in new FluentButton[] { aThread, aComp, aFrom, aTo, aCopy, aTicket, aExplain })
             {
                 b.Height = Dpi.S(30);
                 b.Width = b.GetPreferredSize(Size.Empty).Width;
@@ -628,6 +629,7 @@ namespace LogVice
             content.Controls.Add(browse);
             content.Controls.Add(drop);
             BuildFindingsPanel();
+            BuildStoryPanel();
         }
 
         // ---------- views and settings ----------
@@ -729,6 +731,7 @@ namespace LogVice
             grid.Invalidate();
             SyncTimeline();
             FindingsSettingChanged();
+            StorySettingChanged();
             ShowDetails();
             metaFlow.PerformLayout();
         }
@@ -1022,6 +1025,7 @@ namespace LogVice
                 case Keys.Control | Keys.Shift | Keys.C: CopyTicket(); return true;
                 case Keys.Control | Keys.G: GoToLine(); return true;
                 case Keys.F6: if (viewKind == ViewKind.Logs) { ToggleFindings(); return true; } break;
+                case Keys.Control | Keys.E: if (viewKind == ViewKind.Logs && grid.Visible) { ExplainThisLine(); return true; } break;
                 case Keys.F7: HlStep(1); return true;
                 case Keys.Shift | Keys.F7: HlStep(-1); return true;
                 case Keys.Control | Keys.O: PickFiles(false, null); return true;
@@ -1624,7 +1628,7 @@ namespace LogVice
             bStop.Wanted = on;
             header.PerformLayout();
             status.Progress = on ? 0f : -1f;
-            if (on) FindingsClear();
+            if (on) { FindingsClear(); StoryClear(); }
             ShowStart();
             UpdateStatus();
             SyncShell();
@@ -1990,6 +1994,7 @@ namespace LogVice
             rowMenu.Items.Add(Item("Copy message text", "", true, delegate { CopySelection(true); }));
             rowMenu.Items.Add(Item("Copy for ticket", "Ctrl+Shift+C", true, delegate { CopyTicket(); }));
             rowMenu.Items.Add(new ToolStripSeparator());
+            rowMenu.Items.Add(Item("Explain this line", "Ctrl+E", true, delegate { ExplainThisLine(); }));
             bool markable = CanMarkRow(i);
             bool marked = markable && bm.Has(st.Src[i], st.Line[i]);
             rowMenu.Items.Add(Item(marked ? "Remove bookmark" : n > 1 ? "Bookmark " + n.ToString("N0") + " rows" : "Bookmark", "Ctrl+F2", markable, delegate { ToggleBookmark(); }));
@@ -2232,7 +2237,7 @@ namespace LogVice
             int p = CurPos();
             bool has = p >= 0;
             metaFlow.SuspendLayout();
-            foreach (FluentButton b in new FluentButton[] { aThread, aComp, aFrom, aTo, aCopy, aTicket }) b.Enabled = has;
+            foreach (FluentButton b in new FluentButton[] { aThread, aComp, aFrom, aTo, aCopy, aTicket, aExplain }) b.Enabled = has;
             if (!has)
             {
                 badge.Visible = false;
