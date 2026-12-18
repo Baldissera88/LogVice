@@ -356,6 +356,34 @@ There are three severities. A **Problem** is a failure. A **Warning** is somethi
 
 A finding is a hint to where to look, not a verdict. A certificate message, for example, is normal on a site that uses HTTP only, which is why that finding is a Warning.
 
+## What happened and Explain this line
+
+LogVice reads the logs you opened and says what happened in a few lines, above the log list. It is a set of rules built into LogVice. They run on this PC and nothing is sent anywhere. A line that is wrong is worse than none, so LogVice names a code only when it is in its own tables, and says "unknown" when it is not.
+
+![What happened above the log list](images/main-vice.png)
+
+- **The headline** has a dot (green for healthy, yellow for warnings, red for problems) and one sentence, for example "2 of 7 apps failed: Contoso Timesheet 4.2 (1603), Woodgrove Printer Driver 2.5 (not detected)."
+- **The facts** below it are ordered problems first, then warnings, then good news, at most 8. Each has a time and a line of text, and a hint of what to check when LogVice has one. Select a fact to go to its row. "and N more" opens Findings.
+- **What it reads:** app installs and what the detection said afterwards (ConfigMgr AppEnforce and Intune), task sequence steps, Windows Update and CBS, scripts and remediations, MDM commands, client health, Office click-to-run and MSI logs, errors that repeat, the first error with the three lines before it, long gaps and restarts, and Findings.
+- **Copy** puts the story on the clipboard. **Findings** opens the Findings panel. The arrow folds the panel, and LogVice remembers it. It starts open when there are problems or warnings, and folded when all is healthy.
+- **Settings > Log list > Show What happened above the log list** turns it off. The palette (Ctrl+K) has "Show/Hide What happened" and "Copy what happened".
+
+![The panel folded to one line](images/story-collapsed-vice.png)
+
+It works the same in the new layout.
+
+![What happened in the new layout](images/new-layout-vice.png)
+
+### Explain this line
+
+Right-click a row and choose **Explain this line**, or select it and press Ctrl+E, or use **Explain** in the detail pane or the palette.
+
+![The Explain this line window](images/explain-vice.png)
+
+The window shows where the line comes from, what it means, the codes in it with their names, which install, step or update it belongs to and what came of it, and what to check. **Look up** opens the code in Lookup, and **Go to that line** selects the row that matters. When LogVice has nothing specific to say, it says so.
+
+The story reads only the rows of the open logs, in the background. Copy for ticket and the HTML report start with the same section.
+
 ## Saved views
 
 A view is a set of logs with a filter, a time limit and a Live setting, saved under a name. It saves you from opening the same four logs and typing the same filter each time you look at a failed app install. LogVice has five built-in views, and you can save your own.
@@ -673,6 +701,7 @@ For screenshots, `--shot <file.png>` with `--size WxH` saves a picture of the wi
 | Ctrl+1 to Ctrl+9 | Open the first nine saved views: the built-in views first, then yours |
 | F5 | Read the open files again |
 | Ctrl+L | Error lookup |
+| Ctrl+E | Explain this line |
 | Ctrl+F | Find |
 | Enter / Shift+Enter | In the find box: next / previous match |
 | F3 / Shift+F3 | Next / previous match |

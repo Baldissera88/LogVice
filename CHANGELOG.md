@@ -6,7 +6,8 @@ All versions of LogVice, newest first. LogVice was called Trace Lens up to versi
 
 | Version | Highlights | Upgrade |
 |---|---|---|
-| **3.2.0** (latest) | The version card is now a small chip after the page title, and a slim bar that shows only when a new version is ready | Run the MSI, or select Install in the status bar or on the bar when LogVice says a new version is out. It replaces Trace Lens and any earlier version |
+| **3.3.0** (latest) | What happened: a short story of the open logs above the log list, and Explain this line | Run the MSI, or select Install in the status bar or on the bar when LogVice says a new version is out. It replaces Trace Lens and any earlier version |
+| 3.2.0 | The version card is now a small chip after the page title, and a slim bar that shows only when a new version is ready | |
 | 3.1.1 | The update check says why it failed, uses far fewer calls to GitHub, and works around a rate limit | |
 | 3.1.0 | A version card at the top of the start page with the installed version and the update state, and an update check every time LogVice opens | |
 | 3.0.1 | Follow an item finds a Microsoft 365 Apps install that failed, read from the Office CSP | |
@@ -32,6 +33,34 @@ All versions of LogVice, newest first. LogVice was called Trace Lens up to versi
 | 1.1.0 | Windows 11 style with light and dark themes | |
 
 ![LogVice in the Vice theme](docs/images/main-vice.png)
+
+## LogVice 3.3.0
+
+18 December 2026.
+
+| | |
+|---|---|
+| Product code | `{DC3FC846-A8D0-4A07-BEBD-07CF500A54A4}` |
+| Upgrade code | `{2A8DF866-E6D4-4A44-ABAC-C64CA0D367B3}` (unchanged) |
+| Files | `LogVice.msi`, `LogVice.exe`, `SHA256SUMS.txt` |
+
+LogVice 3.3.0 tells you what happened. Above the log list, a short panel reads the open logs and says it in a few lines, such as "2 of 7 apps failed: Contoso Timesheet 4.2 (1603), Woodgrove Printer Driver 2.5 (not detected)". Right-click any line and choose Explain this line to see what it means and what to check. Both are rules built into LogVice. They run on this PC and send nothing anywhere.
+
+### Added
+
+- **What happened.** A panel above the log list with a coloured dot and one headline (healthy, warnings or problems), and below it up to 8 facts in order of importance: problems first, then warnings, then good news. Each fact has a time and one line of text, and selecting it jumps to the row. It reads app installs and detection in ConfigMgr and Intune logs, task sequence steps, Windows Update and CBS, scripts, policies and MDM commands, client health, Office click-to-run and MSI logs, errors that repeat, the first error with the lines before it, long gaps and restarts, and the Findings that no fact covers. When there is more, "and N more" opens Findings.
+- **Copy and Findings buttons** on the panel. Copy puts the story on the clipboard as text. The arrow folds the panel, and LogVice remembers the choice. It opens when there are problems or warnings and stays folded when all is healthy.
+- **Reads in the background.** The panel shows "Reading..." and keeps its height, so the list does not jump. It looks at 200,000 rows in well under a second and, with Live on, at most every 2 seconds.
+- **Explain this line.** Right-click a row, press Ctrl+E, use the palette, or select **Explain** in the detail pane. A window says where the line comes from, what it means, the codes in it with their names, which install, step or update it belongs to, and what to check. It says so when LogVice does not know a code.
+- **Copy for ticket and the HTML report start with What happened**, so the reader gets the story before the rows.
+- **Settings > Log list > Show What happened above the log list** (on by default), and the palette entries "Show/Hide What happened", "Copy what happened" and "Explain this line".
+- **More code meanings:** 1601, 1604, 1639, 1707 and 740, and 0x80073712, 0x80240034 and 0x80240FFF.
+- **Pictures:** `--page story`, `--page story-collapsed` and `--page explain`.
+
+### Changed
+
+- **The demo logs** now include an app that fails twice with 1603 and a repeated network error, so the panel has a story to tell.
+- **New usage counters** (only when usage data is on): `story_shown`, `story_click`, `story_copy` and `explain_open`. They count, and nothing else.
 
 ## LogVice 3.2.0
 
@@ -624,13 +653,14 @@ LogVice needs Windows 10, Windows 11 or Windows Server 2016 or later. It runs on
 
 | Package | How to upgrade from an earlier version |
 | --- | --- |
-| LogVice.msi | Run the 3.2.0 MSI. It replaces Trace Lens or an earlier LogVice in place, with no uninstall needed |
+| LogVice.msi | Run the 3.3.0 MSI. It replaces Trace Lens or an earlier LogVice in place, with no uninstall needed |
 | LogVice.exe (portable) | Delete TraceLens.exe and use LogVice.exe. Your settings are copied on first start |
 
 | MSI setting | Value |
 | --- | --- |
 | Install command | `msiexec /i LogVice.msi /qn` |
-| Uninstall command | `msiexec /x {BAA57409-6014-4D59-97E9-1DFCBD0174BE} /qn` |
+| Uninstall command | `msiexec /x {DC3FC846-A8D0-4A07-BEBD-07CF500A54A4} /qn` |
+| Product code (3.3.0) | `{DC3FC846-A8D0-4A07-BEBD-07CF500A54A4}` |
 | Product code (3.2.0) | `{BAA57409-6014-4D59-97E9-1DFCBD0174BE}` |
 | Product code (3.1.1) | `{2AA1FE04-A016-4E5D-B6D1-ACC614C4E80F}` |
 | Product code (3.1.0) | `{144DFFE8-2FFE-4BCE-900F-62DD664FE194}` |
@@ -662,7 +692,7 @@ LogVice needs Windows 10, Windows 11 or Windows Server 2016 or later. It runs on
 | Install context | System, per machine |
 | Restart | Not needed |
 
-In Intune or ConfigMgr, add 3.2.0 as a new app that supersedes the earlier version and detects the new product code. Devices then upgrade without an uninstall step.
+In Intune or ConfigMgr, add 3.3.0 as a new app that supersedes the earlier version and detects the new product code. Devices then upgrade without an uninstall step.
 
 ## Known limitations
 
