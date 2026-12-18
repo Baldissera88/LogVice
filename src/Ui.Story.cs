@@ -101,6 +101,7 @@ namespace LogVice
             story = s ?? Story.None;
             busy = reading;
             tipRow = -2;
+            AccessibleDescription = reading ? "Reading" : story.Headline;
             Relayout();
         }
 
@@ -578,6 +579,22 @@ namespace LogVice
             SyncStory();
         }
 
+        // New rows came in while Live is on. With the scan for known problems on, its answer starts the story again;
+        // without it, the story follows every 2 seconds at most.
+        void StoryAppended()
+        {
+            if (FindingsOn && fdScan != null && fdScan.Store == st) return;
+            if (!StoryOn || cmp != null || st.Sources.Count == 0 || loading) return;
+            if (!storyTimer.Enabled) storyTimer.Start();
+        }
+
+        void StoryStop()
+        {
+            storyGen++;
+            storyTimer.Stop();
+            storyTimer.Dispose();
+        }
+
         // The scan for known problems has an answer: the first one starts the story, later ones follow every 2 seconds at most.
         void StoryAfterFindings()
         {
@@ -605,13 +622,15 @@ namespace LogVice
             Task.Factory.StartNew(delegate
             {
                 Story r = null;
+                bool failed = false;
                 try { r = StoryEngine.Build(s, n, fr, StoryNameOf, delegate { return gen != storyGen; }); }
-                catch (Exception) { }
+                catch (Exception) { failed = true; }
                 SafeInvoke(delegate
                 {
                     if (gen != storyGen) return;
                     storyBusy = false;
                     if (r != null) story = r;
+                    else if (failed && story == Story.None) story = StoryEngine.Unreadable();
                     ApplyStory();
                 });
             });

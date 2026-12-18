@@ -80,6 +80,7 @@ namespace LogVice.Tests
             StoryCodes();
             StoryPerformance();
             ExplainTests();
+            StoryReviewTests();
         }
 
         static void StoryAppEnforce()
@@ -122,8 +123,32 @@ namespace LogVice.Tests
                 Enf("09:50:10", "++++++ App enforcement completed (10 seconds) for App DT \"Northwind Reporter 12.0\" [x], Revision: 1 ++++++", "i"));
             s = StoryOf(st, null);
             StoryFact rec = StoryFind(s, "app", "Northwind Reporter 12.0");
-            Check(rec != null && rec.Severity == FactSeverity.Warning && rec.Text.Contains("on attempt 2") && rec.Text.Contains("1618 (another installation is already in progress)"), "an app that failed once and then installed is a warning with both attempts (" + (rec == null ? "" : rec.Text) + ")");
-            Check(StoryFind(s, "good", "Fabrikam PDF Viewer 3.1 installed") != null && s.Verdict == StoryVerdict.Warnings, "an app that installed is good news, and the verdict is Warnings");
+            Check(rec != null && rec.Severity == FactSeverity.Info && rec.Text.Contains("on attempt 2") && rec.Text.Contains("The first attempt at 09:10 could not start: exit code 1618 (another installation is already in progress)") && !rec.Text.Contains("failed"), "an app that waited for another install (1618) and then installed is information, not a failure (" + (rec == null ? "" : rec.Text) + ")");
+            Check(StoryFind(s, "good", "Fabrikam PDF Viewer 3.1 installed") != null && s.Verdict == StoryVerdict.Healthy, "an app that installed is good news, and waiting for another install is no warning (" + StoryDump(s) + ")");
+
+            // A real failure first, then it works: a warning with both attempts.
+            st = StoryStore(
+                Enf("09:10:00", "+++ Starting Install enforcement for " + a3, "i"),
+                Enf("09:10:05", "    Process 200 terminated with exitcode: 1603", "i"),
+                Enf("09:10:05", "    Unmatched exit code (1603) is considered an execution failure.", "e"),
+                Enf("09:10:06", "++++++ App enforcement completed (6 seconds) for App DT \"Northwind Reporter 12.0\" [x], Revision: 1 ++++++", "i"),
+                Enf("09:50:00", "+++ Starting Install enforcement for " + a3, "i"),
+                Enf("09:50:09", "    Process 300 terminated with exitcode: 0", "i"),
+                Enf("09:50:09", "    Matched exit code 0 to a Success entry in exit codes table.", "i"),
+                Enf("09:50:10", "++++++ App enforcement completed (10 seconds) for App DT \"Northwind Reporter 12.0\" [x], Revision: 1 ++++++", "i"));
+            s = StoryOf(st, null);
+            rec = StoryFind(s, "app", "Northwind Reporter 12.0");
+            Check(rec != null && rec.Severity == FactSeverity.Warning && rec.Text.Contains("installed at 09:50 on attempt 2") && rec.Text.Contains("The first attempt at 09:10 failed with exit code 1603") && s.Verdict == StoryVerdict.Warnings, "an app that failed once and then installed is a warning, not a failure (" + StoryDump(s) + ")");
+
+            // The last attempt is 1618: the client will try again. That is a warning, not a failed app.
+            st = StoryStore(
+                Enf("09:10:00", "+++ Starting Install enforcement for " + a3, "i"),
+                Enf("09:10:05", "    Process 200 terminated with exitcode: 1618", "i"),
+                Enf("09:10:05", "    Matched exit code 1618 to a FastRetry entry in exit codes table.", "i"),
+                Enf("09:10:06", "++++++ App enforcement completed (6 seconds) for App DT \"Northwind Reporter 12.0\" [x], Revision: 1 ++++++", "i"));
+            s = StoryOf(st, null);
+            rec = StoryFind(s, "app", "Northwind Reporter 12.0");
+            Check(rec != null && rec.Severity == FactSeverity.Warning && rec.Text.Contains("could not start at 09:10: exit code 1618 (another installation is already in progress)") && rec.Text.Contains("tries again") && !s.Headline.Contains("failed"), "1618 says the client tries again and is not called a failure (" + StoryDump(s) + ")");
 
             // A restart is needed.
             st = StoryStore(
@@ -630,6 +655,155 @@ namespace LogVice.Tests
             string text = x.ToText();
             Check(text.Contains("Codes\r\n- exit code 1603") && text.Contains("This line belongs to"), "the explanation can be copied as text");
             Check(Explainer.For(st, -1, s, fr, names).Origin == "" && Explainer.For(st, 99, s, fr, names).Origin == "", "a row that does not exist gives an empty explanation");
+        }
+
+        // Cases from the review: what must not be called a failure, the extension's own words, and the code tables.
+        static void StoryReviewTests()
+        {
+            string a = "App DT \"Northwind Notes 2.1\" ApplicationDeliveryType - x/DeploymentType_7, Revision - 2";
+
+            // 3010 and then not detected: the app is only there after the restart. Not a failure.
+            Store st = StoryStore(
+                Enf("09:00:00", "+++ Starting Install enforcement for " + a, "i"),
+                Enf("09:00:20", "    Process 410 terminated with exitcode: 3010", "i"),
+                Enf("09:00:20", "    Matched exit code 3010 to a SoftReboot entry in exit codes table.", "i"),
+                Enf("09:00:21", "+++ Application not discovered. [AppDT Id: x, Revision: 2]", "i"),
+                Enf("09:00:22", "++++++ App enforcement completed (22 seconds) for App DT \"Northwind Notes 2.1\" [x], Revision: 2 ++++++", "i"));
+            Story s = StoryOf(st, null);
+            StoryFact f = StoryFind(s, "app", "Northwind Notes 2.1");
+            Check(f != null && f.Severity == FactSeverity.Info && f.Text.Contains("restart is needed") && s.Verdict != StoryVerdict.Problems, "3010 and then not detected waits for the restart and is no failure (" + StoryDump(s) + ")");
+
+            // An uninstall: not detected afterwards is the goal; still detected is the problem.
+            st = StoryStore(
+                Enf("09:00:00", "+++ Starting Uninstall enforcement for " + a, "i"),
+                Enf("09:00:20", "    Process 410 terminated with exitcode: 0", "i"),
+                Enf("09:00:20", "    Matched exit code 0 to a Success entry in exit codes table.", "i"),
+                Enf("09:00:21", "+++ Application not discovered. [AppDT Id: x, Revision: 2]", "i"),
+                Enf("09:00:22", "++++++ App enforcement completed (22 seconds) for App DT \"Northwind Notes 2.1\" [x], Revision: 2 ++++++", "i"));
+            s = StoryOf(st, null);
+            Check(s.Verdict == StoryVerdict.Healthy && StoryFind(s, "good", "Northwind Notes 2.1 was removed") != null, "an uninstall that leaves the app undetected is good news (" + StoryDump(s) + ")");
+            st = StoryStore(
+                Enf("09:00:00", "+++ Starting Uninstall enforcement for " + a, "i"),
+                Enf("09:00:20", "    Process 410 terminated with exitcode: 0", "i"),
+                Enf("09:00:20", "    Matched exit code 0 to a Success entry in exit codes table.", "i"),
+                Enf("09:00:21", "+++ Discovered application [AppDT Id: x, Revision: 2]", "i"),
+                Enf("09:00:22", "++++++ App enforcement completed (22 seconds) for App DT \"Northwind Notes 2.1\" [x], Revision: 2 ++++++", "i"));
+            s = StoryOf(st, null);
+            f = StoryFind(s, "app", "Northwind Notes 2.1");
+            Check(f != null && f.Severity == FactSeverity.Problem && f.Text.Contains("the removal ended with exit code 0 (success), but the app was still detected afterwards"), "an uninstall after which the app is still detected is a problem (" + StoryDump(s) + ")");
+
+            // The last of three attempts failed: the fact says when it was first tried.
+            st = StoryStore(
+                Enf("08:44:30", "+++ Starting Install enforcement for " + a, "i"),
+                Enf("08:44:53", "    Process 1 terminated with exitcode: 1603", "i"),
+                Enf("08:44:53", "    Unmatched exit code (1603) is considered an execution failure.", "e"),
+                Enf("09:45:40", "+++ Starting Install enforcement for " + a, "i"),
+                Enf("09:46:04", "    Process 2 terminated with exitcode: 1603", "i"),
+                Enf("09:46:04", "    Unmatched exit code (1603) is considered an execution failure.", "e"));
+            s = StoryOf(st, null);
+            f = StoryFind(s, "app", "Northwind Notes 2.1");
+            Check(f != null && f.Text.Contains("failed at 09:46") && f.Text.Contains("This was the last of 2 attempts; the first was at 08:44."), "a failure after retries is the last attempt, and the first one is named (" + (f == null ? StoryDump(s) : f.Text) + ")");
+
+            // The extension's own words: processing targeted app, lpExitCode, detection state.
+            string id = "5a1c7e20-3b4d-4f6a-9e8b-0c1d2e3f4a5b";
+            string w = "AppWorkload.log|cm|AppWorkload|";
+            st = StoryStore(
+                w + "10:00:00|i|[Win32App][ExecManager] ExecManager: processing targeted app (name='Contoso Notes 3', id='" + id + "') with intent=3 for user session 0",
+                w + "10:00:01|i|[Win32App][DetectionActionHandler] Detection for policy with id: " + id + " resulted in action status: Success and detection state: NotDetected.",
+                w + "10:00:20|i|[Win32App][Win32AppExecutionExecutor] lpExitCode 1603",
+                w + "10:00:21|e|[Win32App][ExecutionManager] Admin did NOT set mapping for lpExitCode: 1603 of app: " + id);
+            s = StoryOf(st, null);
+            f = StoryFind(s, "app", "Contoso Notes 3");
+            Check(f != null && f.Severity == FactSeverity.Problem && f.Text.Contains("exit code 1603 (fatal error during installation)"), "the extension's own lines give the name and the exit code (" + StoryDump(s) + ")");
+            Check(f == null || !f.Text.Contains("not detected"), "a detection before the install is not counted as not detected after it");
+
+            // A later check finds the app without installing it: the failure is not where it stands now.
+            st = StoryStore(
+                w + "10:00:00|i|[Win32App][ExecManager] ExecManager: processing targeted app (name='Contoso Notes 3', id='" + id + "') with intent=3 for user session 0",
+                w + "10:00:20|i|[Win32App][Win32AppExecutionExecutor] lpExitCode 1603",
+                w + "11:00:00|i|[Win32App][ExecManager] ExecManager: processing targeted app (name='Contoso Notes 3', id='" + id + "') with intent=3 for user session 0",
+                w + "11:00:01|i|[Win32App][DetectionActionHandler] Detection for policy with id: " + id + " resulted in action status: Success and detection state: Detected.");
+            s = StoryOf(st, null);
+            f = StoryFind(s, "app", "Contoso Notes 3");
+            Check(f != null && f.Severity == FactSeverity.Warning && f.Text.Contains("A later check at 11:00 found the app installed") && !s.Headline.Contains("failed"), "an app found installed later is a warning, not a failed app (" + StoryDump(s) + ")");
+            // Found installed with no failure before: no story at all.
+            st = StoryStore(
+                w + "11:00:00|i|[Win32App][ExecManager] ExecManager: processing targeted app (name='Contoso Notes 3', id='" + id + "') with intent=3 for user session 0",
+                w + "11:00:01|i|[Win32App][DetectionActionHandler] Detection for policy with id: " + id + " resulted in action status: Success and detection state: Detected.");
+            s = StoryOf(st, null);
+            Check(StoryFind(s, "app", null) == null && StoryFind(s, "good", "Contoso Notes 3") == null, "an app that was already there is not told as installed (" + StoryDump(s) + ")");
+
+            // Intune reports a failure while the installer said 0: both are said, and 0 is not called the cause.
+            string f2 = "AppWorkload.log|cm|AppWorkload|";
+            st = StoryStore(
+                f2 + "12:00:00|i|[Win32App][V3Processor] Processing app " + id + " (Contoso Notes 3), intent Required",
+                f2 + "12:00:20|i|[Win32App][Installer] Process exited with code 0. This code means success.",
+                f2 + "12:00:21|e|[Win32App][ReportingManager] Reporting app " + id + " as Failed, error 0x80070005");
+            s = StoryOf(st, null);
+            f = StoryFind(s, "app", "Contoso Notes 3");
+            Check(f != null && f.Text.Contains("with 0x80070005 (access is denied), although the installer ended with exit code 0 (success)") && s.Headline.Contains("Contoso Notes 3 (0x80070005)"), "a failure reported after exit code 0 names the reported code (" + StoryDump(s) + ")");
+
+            // Warnings that repeat are a warning, however often.
+            List<string> rows = new List<string>();
+            for (int k = 0; k < 25; k++) rows.Add("CAS.log|cm|ContentAccess|09:" + (10 + k).ToString("00") + ":00|w|Retrying the request, it failed with 0x80072EE2");
+            s = StoryOf(StoryStore(rows.ToArray()), null);
+            f = StoryFind(s, "cluster", "0x80072EE2");
+            Check(f != null && f.Severity == FactSeverity.Warning && s.Verdict == StoryVerdict.Warnings, "a repeated warning is not made a problem (" + StoryDump(s) + ")");
+
+            // Servicing writes codes in normal work; a line long after the KB is not the KB's.
+            string c = "CBS.log|cbs|CBS|";
+            st = StoryStore(
+                c + "09:00:00|i|Exec: Processing package KB5099001 (2026-11 Cumulative Update for Windows 11 24H2).",
+                c + "09:00:01|i|Failed to internally open package KB5099001. [HRESULT = 0x800f0805 - CBS_E_INVALID_PACKAGE]",
+                c + "09:20:00|e|Failed to get the session state [HRESULT = 0x80070005 - E_ACCESSDENIED]");
+            s = StoryOf(st, null);
+            Check(StoryFind(s, "update", "failed") == null, "normal servicing codes and later errors are not a failed KB (" + StoryDump(s) + ")");
+
+            // A detection script that answers 1 has found something: it did not fail.
+            s = StoryOf(StoryStore("HealthScripts.log|cm|HealthScripts|09:00:00|i|Script Detect-ContosoAgent.ps1 finished with exit code 1 in 0.4 seconds"), null);
+            Check(StoryFind(s, "script", null) == null, "a detection script that exits with 1 is not a failed script (" + StoryDump(s) + ")");
+
+            // A policy whose name holds the word app keeps its name.
+            string pid = "1b6f9c0e-4a3d-4e51-8c7b-2d90f3a4b5c6";
+            s = StoryOf(StoryStore("IntuneManagementExtension.log|cm|IntuneManagementExtension|09:10:04|e|[PowerShell] User Id = 00000000-0000-0000-0000-000000000000, Policy id = " + pid + ", policy result = Failed (exit code 5)"),
+                delegate (string x) { return x == pid ? "Set app defaults" : null; });
+            Check(StoryFind(s, "policy", "Set app defaults failed") != null, "a policy name is not changed (" + StoryDump(s) + ")");
+
+            // An MSI removal is called a removal.
+            s = StoryOf(StoryStore("ContosoVpn51-remove.log|plain|||i|MSI (s) (A4:1C) [10:12:05:441]: Product: Contoso VPN 5.1 -- Removal completed successfully."), null);
+            Check(StoryFind(s, "msi", "Contoso VPN 5.1 was removed") != null, "an MSI removal says removed (" + StoryDump(s) + ")");
+
+            // Codes: success codes are never failures, and a code means only what it means.
+            Check(StoryText.ExitText(0) == "exit code 0 (success)" && StoryText.ExitMeaning(1707) == "success" && StoryText.ExitMeaning(1641).StartsWith("success") && StoryText.ExitMeaning(3010).StartsWith("success"), "0, 1707, 1641 and 3010 are success codes");
+            Check(Codes.TableText(0x800706AB).Contains("network address is invalid"), "0x800706AB is the Win32 error 1707, not an installer success (" + Codes.TableText(0x800706AB) + ")");
+            Check(StoryText.ExitMeaning(2250) == null, "2250 from an installer is not given the Office meaning");
+            Check(StoryText.CodeMeaning(0x80070643) == "fatal error during installation", "0x80070643 is 1603 as an HRESULT (" + StoryText.CodeMeaning(0x80070643) + ")");
+            Check(StoryText.CodeMeaning(0x80070652) == "another installation is already in progress", "0x80070652 is 1618 as an HRESULT (" + StoryText.CodeMeaning(0x80070652) + ")");
+
+            // Explain: a line of another log in the middle of an install does not belong to it, and times in the same minute have seconds.
+            st = StoryStore(
+                Enf("10:09:01", "+++ Starting Install enforcement for " + a, "i"),
+                "Other.log|cm|Other|10:09:10|i|Something else happened",
+                Enf("10:09:31", "    Process 6944 terminated with exitcode: 1603", "i"),
+                Enf("10:09:31", "    Unmatched exit code (1603) is considered an execution failure.", "e"));
+            s = StoryEngine.Build(st, st.Count, FindingsResult.None, null, null);
+            Explanation x0 = Explainer.For(st, 0, s, null, null);
+            Explanation x1 = Explainer.For(st, 1, s, null, null);
+            Check(x0.Belongs == "This line belongs to the install of Northwind Notes 2.1, from 10:09:01 to 10:09:31.", "a span in one minute shows seconds (" + x0.Belongs + ")");
+            Check(x1.Belongs.Length == 0, "a line of another log does not belong to the install (" + x1.Belongs + ")");
+            Check(StoryText.Span(StoryDay.AddHours(8).AddMinutes(44).AddSeconds(30).Ticks, StoryDay.AddHours(8).AddMinutes(44).AddSeconds(30).Ticks, false) == "at 08:44:30", "one moment is said with seconds");
+
+            // Not detected: "what happened next" reads as a sentence.
+            st = StoryStore(
+                Enf("11:00:00", "+++ Starting Install enforcement for " + a, "i"),
+                Enf("11:00:30", "    Process 311 terminated with exitcode: 0", "i"),
+                Enf("11:00:32", "+++ Application not discovered after installation. Detection rule not satisfied. [AppDT Id: x, Revision: 3]", "e"));
+            s = StoryEngine.Build(st, st.Count, FindingsResult.None, null, null);
+            Explanation xn = Explainer.For(st, 0, s, null, null);
+            Check(xn.Next == "What happened next: it ended with exit code 0 (success), but the app was not detected afterwards.", "the next step reads as a sentence (" + xn.Next + ")");
+
+            Story u = StoryEngine.Unreadable();
+            Check(u.Verdict == StoryVerdict.Unknown && u.Headline.Length > 0 && u.Facts.Count == 0, "a story that could not be made says so and claims nothing");
         }
     }
 }

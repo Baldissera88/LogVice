@@ -61,8 +61,8 @@ namespace LogVice
             new Known("terminated with exitcode", "The install process has ended. Its exit code tells ConfigMgr whether it worked."),
             new Known("Looking for exit code", "ConfigMgr looks the exit code up in the return codes of the deployment type, to decide between success, restart, retry and failure."),
             new Known("to a Success entry", "The deployment type lists this exit code as a success."),
-            new Known("to a SoftReboot entry", "The deployment type lists this exit code as success with a soft restart needed."),
-            new Known("to a HardReboot entry", "The deployment type lists this exit code as success with a restart needed."),
+            new Known("to a SoftReboot entry", "The deployment type lists this exit code as success, with a restart needed to finish (a soft restart: the client does not force it)."),
+            new Known("to a HardReboot entry", "The deployment type lists this exit code as success, and the installer has started a restart (a hard restart)."),
             new Known("to a FastRetry entry", "The deployment type lists this exit code as a reason to try again soon."),
             new Known("to a Failure entry", "The deployment type lists this exit code as a failure."),
             new Known("Unmatched exit code", "The deployment type has no return code entry for this exit code, so ConfigMgr counts the install as failed."),
@@ -182,7 +182,7 @@ namespace LogVice
             if (story != null && st.Rank.Length > entry)
             {
                 int rank = st.Rank[entry];
-                StoryItem it = story.ItemAt(rank);
+                StoryItem it = story.ItemAt(rank, st.Src[entry]);
                 if (it != null)
                 {
                     string what = it.Kind == "app" ? (it.Verb == "remove" ? "the removal of " : "the install of ") + it.Name
@@ -190,7 +190,8 @@ namespace LogVice
                         : it.Kind == "ts" ? "the task sequence"
                         : it.Kind == "script" ? "the script " + it.Name
                         : it.Name;
-                    string span = it.Start != Store.NoTime && it.End != Store.NoTime && it.End > it.Start ? ", from " + story.Time(it.Start) + " to " + story.Time(it.End) : it.Start != Store.NoTime ? ", at " + story.Time(it.Start) : "";
+                    string span = StoryText.Span(it.Start, it.End, story.MultiDay);
+                    if (span.Length > 0) span = ", " + span;
                     x.Belongs = "This line belongs to " + what + span + ".";
                     if (it.OutcomeEntry == entry) x.Next = "This is the line that says how it ended.";
                     else if (it.OutcomeEntry >= 0 && it.OutcomeEntry < st.Count && st.Rank[it.OutcomeEntry] > rank && it.Outcome.Length > 0)

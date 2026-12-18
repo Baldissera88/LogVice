@@ -232,6 +232,7 @@ namespace LogVice
             {
                 Microsoft.Win32.SystemEvents.UserPreferenceChanged -= OnUserPreference;
                 tailTimer.Stop();
+                StoryStop();
                 if (eggTimer != null) eggTimer.Stop();
                 if (loadTok != null) loadTok.State = 2;
                 Store closing = st;
@@ -1674,6 +1675,7 @@ namespace LogVice
             st.AppendOrder(from);
             MarkRange(from, st.Count);
             FindingsAppended();
+            StoryAppended();
             NamesLearn(from);
             WatchRows(from);
             bLive.Pulse();

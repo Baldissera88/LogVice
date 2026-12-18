@@ -48,6 +48,8 @@ namespace LogVice
         public string Outcome = "";
         public FactSeverity Severity;
         public string Command = "";
+        // The log the rows come from, or -1 when they may come from any log.
+        public int Src = -1;
     }
 
     // What the open logs say, in a few lines. Never changed after it is made.
@@ -76,10 +78,17 @@ namespace LogVice
         // The item that a row belongs to: the smallest one whose rows hold it. Null when none.
         public StoryItem ItemAt(int rank)
         {
+            return ItemAt(rank, -1);
+        }
+
+        // The same, for a row of the log src: an item of another log does not hold it, even when its rows are around it.
+        public StoryItem ItemAt(int rank, int src)
+        {
             StoryItem best = null;
             foreach (StoryItem it in Items)
             {
                 if (rank < it.FromRank || rank > it.ToRank) continue;
+                if (src >= 0 && it.Src >= 0 && it.Src != src) continue;
                 if (best == null || it.ToRank - it.FromRank < best.ToRank - best.FromRank) best = it;
             }
             return best;
@@ -144,10 +153,29 @@ namespace LogVice
             return d.ToString(withDate ? "d MMM HH:mm" : "HH:mm", CultureInfo.InvariantCulture);
         }
 
+        // "at 08:44:31" or "from 08:44 to 08:52": seconds when both ends fall in the same minute.
+        public static string Span(long from, long to, bool withDate)
+        {
+            if (from == Store.NoTime && to == Store.NoTime) return "";
+            if (to == Store.NoTime || to <= from) return "at " + Clock(from == Store.NoTime ? to : from, withDate, true);
+            if (from == Store.NoTime) return "at " + Clock(to, withDate, true);
+            if (Clock(from, withDate) != Clock(to, withDate)) return "from " + Clock(from, withDate) + " to " + Clock(to, withDate);
+            string a = Clock(from, withDate, true), b = Clock(to, withDate, true);
+            return a == b ? "at " + a : "from " + a + " to " + b;
+        }
+
+        public static string Clock(long t, bool withDate, bool seconds)
+        {
+            if (!seconds) return Clock(t, withDate);
+            if (t == Store.NoTime) return "";
+            return new DateTime(t).ToString(withDate ? "d MMM HH:mm:ss" : "HH:mm:ss", CultureInfo.InvariantCulture);
+        }
+
         public static string Range(long from, long to, bool withDate)
         {
             if (from == Store.NoTime || to == Store.NoTime) return "";
-            return Clock(from, withDate) + "\u2013" + Clock(to, withDate);
+            string a = Clock(from, withDate), b = Clock(to, withDate);
+            return a == b ? a : a + "\u2013" + b;
         }
 
         public static string Duration(long ticks)
@@ -229,7 +257,9 @@ namespace LogVice
         // What LogVice's tables say about an exit code of an installer, as a phrase. Null when they say nothing.
         public static string ExitMeaning(long code)
         {
-            if (code == 0) return "success";
+            if (code == 0 || code == 1707) return "success";
+            // The tables give 2250 an Office meaning for the Office CSP. From any other installer it means nothing known.
+            if (code == 2250) return null;
             uint u = Convert(code);
             string t = Codes.TableText(u);
             if (t == null)
@@ -299,7 +329,7 @@ namespace LogVice
     // Reads codes and names out of a line, without regular expressions: it runs for many rows.
     public static class StoryScan
     {
-        static readonly string[] ExitMarkers = { "xit code", "xitcode", "xited with code", "xit win32 code", "xited with exit code" };
+        static readonly string[] ExitMarkers = { "xit code", "xitcode", "xited with code", "xit win32 code", "xited with exit code", "lpExitCode", "xitCode" };
 
         // The exit code in a line such as "terminated with exitcode: 1603", "exit code (3010)" or "exited with code 0".
         public static bool Exit(string m, out long code)

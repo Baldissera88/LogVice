@@ -1149,7 +1149,7 @@ namespace LogVice
             { 1638, "MSI: Another version of this product is already installed" },
             { 1639, "MSI: Invalid command line argument" },
             { 1641, "MSI: Success, the installer has started a restart" },
-            { 1707, "MSI: Installation operation completed successfully" },
+            { 1707, "As an installer exit code: success (ConfigMgr and Intune count it as success). As a Win32 error: the network address is invalid" },
             { 1722, "The RPC server is unavailable" },
             { 2250, "Microsoft 365 Apps (Office CSP): the Office installation was not finished, usually because the Click-to-Run download was blocked or interrupted (network, proxy, or another Office install running)" },
             { 3010, "Success, a restart is required to complete the install" },
