@@ -128,6 +128,7 @@ namespace LogVice.Tests
             FindingsInDemoLogs();
             FindingsNoFalseAlarms();
             FindingsTextSearch();
+            StoryTests();
             BrowserListenerRules();
             IntuneIdScanMatchesPattern();
             ViewSkippedNamedOnce();

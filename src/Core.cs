@@ -1019,6 +1019,7 @@ namespace LogVice
             { 0x8000FFFF, "E_UNEXPECTED: Catastrophic failure" },
             { 0x80040154, "REGDB_E_CLASSNOTREG: Class not registered" },
             { 0x800401F0, "CO_E_NOTINITIALIZED: CoInitialize has not been called" },
+            { 0x80073712, "ERROR_SXS_COMPONENT_STORE_CORRUPT: The component store is in an inconsistent state" },
             { 0x80041001, "WBEM_E_FAILED: WMI call failed" },
             { 0x80041002, "WBEM_E_NOT_FOUND: WMI object not found" },
             { 0x80041003, "WBEM_E_ACCESS_DENIED: WMI access denied" },
@@ -1048,6 +1049,8 @@ namespace LogVice
             { 0x800F0831, "CBS_E_STORE_CORRUPTION: Component store corruption" },
             { 0x800F0922, "CBS_E_INSTALLERS_FAILED: Advanced installers or generic commands failed" },
             { 0x8024000B, "WU_E_CALL_CANCELLED: Operation was cancelled" },
+            { 0x80240034, "WU_E_DOWNLOAD_FAILED: The update failed to download" },
+            { 0x80240FFF, "WU_E_UNEXPECTED: An unexpected Windows Update error" },
             { 0x80240016, "WU_E_INSTALL_NOT_ALLOWED: Another install in progress or restart pending" },
             { 0x80240017, "WU_E_NOT_APPLICABLE: No applicable updates" },
             { 0x8024001E, "WU_E_SERVICE_STOP: Service or system was shutting down" },
@@ -1107,6 +1110,7 @@ namespace LogVice
             { 127, "The specified procedure could not be found" },
             { 183, "Cannot create a file when that file already exists" },
             { 193, "Not a valid Win32 application" },
+            { 740, "The requested operation requires elevation" },
             { 258, "The wait operation timed out" },
             { 995, "The I/O operation was aborted by a thread exit or an application request" },
             { 998, "Invalid access to memory location" },
@@ -1130,8 +1134,10 @@ namespace LogVice
             { 1392, "The file or directory is corrupted and unreadable" },
             { 1450, "Insufficient system resources exist to complete the requested service" },
             { 1460, "The timeout period expired" },
+            { 1601, "MSI: The Windows Installer service could not be accessed" },
             { 1602, "MSI: User cancelled installation" },
             { 1603, "MSI: Fatal error during installation" },
+            { 1604, "MSI: Installation suspended, incomplete" },
             { 1605, "MSI: Action only valid for products that are currently installed" },
             { 1612, "MSI: The installation source for this product is not available" },
             { 1618, "MSI: Another installation is already in progress" },
@@ -1141,7 +1147,9 @@ namespace LogVice
             { 1625, "MSI: This installation is forbidden by system policy" },
             { 1633, "MSI: Package not supported by this processor type" },
             { 1638, "MSI: Another version of this product is already installed" },
+            { 1639, "MSI: Invalid command line argument" },
             { 1641, "MSI: Success, the installer has started a restart" },
+            { 1707, "MSI: Installation operation completed successfully" },
             { 1722, "The RPC server is unavailable" },
             { 2250, "Microsoft 365 Apps (Office CSP): the Office installation was not finished, usually because the Click-to-Run download was blocked or interrupted (network, proxy, or another Office install running)" },
             { 3010, "Success, a restart is required to complete the install" },
@@ -1281,6 +1289,16 @@ namespace LogVice
             }
             if (Regex.IsMatch(s, @"^-?\d{1,10}$") && long.TryParse(s, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out v) && v >= int.MinValue && v <= uint.MaxValue)
                 return unchecked((uint)v);
+            return null;
+        }
+
+        // What the built-in tables say about a code, or null. Never asks Windows, so it gives the same answer on every PC.
+        public static string TableText(uint u)
+        {
+            string text;
+            if (u < 0x10000) return W32.TryGetValue((int)u, out text) ? text : null;
+            if (Hr.TryGetValue(u, out text)) return text;
+            if ((u & 0xFFFF0000) == 0x80070000 && W32.TryGetValue((int)(u & 0xFFFF), out text)) return text;
             return null;
         }
 

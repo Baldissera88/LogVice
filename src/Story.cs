@@ -1,0 +1,437 @@
+namespace LogVice
+{
+    using System;
+    using System.Collections.Generic;
+    using System.Globalization;
+    using System.Text;
+
+    public enum StoryVerdict
+    {
+        Unknown = 0, Healthy = 1, Warnings = 2, Problems = 3
+    }
+
+    public enum FactSeverity
+    {
+        Good = 0, Info = 1, Warning = 2, Problem = 3
+    }
+
+    // One thing that happened, in a line: what, when, and where to look.
+    public sealed class StoryFact
+    {
+        public FactSeverity Severity;
+        // The time it happened, or Store.NoTime.
+        public long Time = Store.NoTime;
+        public string Text = "";
+        // What to check, or "".
+        public string Why = "";
+        // A shorter text for the headline, such as "Contoso VPN (1603)".
+        public string Short = "";
+        // The entry of the store that the fact points to, or -1.
+        public int Entry = -1;
+        // Which extractor made it: "app", "msi", "ts", "update", "script", "policy", "health", "cluster", "first", "gap", "restart", "finding", "good".
+        public string Kind = "";
+        // Tie-break when the severity is the same: higher goes first.
+        public int Weight;
+        // Entries that the fact is about, so a finding about the same rows is not told twice.
+        public int[] Covers = new int[0];
+    }
+
+    // A stretch of the logs that belongs to one thing, such as one install. "Explain this line" uses these.
+    public sealed class StoryItem
+    {
+        public string Kind = "", Name = "", Verb = "";
+        // The positions in the merged list of the first and the last row.
+        public int FromRank, ToRank;
+        public long Start = Store.NoTime, End = Store.NoTime;
+        // The row that says how it ended, and what it said in words.
+        public int OutcomeEntry = -1;
+        public string Outcome = "";
+        public FactSeverity Severity;
+        public string Command = "";
+    }
+
+    // What the open logs say, in a few lines. Never changed after it is made.
+    public sealed class Story
+    {
+        public static readonly Story None = new Story();
+        public StoryVerdict Verdict = StoryVerdict.Unknown;
+        public string Headline = "";
+        public readonly List<StoryFact> Facts = new List<StoryFact>();
+        // Facts that did not fit under the limit.
+        public int More;
+        public int Logs, Entries;
+        public long From = Store.NoTime, To = Store.NoTime;
+        public bool MultiDay;
+        public readonly List<StoryItem> Items = new List<StoryItem>();
+        public int Version;
+        // How many rows were read, and how long it took.
+        public int Scanned;
+        public long Milliseconds;
+
+        public string Range
+        {
+            get { return StoryText.Range(From, To, MultiDay); }
+        }
+
+        // The item that a row belongs to: the smallest one whose rows hold it. Null when none.
+        public StoryItem ItemAt(int rank)
+        {
+            StoryItem best = null;
+            foreach (StoryItem it in Items)
+            {
+                if (rank < it.FromRank || rank > it.ToRank) continue;
+                if (best == null || it.ToRank - it.FromRank < best.ToRank - best.FromRank) best = it;
+            }
+            return best;
+        }
+
+        public string Time(long t)
+        {
+            return StoryText.Clock(t, MultiDay);
+        }
+
+        // The story as plain text, for Copy and for the ticket.
+        public string ToText()
+        {
+            StringBuilder sb = new StringBuilder();
+            sb.Append(Headline).Append("\r\n");
+            foreach (StoryFact f in Facts)
+            {
+                string tm = f.Time == Store.NoTime ? "" : Time(f.Time);
+                sb.Append("- ").Append(tm.Length > 0 ? tm + "  " : "").Append(f.Text).Append("\r\n");
+                if (f.Why.Length > 0) sb.Append("    Check: ").Append(f.Why).Append("\r\n");
+            }
+            if (More > 0) sb.Append("- and ").Append(More.ToString(CultureInfo.InvariantCulture)).Append(More == 1 ? " more" : " more").Append("\r\n");
+            return sb.ToString();
+        }
+
+        // For the ticket: a block with a title.
+        public string ForTicket()
+        {
+            if (Verdict == StoryVerdict.Unknown && Facts.Count == 0) return "";
+            return "What happened\r\n" + ToText();
+        }
+
+        public string ToHtml()
+        {
+            if (Verdict == StoryVerdict.Unknown && Facts.Count == 0) return "";
+            StringBuilder sb = new StringBuilder();
+            sb.Append("<h2>What happened</h2>\r\n<p><b>").Append(Exporter.Escape(Headline)).Append("</b></p>\r\n");
+            if (Facts.Count > 0)
+            {
+                sb.Append("<ul>\r\n");
+                foreach (StoryFact f in Facts)
+                {
+                    sb.Append("<li>");
+                    if (f.Time != Store.NoTime) sb.Append("<b>").Append(Exporter.Escape(Time(f.Time))).Append("</b> ");
+                    sb.Append(Exporter.Escape(f.Text));
+                    if (f.Why.Length > 0) sb.Append(" <i>Check: ").Append(Exporter.Escape(f.Why)).Append("</i>");
+                    sb.Append("</li>\r\n");
+                }
+                if (More > 0) sb.Append("<li>and ").Append(More.ToString(CultureInfo.InvariantCulture)).Append(" more</li>\r\n");
+                sb.Append("</ul>\r\n");
+            }
+            return sb.ToString();
+        }
+    }
+
+    public static class StoryText
+    {
+        public static string Clock(long t, bool withDate)
+        {
+            if (t == Store.NoTime) return "";
+            DateTime d = new DateTime(t);
+            return d.ToString(withDate ? "d MMM HH:mm" : "HH:mm", CultureInfo.InvariantCulture);
+        }
+
+        public static string Range(long from, long to, bool withDate)
+        {
+            if (from == Store.NoTime || to == Store.NoTime) return "";
+            return Clock(from, withDate) + "\u2013" + Clock(to, withDate);
+        }
+
+        public static string Duration(long ticks)
+        {
+            double s = ticks / (double)TimeSpan.TicksPerSecond;
+            if (s < 1) return "under a second";
+            if (s < 90) return Math.Round(s).ToString("0", CultureInfo.InvariantCulture) + " s";
+            double m = s / 60;
+            if (m < 90) return Math.Round(m).ToString("0", CultureInfo.InvariantCulture) + " min";
+            return (m / 60).ToString("0.#", CultureInfo.InvariantCulture) + " h";
+        }
+
+        public static string Times(int n)
+        {
+            return n == 1 ? "once" : n.ToString("N0", CultureInfo.InvariantCulture) + " times";
+        }
+
+        public static string Plural(int n, string one, string many)
+        {
+            return n.ToString("N0", CultureInfo.InvariantCulture) + " " + (n == 1 ? one : many);
+        }
+
+        // "msiexec /i ContosoVpn.msi /qn" from the command line a log shows, without the folders, cut at 70 characters.
+        public static string Command(string cmd)
+        {
+            if (string.IsNullOrEmpty(cmd)) return "";
+            string s = cmd.Trim();
+            int w = s.IndexOf(" with user context", StringComparison.OrdinalIgnoreCase);
+            if (w > 0) s = s.Substring(0, w);
+            StringBuilder sb = new StringBuilder();
+            int i = 0;
+            while (i < s.Length)
+            {
+                char c = s[i];
+                if (c == '"')
+                {
+                    int e = s.IndexOf('"', i + 1);
+                    if (e < 0) e = s.Length - 1;
+                    string q = s.Substring(i + 1, e - i - 1);
+                    sb.Append(q.IndexOfAny(new char[] { '\\', '/' }) >= 0 && q.IndexOf(' ') < 0 ? Leaf(q) : q.IndexOfAny(new char[] { '\\', '/' }) >= 0 && IsFile(q) ? Leaf(q) : q);
+                    i = e + 1;
+                    continue;
+                }
+                int j = i;
+                while (j < s.Length && s[j] != ' ' && s[j] != '"') j++;
+                string word = s.Substring(i, j - i);
+                sb.Append(word.Length > 3 && (word[1] == ':' || word.StartsWith("\\\\", StringComparison.Ordinal)) && word.IndexOf('\\') >= 0 ? Leaf(word) : word);
+                i = j;
+                while (i < s.Length && s[i] == ' ') { sb.Append(' '); i++; }
+            }
+            string r = sb.ToString().Trim();
+            return r.Length > 70 ? r.Substring(0, 69) + "\u2026" : r;
+        }
+
+        static bool IsFile(string q)
+        {
+            string l = Leaf(q);
+            return l.IndexOf('.') > 0 && q.Length > 3;
+        }
+
+        static string Leaf(string path)
+        {
+            int k = path.LastIndexOfAny(new char[] { '\\', '/' });
+            return k >= 0 && k < path.Length - 1 ? path.Substring(k + 1) : path;
+        }
+
+        // A phrase for the table text of a code, such as "fatal error during installation".
+        public static string Phrase(string text)
+        {
+            if (string.IsNullOrEmpty(text)) return null;
+            string s = text.Trim();
+            System.Text.RegularExpressions.Match m = System.Text.RegularExpressions.Regex.Match(s, @"^(?:MSI|WinHTTP(?: / WinINet)?|[A-Z][A-Z0-9_]{2,}):\s+");
+            if (m.Success) s = s.Substring(m.Length);
+            while (s.EndsWith(".", StringComparison.Ordinal)) s = s.Substring(0, s.Length - 1);
+            if (s.Length > 1 && char.IsUpper(s[0]) && char.IsLower(s[1])) s = char.ToLowerInvariant(s[0]) + s.Substring(1);
+            return s;
+        }
+
+        // What LogVice's tables say about an exit code of an installer, as a phrase. Null when they say nothing.
+        public static string ExitMeaning(long code)
+        {
+            if (code == 0) return "success";
+            uint u = Convert(code);
+            string t = Codes.TableText(u);
+            if (t == null)
+            {
+                t = ErrorAdvice.Meaning(u);
+            }
+            return Phrase(t);
+        }
+
+        // What the tables say about an error code, as a phrase.
+        public static string CodeMeaning(uint u)
+        {
+            string t = Codes.TableText(u);
+            if (t == null) t = ErrorAdvice.Meaning(u);
+            return Phrase(t);
+        }
+
+        public static uint Convert(long code)
+        {
+            if (code < 0 && code >= int.MinValue) return unchecked((uint)(int)code);
+            return unchecked((uint)code);
+        }
+
+        // "1603", or "0x80072EE7" for the big ones.
+        public static string CodeLabel(long code)
+        {
+            if (code < 0 || code > 0xFFFFFF) return "0x" + Convert(code).ToString("X8", CultureInfo.InvariantCulture);
+            return code.ToString(CultureInfo.InvariantCulture);
+        }
+
+        // "exit code 1603 (fatal error during installation)", or a plain statement that the code is not known.
+        public static string ExitText(long code)
+        {
+            string label = "exit code " + CodeLabel(code);
+            string m = ExitMeaning(code);
+            if (m != null) return label + " (" + m + ")";
+            return label + " (not in LogVice's tables, search it with Lookup)";
+        }
+
+        // "0x80072EE7 (the server name or address could not be resolved)".
+        public static string HresultText(uint u)
+        {
+            string label = "0x" + u.ToString("X8", CultureInfo.InvariantCulture);
+            string m = CodeMeaning(u);
+            return m != null ? label + " (" + m + ")" : label + " (unknown code, search it with Lookup)";
+        }
+
+        public static string Trim(string s, int max)
+        {
+            if (s == null) return "";
+            s = s.Replace("\r\n", " ").Replace('\n', ' ').Replace('\t', ' ').Trim();
+            while (s.IndexOf("  ", StringComparison.Ordinal) >= 0) s = s.Replace("  ", " ");
+            return s.Length > max ? s.Substring(0, max - 1) + "\u2026" : s;
+        }
+    }
+
+    // Reads codes and names out of a line, without regular expressions: it runs for many rows.
+    public static class StoryScan
+    {
+        static readonly string[] ExitMarkers = { "xit code", "xitcode", "xited with code", "xit win32 code", "xited with exit code" };
+
+        // The exit code in a line such as "terminated with exitcode: 1603", "exit code (3010)" or "exited with code 0".
+        public static bool Exit(string m, out long code)
+        {
+            code = 0;
+            foreach (string mk in ExitMarkers)
+            {
+                int k = m.IndexOf(mk, StringComparison.Ordinal);
+                if (k < 0) continue;
+                if (Number(m, k + mk.Length, out code)) return true;
+            }
+            return false;
+        }
+
+        // A number after up to a few separators: " : = (". Decimal with an optional minus, or 0x hex.
+        public static bool Number(string m, int at, out long value)
+        {
+            value = 0;
+            int i = at, skipped = 0;
+            while (i < m.Length && (m[i] == ' ' || m[i] == ':' || m[i] == '=' || m[i] == '(' || m[i] == '\t' || m[i] == '[') && skipped < 12) { i++; skipped++; }
+            if (i >= m.Length) return false;
+            if (i + 2 < m.Length && m[i] == '0' && (m[i + 1] == 'x' || m[i + 1] == 'X'))
+            {
+                int j = i + 2;
+                long v = 0;
+                int n = 0;
+                while (j < m.Length && n < 8 && Hex(m[j]) >= 0) { v = v * 16 + Hex(m[j]); j++; n++; }
+                if (n == 0) return false;
+                value = v;
+                return true;
+            }
+            bool neg = false;
+            if (m[i] == '-') { neg = true; i++; }
+            long d = 0;
+            int digits = 0;
+            while (i < m.Length && m[i] >= '0' && m[i] <= '9' && digits < 10) { d = d * 10 + (m[i] - '0'); i++; digits++; }
+            if (digits == 0) return false;
+            // 12abc is not a number.
+            if (i < m.Length && (char.IsLetter(m[i]) || m[i] == '_')) return false;
+            value = neg ? -d : d;
+            return true;
+        }
+
+        public static int Hex(char c)
+        {
+            if (c >= '0' && c <= '9') return c - '0';
+            if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+            if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+            return -1;
+        }
+
+        // The first 0x code of 8 hex digits that is an error (the top bit is set), or false.
+        public static bool Hresult(string m, out uint code)
+        {
+            code = 0;
+            int from = 0;
+            for (int tries = 0; tries < 6; tries++)
+            {
+                int k = m.IndexOf("0x", from, StringComparison.Ordinal);
+                if (k < 0) k = m.IndexOf("0X", from, StringComparison.Ordinal);
+                if (k < 0 || k + 10 > m.Length) return false;
+                uint v = 0;
+                int n = 0;
+                while (n < 8 && Hex(m[k + 2 + n]) >= 0) { v = v * 16 + (uint)Hex(m[k + 2 + n]); n++; }
+                bool end = k + 10 >= m.Length || Hex(m[k + 10]) < 0;
+                if (n == 8 && end && v >= 0x80000000u) { code = v; return true; }
+                from = k + 2;
+            }
+            return false;
+        }
+
+        // The text between the first pair of double quotes after a marker, or null.
+        public static string Quoted(string m, string marker)
+        {
+            int k = m.IndexOf(marker, StringComparison.Ordinal);
+            if (k < 0) return null;
+            int a = m.IndexOf('"', k + marker.Length - 1 >= 0 ? k + marker.Length - 1 : k);
+            if (a < 0) return null;
+            int b = m.IndexOf('"', a + 1);
+            if (b < 0) return null;
+            return m.Substring(a + 1, b - a - 1);
+        }
+
+        // "KB5099001" in a line, or null.
+        public static string Kb(string m)
+        {
+            int from = 0;
+            while (from < m.Length)
+            {
+                int k = m.IndexOf("KB", from, StringComparison.Ordinal);
+                if (k < 0) return null;
+                int j = k + 2, n = 0;
+                while (j < m.Length && m[j] >= '0' && m[j] <= '9') { j++; n++; }
+                if (n >= 6 && n <= 8 && (k == 0 || !char.IsLetterOrDigit(m[k - 1]))) return m.Substring(k, 2 + n);
+                from = k + 2;
+            }
+            return null;
+        }
+
+        // The first GUID in a line (36 characters), lower case, or null.
+        public static string Guid(string m, out int at)
+        {
+            at = -1;
+            for (int i = 0; i + 36 <= m.Length; i++)
+            {
+                if (m[i + 8] != '-') continue;
+                if (m[i + 13] != '-' || m[i + 18] != '-' || m[i + 23] != '-') continue;
+                bool ok = true;
+                for (int k = 0; k < 36 && ok; k++)
+                {
+                    if (k == 8 || k == 13 || k == 18 || k == 23) continue;
+                    ok = Hex(m[i + k]) >= 0;
+                }
+                if (!ok) continue;
+                at = i;
+                return m.Substring(i, 36).ToLowerInvariant();
+            }
+            return null;
+        }
+
+        // The text in parentheses right after position at (spaces allowed), or null.
+        public static string Paren(string m, int at)
+        {
+            int i = at;
+            while (i < m.Length && m[i] == ' ') i++;
+            if (i >= m.Length || m[i] != '(') return null;
+            int e = m.IndexOf(')', i + 1);
+            if (e < 0 || e - i < 3 || e - i > 110) return null;
+            string s = m.Substring(i + 1, e - i - 1).Trim();
+            if (s.Length < 2) return null;
+            return s;
+        }
+
+        public static bool Has(string m, string word)
+        {
+            return m.IndexOf(word, StringComparison.Ordinal) >= 0;
+        }
+
+        public static bool HasAny(string m, string[] words)
+        {
+            foreach (string w in words) if (m.IndexOf(w, StringComparison.Ordinal) >= 0) return true;
+            return false;
+        }
+    }
+}
