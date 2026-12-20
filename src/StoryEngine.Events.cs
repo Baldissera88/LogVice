@@ -26,8 +26,46 @@ namespace LogVice
 
         sealed partial class Run
         {
-            const int MaxEvs = 4000;
+            // At most this many events of one provider and ID are kept: the newest, as the rows come oldest first.
+            const int MaxEvsPerKind = 400;
             readonly List<EvRec> evs = new List<EvRec>();
+            readonly Dictionary<string, Queue<EvRec>> evKinds = new Dictionary<string, Queue<EvRec>>(StringComparer.Ordinal);
+
+            // Event rows are read in this PC's time zone. The other logs keep the clock of the device that wrote them, and CMTrace rows
+            // carry its offset. When the logs were written in another time zone than this PC's, an event row is moved onto the clock of
+            // the logs, so that it lines up with the install it belongs to. evLogBias is the offset of the logs (UTC = local + bias).
+            bool evClock;
+            short evLogBias = Store.NoBias;
+            short[] biasOf = new short[0];
+
+            void EvtClock()
+            {
+                evClock = false;
+                biasOf = st.Bias;
+                bool anyEvt = false;
+                for (int s = 0; s < nsrc; s++) if ((kinds[s] & K.Evt) != 0) anyEvt = true;
+                if (!anyEvt) return;
+                int n = Math.Min(count, Math.Min(biasOf.Length, srcOf.Length));
+                for (int i = 0; i < n; i++)
+                {
+                    int s = srcOf[i];
+                    if (s < 0 || s >= nsrc || (kinds[s] & K.Evt) != 0 || biasOf[i] == Store.NoBias || time[i] == Store.NoTime) continue;
+                    evLogBias = biasOf[i];
+                    int here;
+                    try { here = -(int)Math.Round(TimeZoneInfo.Local.GetUtcOffset(new DateTime(time[i])).TotalMinutes); }
+                    catch (Exception) { return; }
+                    // The logs were written in this PC's time zone: the event rows already read on the same clock.
+                    evClock = here != evLogBias;
+                    return;
+                }
+            }
+
+            // The time of an event row on the clock of the other logs.
+            long EvtTime(int i, long t)
+            {
+                if (!evClock || t == Store.NoTime || i < 0 || i >= biasOf.Length || biasOf[i] == Store.NoBias) return t;
+                return t + (biasOf[i] - evLogBias) * TimeSpan.TicksPerMinute;
+            }
 
             bool EvtKey(int i, string m, out string prov, out int id)
             {
@@ -46,12 +84,13 @@ namespace LogVice
                 string prov;
                 int id;
                 if (!EvtKey(i, m, out prov, out id)) return;
-                if (evs.Count < MaxEvs)
-                {
-                    EvRec e = new EvRec();
-                    e.Entry = i; e.Id = id; e.Src = src; e.Rank = o; e.Time = t; e.Prov = prov; e.Text = m;
-                    evs.Add(e);
-                }
+                EvRec e = new EvRec();
+                e.Entry = i; e.Id = id; e.Src = src; e.Rank = o; e.Time = t; e.Prov = prov; e.Text = m;
+                string kk = prov + "|" + id.ToString(CultureInfo.InvariantCulture);
+                Queue<EvRec> q;
+                if (!evKinds.TryGetValue(kk, out q)) { q = new Queue<EvRec>(); evKinds[kk] = q; }
+                if (q.Count >= MaxEvsPerKind) q.Dequeue();
+                q.Enqueue(e);
                 bool boot = (prov == EventFacts.Power && id == 41) || (prov == EventFacts.EventLogSvc && (id == 6008 || id == 6005));
                 if (boot && t != Store.NoTime && (lastBoot == Store.NoTime || t > lastBoot)) lastBoot = t;
                 if (prov == EventFacts.UpdateClient) EvtUpdate(id, m, i, o, t, src);
@@ -92,6 +131,9 @@ namespace LogVice
 
             void EvtAfterPass()
             {
+                evs.Clear();
+                foreach (Queue<EvRec> q in evKinds.Values) evs.AddRange(q);
+                evs.Sort(delegate (EvRec a, EvRec b) { return a.Rank.CompareTo(b.Rank); });
                 foreach (EvRec e in evs)
                 {
                     if (e.Prov != EventFacts.Dns || e.Id != 1014) continue;
@@ -210,7 +252,8 @@ namespace LogVice
                 {
                     if (s < 0) return "Windows Installer recorded the end of the " + (removal ? "removal" : "installation") + " of " + name + when + ".";
                     if (s == 0) return "Windows Installer recorded a successful " + (removal ? "removal" : "installation") + " of " + name + when + " (status 0).";
-                    if (s == 3010 || s == 1641) return "Windows Installer recorded that the " + (removal ? "removal" : "installation") + " of " + name + " finished and needs a restart (status " + s.ToString(CultureInfo.InvariantCulture) + ")" + when + ".";
+                    if (s == 3010) return "Windows Installer recorded that the " + (removal ? "removal" : "installation") + " of " + name + " finished and needs a restart (status 3010)" + when + ".";
+                    if (s == 1641) return "Windows Installer recorded that the " + (removal ? "removal" : "installation") + " of " + name + " finished and started a restart (status 1641)" + when + ".";
                     return "Windows Installer recorded status " + s.ToString(CultureInfo.InvariantCulture) + (removal ? " for the removal of " : " for ") + name + when + ".";
                 }
                 if (e.Id == 11708) return "Windows Installer recorded that the installation of " + name + " failed" + when + ".";
@@ -508,7 +551,7 @@ namespace LogVice
             static string InParens(string m, string label)
             {
                 string v = EventFacts.Between(m, label + ": (", ")");
-                return v != null && v.Length <= 120 ? v : null;
+                return v != null && v.Length <= 300 ? v : null;
             }
 
             void PolicyEvents(List<Problem> list)
@@ -518,21 +561,28 @@ namespace LogVice
                 foreach (EvRec e in evs)
                 {
                     if (e.Prov != EventFacts.Mdm || (e.Id != 404 && e.Id != 454) || sev[e.Entry] < 2) continue;
-                    string path, what;
+                    // 404 and 454 of MDM ConfigurationManager name the setting as "CSP URI: (...)"; PolicyManager events name
+                    // "Policy: (...)" and "Area: (...)". Without either, the CSP's name is the best there is.
+                    string what;
                     string result = InParens(e.Text, "Result");
-                    if (e.Id == 404)
-                    {
-                        path = InParens(e.Text, "Command Location Uri") ?? InParens(e.Text, "Target") ?? InParens(e.Text, "CSP Name");
-                        if (path == null) continue;
-                        what = "The device management command for " + path + " failed";
-                    }
+                    if (result != null) { result = result.TrimEnd('.', ' '); if (result.Length == 0) result = null; }
+                    string path = InParens(e.Text, "CSP URI") ?? InParens(e.Text, "Command Location Uri") ?? InParens(e.Text, "Target");
+                    if (path != null) what = "The device management command for " + path + " failed";
                     else
                     {
                         string pol = InParens(e.Text, "Policy");
                         string area = InParens(e.Text, "Area");
-                        if (pol == null) continue;
-                        path = (area != null ? area + "/" : "") + pol;
-                        what = "The policy " + path + " could not be applied";
+                        if (pol != null)
+                        {
+                            path = (area != null ? area + "/" : "") + pol;
+                            what = "The policy " + path + " could not be applied";
+                        }
+                        else
+                        {
+                            path = InParens(e.Text, "CSP Name") ?? InParens(e.Text, "Provider Name");
+                            if (path == null) continue;
+                            what = "A device management command for the " + path + " CSP failed";
+                        }
                     }
                     Problem p;
                     if (!by.TryGetValue(path, out p))

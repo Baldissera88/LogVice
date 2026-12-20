@@ -24,7 +24,7 @@ namespace LogVice
 
         static EventFacts()
         {
-            Add(Msi, 1033, "Windows Installer finished installing a product and wrote the status it ended with. 0 is success, 3010 and 1641 mean that a restart is needed, any other number is an error.");
+            Add(Msi, 1033, "Windows Installer finished installing a product and wrote the status it ended with. 0 is success, 3010 means that a restart is needed to finish, 1641 means that the installer started a restart, and any other number is an error.");
             Add(Msi, 1034, "Windows Installer finished removing a product and wrote the status it ended with. 0 is success.");
             Add(Msi, 11707, "Windows Installer says that the installation of the product completed successfully.");
             Add(Msi, 11708, "Windows Installer says that the installation of the product failed. The verbose MSI log of that install has the reason.");
@@ -45,7 +45,7 @@ namespace LogVice
             Add(UpdateClient, 20, "Windows Update failed to install an update. The event has the update and the error code.");
             Add(UpdateClient, 43, "Windows Update started installing an update.");
             Add(Mdm, 404, "A command from the management service (such as Intune) failed on the device. The event names the setting or CSP path and the result.");
-            Add(Mdm, 454, "A policy that the management service sets on the device could not be applied. The event names the policy and the result.");
+            Add(Mdm, 454, "A command or policy from the management service (such as Intune) could not be applied on the device. The event names the setting or CSP path and the result.");
             Add(AppError, 1000, "A program crashed. The event names the program, the module where it failed and the exception code.");
             Add(DotNet, 1026, "A .NET program stopped because of an exception that nothing caught. The event names the program and the exception.");
             Add(Dns, 1014, "The device asked its DNS servers for the address of a name, and none of them answered in time.");

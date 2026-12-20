@@ -883,7 +883,8 @@ namespace LogVice
         {
             if (s == Story.None || s.Problems.Count == 0 || st.Sources.Count == 0 || cmp != null) return;
             bool allowed = RelatedAllowed;
-            if (!allowed) return;
+            // Turned off: a search that still runs is dropped.
+            if (!allowed) { relatedGen++; shotRelatedBusy = false; return; }
             int rg = ++relatedGen;
             shotRelatedBusy = true;
             Store store = st;

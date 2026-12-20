@@ -268,6 +268,7 @@ namespace LogVice
             {
                 Stopwatch sw = Stopwatch.StartNew();
                 int scanned = 0;
+                EvtClock();
                 for (int o = 0; o < count; o++)
                 {
                     if ((o & 4095) == 0 && cancelled()) return null;
@@ -302,7 +303,7 @@ namespace LogVice
                     if ((k & K.Smsts) != 0) Smsts(m, i, o, t, src);
                     if ((k & K.Cbs) != 0) Update(m, i, o, t, src);
                     if ((k & K.Health) != 0) Health(m, i, o, t, src, sv);
-                    if ((k & K.Evt) != 0) { EvtRecord(m, i, o, t, src); Event(m, i, o, t, sv); }
+                    if ((k & K.Evt) != 0) { long te = EvtTime(i, t); EvtRecord(m, i, o, te, src); Event(m, i, o, te, sv); }
                     if ((k & K.C2r) != 0) C2r(m, i, o, t, src);
                     if ((k & K.Msi) != 0 && m.Length > 20 && (m.IndexOf("Product: ", StringComparison.Ordinal) >= 0 || m.IndexOf("Return value", StringComparison.Ordinal) >= 0 || m.IndexOf("MainEngineThread", StringComparison.Ordinal) >= 0 || m.IndexOf("Verbose logging started", StringComparison.Ordinal) >= 0)) Msi(m, i, o, t, src);
                     if ((k & K.Disc) != 0) Disc(m, i, o, t, src);
@@ -1101,6 +1102,25 @@ namespace LogVice
                 else if (story.Verdict != StoryVerdict.Unknown)
                     story.Headline = Headline(facts, tsHeadline, appsTotal, appsBad, appsHeadline, story.Verdict, logs, range);
                 BuildProblems(story, facts);
+                // The problems that come from Windows events are not facts: they count for the verdict too.
+                if (count > 0 && nsrc > 0 && story.Verdict != StoryVerdict.Unknown)
+                {
+                    int pw = 0;
+                    bool pp = false;
+                    Problem firstWarn = null;
+                    foreach (Problem q in story.Problems)
+                    {
+                        if (q.Severity == FactSeverity.Problem) pp = true;
+                        else if (q.Severity == FactSeverity.Warning) { pw++; if (firstWarn == null) firstWarn = q; }
+                    }
+                    if (pp) story.Verdict = StoryVerdict.Problems;
+                    else if (story.Verdict == StoryVerdict.Healthy && firstWarn != null)
+                    {
+                        story.Verdict = StoryVerdict.Warnings;
+                        string w = (firstWarn.Sentence.Length > 0 ? firstWarn.Sentence : firstWarn.Title).TrimEnd('.');
+                        story.Headline = "No failures, but " + StoryText.Plural(pw, "warning", "warnings") + ": " + w + (pw > 1 ? " and more" : "") + ".";
+                    }
+                }
                 if (story.Verdict == StoryVerdict.Problems && story.Top != null)
                 {
                     int others = 0;

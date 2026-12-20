@@ -66,6 +66,8 @@ LogVice 3.4.0 looks and works as 3.3 and is better at telling what went wrong. T
   - Device management (404, 454): the policy or CSP path that failed, and the result.
   - Crashes (Application Error 1000, .NET Runtime 1026) of IntuneManagementExtension.exe, AgentExecutor.exe, CcmExec.exe and msiexec.exe, with the faulting module or exception.
   - DNS Client 1014: joins a failed download when the name is the host of that download, and is a warning of its own for other names.
+  - A failed service or install that only the events tell about sets the headline of What happened, as other problems do.
+  - When the other logs were written in another time zone than this PC's (CMTrace logs carry their offset), the times of the events are moved onto the clock of those logs, so that an event lines up with the install it belongs to.
   - **Explain this line** has a short meaning for each of these events, and says "LogVice has no text for event N" for any other.
 - **New usage counter** (only when usage data is on): `related_found`.
 

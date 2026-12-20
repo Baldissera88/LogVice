@@ -19,6 +19,7 @@ namespace LogVice.Tests
             EvCrashes();
             EvDns();
             EvExplain();
+            EvReview();
         }
 
         // A row of an event log: the channel is the file, the provider is the component, the text starts with the ID as LogVice writes it.
@@ -313,6 +314,92 @@ namespace LogVice.Tests
             Store st2 = StoryStore(other.ToArray());
             x = Explainer.For(st2, 0, StoryOf(st2, null), null, null);
             Check(x.Means.Count > 0 && x.Means[x.Means.Count - 1] == "LogVice has no text for event 7038 from Fabrikam Service Host.", "explain: the ID needs its provider too (" + string.Join(" | ", x.Means.ToArray()) + ")");
+        }
+
+        // Review of 3.4.0: the real text of the device management events, 1641, the clock of the event rows and the event cap.
+        static void EvReview()
+        {
+            string ch = "Microsoft-Windows-DeviceManagement-Enterprise-Diagnostics-Provider/Admin";
+            string prov = "Microsoft-Windows-DeviceManagement-Enterprise-Diagnostics-Provider";
+            List<string> rows = new List<string>();
+            rows.Add(Ev(ch, prov, "09:00:00", "e", 404, "MDM ConfigurationManager: Command failure status. Configuration Source ID: (1A2B3C4D-0000-4000-8000-000000000001), Enrollment Name: (MDMDeviceWithAAD), Provider Name: (Policy), Command Type: (Add: from Replace or Add), CSP URI: (./Device/Vendor/MSFT/Policy/Config/Contoso~Policy~Notes/NotesServer), Result: (The system cannot find the file specified.)."));
+            rows.Add(Ev(ch, prov, "09:05:00", "e", 454, "MDM ConfigurationManager: Command failure status. Configuration Source ID: (1A2B3C4D-0000-4000-8000-000000000002), Enrollment Name: (MDMDeviceWithAAD), Provider Name: (Policy), Command Type: (Add: from Replace or Add), CSP URI: (./Vendor/MSFT/Policy/Config/Experience/AllowFabrikamTips), Result: (Unknown Win32 Error code: 0x86000011)."));
+            rows.Add(Ev(ch, prov, "09:06:00", "e", 404, "MDM ConfigurationManager: Command failure status. Enrollment Name: (MDMDeviceWithAAD), Provider Name: (NorthwindCsp), Command Type: (Replace), Result: (Access is denied.)."));
+            Story s = DxStory(rows);
+            Problem a = null, b = null, c = null;
+            foreach (Problem p in s.Problems)
+            {
+                if (p.Id == "policy|./device/vendor/msft/policy/config/contoso~policy~notes/notesserver") a = p;
+                if (p.Id == "policy|./vendor/msft/policy/config/experience/allowfabrikamtips") b = p;
+                if (p.Id == "policy|northwindcsp") c = p;
+            }
+            Check(a != null && a.Sentence == "The device management command for ./Device/Vendor/MSFT/Policy/Config/Contoso~Policy~Notes/NotesServer failed with the result: The system cannot find the file specified.", "review: 404 reads CSP URI and Result as Windows writes them (" + (a == null ? StoryDump(s) : a.Sentence) + ")");
+            Check(b != null && b.HasCode && b.Code == 0x86000011, "review: 454 in the ConfigurationManager form reads its CSP URI and code (" + (b == null ? StoryDump(s) : b.Sentence) + ")");
+            Check(c != null && c.Sentence.StartsWith("A device management command for the NorthwindCsp CSP failed", StringComparison.Ordinal), "review: without a path the CSP's name is used (" + (c == null ? "none" : c.Sentence) + ")");
+
+            // 1641: the installer started the restart; it is not "needs a restart".
+            rows = EvTimesheet();
+            rows.Add(Ev("Application", "MsiInstaller", "09:46:12", "i", 1033, "Windows Installer installed the product. Product Name: Contoso Timesheet 4.2. Product Version: 4.2.0. Product Language: 1033. Manufacturer: Contoso. Installation success or error status: 1641."));
+            Problem t = DxApp1(DxStory(rows), "Contoso Timesheet 4.2");
+            Check(t != null && t.Also.Contains("finished and started a restart (status 1641)"), "review: 1641 says that a restart was started (" + (t == null ? "none" : t.Also) + ")");
+            Check(EventFacts.Meaning("MsiInstaller", 1033).Contains("1641 means that the installer started a restart"), "review: the text of 1033 tells 3010 and 1641 apart");
+
+            // The logs were written two hours away from this PC's time zone: the event row, read on this PC's clock, still lines up.
+            int here = -(int)Math.Round(TimeZoneInfo.Local.GetUtcOffset(StoryDay).TotalMinutes);
+            short logB = (short)(here - 120), evB = (short)here;
+            rows = EvTimesheet();
+            rows.Add(Ev("Application", "MsiInstaller", "07:46:12", "e", 1033, "Windows Installer installed the product. Product Name: Contoso Timesheet 4.2. Product Version: 4.2.0. Installation success or error status: 1603."));
+            Store st = EvBiasStore(rows, logB, evB);
+            t = DxApp1(StoryOf(st, null), "Contoso Timesheet 4.2");
+            Check(t != null && t.Also.Contains("Windows Installer recorded status 1603 for Contoso Timesheet 4.2 at 09:46."), "review: an event row is moved onto the clock of logs from another time zone (" + (t == null ? "none" : t.Also) + ")");
+            // The same rows when the logs are in this PC's time zone: nothing is moved, and 07:46 is not the install.
+            st = EvBiasStore(rows, evB, evB);
+            t = DxApp1(StoryOf(st, null), "Contoso Timesheet 4.2");
+            Check(t != null && t.Also.IndexOf("status 1603", StringComparison.Ordinal) < 0, "review: logs in this PC's time zone are not moved (" + (t == null ? "none" : t.Also) + ")");
+
+            // Thousands of DNS timeouts early on do not crowd out a later event.
+            rows = new List<string>();
+            for (int i = 0; i < 4200; i++)
+                rows.Add(Ev("System", "Microsoft-Windows-DNS-Client", "08:" + (i / 100 % 60).ToString("00", CultureInfo.InvariantCulture) + ":" + (i % 60).ToString("00", CultureInfo.InvariantCulture), "w", 1014, "Name resolution for the name noisy" + (i % 7).ToString(CultureInfo.InvariantCulture) + ".fabrikam.example timed out after none of the configured DNS servers responded."));
+            rows.Add(Ev("System", "Service Control Manager", "09:46:10", "e", 7038, "The Contoso Report Service service was unable to log on as CONTOSO\\svc-reports with the currently configured password due to the following error: \r\nLogon failure: bad password."));
+            s = DxStory(rows);
+            Check(EvFind(s, "service") != null, "review: a later event is read after many earlier ones (" + s.Headline + ")");
+            Problem d = EvFind(s, "dns");
+            Check(d != null && d.Attempts == 400, "review: at most 400 events of one kind are kept, the newest (" + (d == null ? "none" : d.Attempts.ToString(CultureInfo.InvariantCulture)) + ")");
+            Check(s.Verdict == StoryVerdict.Problems && s.Headline.StartsWith("The service Contoso Report Service could not log on", StringComparison.Ordinal), "review: a failed service from the events makes the verdict and the headline (" + s.Headline + ")");
+            rows = new List<string>();
+            rows.Add(Ev("Application", "MsiInstaller", "08:10:00", "e", 11708, "Product: Northwind Viewer 2.0 -- Installation failed."));
+            s = DxStory(rows);
+            Check(s.Verdict == StoryVerdict.Problems && s.Headline.StartsWith("Windows Installer recorded that the installation of Northwind Viewer 2.0 failed", StringComparison.Ordinal), "review: 11708 alone makes a problem headline (" + s.Headline + ")");
+            rows = new List<string>();
+            rows.Add(Ev("Application", "Application Error", "09:00:00", "i", 1000, "Faulting application name: IntuneManagementExtension.exe, version: 1.70.0.0, time stamp: 0x65aa1111\r\nFaulting module name: KERNELBASE.dll, version: 10.0.22631.1\r\nException code: 0xe0434352"));
+            s = DxStory(rows);
+            Check(s.Verdict == StoryVerdict.Warnings && s.Headline.StartsWith("No failures, but 1 warning: IntuneManagementExtension.exe stopped unexpectedly", StringComparison.Ordinal), "review: a crash from the events is a warning headline (" + s.Headline + ")");
+        }
+
+        // Like StoryStore, with the offset of the CMTrace logs and of the event rows.
+        static Store EvBiasStore(List<string> rows, short logBias, short evBias)
+        {
+            Store st = new Store();
+            Dictionary<string, LogSource> map = new Dictionary<string, LogSource>();
+            foreach (string row in rows)
+            {
+                string[] f = row.Split(new char[] { '|' }, 6);
+                LogSource src;
+                if (!map.TryGetValue(f[0], out src))
+                {
+                    src = new LogSource(f[0], st.Sources.Count);
+                    src.Format = f[1];
+                    st.Sources.Add(src);
+                    map[f[0]] = src;
+                }
+                src.CurLine++;
+                long tt = StoryDay.Add(TimeSpan.Parse(f[3], CultureInfo.InvariantCulture)).Ticks;
+                byte sev = f[4] == "e" ? (byte)3 : f[4] == "w" ? (byte)2 : (byte)1;
+                st.Add(src, f[5], tt, f[1] == "evt" ? evBias : logBias, sev, st.CompId(f[2]), 101, -1);
+            }
+            st.BuildOrder();
+            return st;
         }
     }
 }
