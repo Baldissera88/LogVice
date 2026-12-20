@@ -97,6 +97,7 @@ SRC="$SRC src/Ui.V3Views.cs"
 SRC="$SRC src/Ui.V3Recent.cs"
 SRC="$SRC src/Ui.V3Settings.cs"
 SRC="$SRC src/Program.cs"
+SRC="$SRC src/Ui.Diagnosis.cs"
 mcs -langversion:5 -target:winexe -platform:anycpu -optimize+ -warn:4 -warnaserror+ -noconfig -nostdlib \
   -r:$API/mscorlib.dll -r:$API/System.dll -r:$API/System.Core.dll -r:$API/System.Management.dll -r:$API/System.Drawing.dll -r:$API/System.Windows.Forms.dll -r:$API/Accessibility.dll -r:$API/System.IO.Compression.dll -r:$API/System.IO.Compression.FileSystem.dll \
   -win32icon:LogVice.ico -resource:LogVice.ico,LogVice.ico -resource:CHANGELOG.md,CHANGELOG.md -out:LogVice.exe $SRC

@@ -7,11 +7,7 @@ namespace LogVice
     // Every command the palette offers, built each time it opens: the current state decides what is enabled.
     public sealed partial class MainForm
     {
-        bool LogsOpen
-        {
-            get { return st.Sources.Count > 0 && !loading; }
-        }
-
+        // LogsOpen moved to Ui.Diagnosis.cs // seam
         static CommandEntry Cmd(string group, string title, string detail, string keywords, string hint, Glyph glyph, Action run)
         {
             CommandEntry e = Entry(group, title, detail, keywords, run);
