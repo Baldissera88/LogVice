@@ -151,7 +151,7 @@ namespace LogVice
                 card.SetHealthy(HealthyText(), HealthyItems());
                 card.SetFolded(CardRules.Folded(Settings.Get("DiagFolded"), story.Verdict == StoryVerdict.Problems || story.Verdict == StoryVerdict.Warnings));
             }
-            card.Visible = logs && card.Kind != DiagnosisCard.KindNone;
+            card.Visible = logs && card.Kind != DiagnosisCard.KindNone && !(card.Kind == DiagnosisCard.KindOff && card.WantedHeight == 0);
             // The list, or the selector in a narrow window.
             plist.SetItems(ListItems(), selProblemId);
             probCol.Visible = anyList && !narrowNow;
@@ -226,7 +226,6 @@ namespace LogVice
             int most = Math.Max(DiagnosisCard.Collapsed, CardRules.MaxHeight(room));
             card.MaxHeight = most;
             int h = card.WantedHeight;
-            if (card.Kind == DiagnosisCard.KindOff) h = card.Visible ? Dpi.S(30) : 0;
             if (card.Kind == DiagnosisCard.KindNone) h = 0;
             if (card.Height != h) card.Height = h;
             FitDetail();
