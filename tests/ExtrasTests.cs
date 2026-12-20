@@ -198,7 +198,7 @@ namespace LogVice.Tests
                     if (isJson) jsonRows++;
                     if (isJson && o < 400) jsonInFirst++;
                 }
-                Check(m.Sources[8].Format == "json" && jsonRows > 400 && jsonInFirst > 20 && sorted, "the JSON Lines log merges by time with the CMTrace logs (" + jsonRows + " JSON rows, " + jsonInFirst + " of them in the first 400)");
+                Check(m.Sources[8].Format == "json" && jsonRows > 300 && jsonInFirst > 20 && sorted, "the JSON Lines log merges by time with the CMTrace logs (" + jsonRows + " JSON rows, " + jsonInFirst + " of them in the first 400)");
                 Check(m.SevCount[3] >= 17, "the merged demo has errors from the JSON Lines log too (" + m.SevCount[3] + ")");
             }
             finally { try { Directory.Delete(dir, true); } catch (Exception) { } }

@@ -198,10 +198,22 @@ namespace LogVice
             if (p.Cause != null && p.Cause.Text.Length > 0)
                 sb.Append(p.Cause.Certain ? "Cause: " : "Where it failed: ").Append(p.Cause.Text).Append("\r\n");
             else if (p.Fallback.Length > 0) sb.Append(p.Fallback).Append("\r\n");
+            if (p.Also.Length > 0) sb.Append(p.Also).Append("\r\n");
+            if (p.Rule.Length > 0) sb.Append(p.Rule).Append("\r\n");
             foreach (string c in p.Checks) sb.Append("Check: ").Append(c).Append("\r\n");
             if (p.Command.Length > 0) sb.Append("Command: ").Append(p.Command).Append("\r\n");
             if (p.Log != null && p.Log.Path.Length > 0) sb.Append("Log: ").Append(p.Log.Path).Append("\r\n");
-            if (p.Cause != null && p.Cause.LogText.Length > 0) sb.Append("Line: ").Append(p.Cause.LogText).Append("\r\n");
+            if (p.Cause != null && p.Cause.LogText.Length > 0)
+            {
+                sb.Append("Line: ");
+                if (!string.IsNullOrEmpty(p.Cause.LogPath) && p.Cause.LogLine > 0) sb.Append(MsiMatch.Leaf(p.Cause.LogPath)).Append(", line ").Append(p.Cause.LogLine.ToString("N0", CultureInfo.InvariantCulture)).Append(": ");
+                sb.Append(p.Cause.LogText).Append("\r\n");
+            }
+            if (p.Lines.Count > 0)
+            {
+                sb.Append("Last lines of the step:\r\n");
+                foreach (string l in p.Lines) sb.Append("  ").Append(l).Append("\r\n");
+            }
             if (p.Last != Store.NoTime && story != null) sb.Append("Last seen: ").Append(story.Time(p.Last)).Append("\r\n");
             return sb.ToString();
         }
@@ -217,6 +229,8 @@ namespace LogVice
             if (p.Cause != null && p.Cause.Text.Length > 0)
                 sb.Append("<p>").Append(p.Cause.Certain ? "Cause: " : "Where it failed: ").Append(Exporter.Escape(p.Cause.Text)).Append("</p>\r\n");
             else if (p.Fallback.Length > 0) sb.Append("<p>").Append(Exporter.Escape(p.Fallback)).Append("</p>\r\n");
+            if (p.Also.Length > 0) sb.Append("<p>").Append(Exporter.Escape(p.Also)).Append("</p>\r\n");
+            if (p.Rule.Length > 0) sb.Append("<p>").Append(Exporter.Escape(p.Rule)).Append("</p>\r\n");
             if (p.Checks.Count > 0)
             {
                 sb.Append("<ul>\r\n");
@@ -226,6 +240,12 @@ namespace LogVice
             if (p.Command.Length > 0) sb.Append("<p>Command: <code>").Append(Exporter.Escape(p.Command)).Append("</code></p>\r\n");
             if (p.Log != null && p.Log.Path.Length > 0) sb.Append("<p>Log: ").Append(Exporter.Escape(p.Log.Path)).Append("</p>\r\n");
             if (p.Cause != null && p.Cause.LogText.Length > 0) sb.Append("<pre>").Append(Exporter.Escape(p.Cause.LogText)).Append("</pre>\r\n");
+            if (p.Lines.Count > 0)
+            {
+                sb.Append("<p>Last lines of the step:</p>\r\n<pre>");
+                foreach (string l in p.Lines) sb.Append(Exporter.Escape(l)).Append("\r\n");
+                sb.Append("</pre>\r\n");
+            }
             if (p.Last != Store.NoTime && story != null) sb.Append("<p>Last seen: ").Append(Exporter.Escape(story.Time(p.Last))).Append("</p>\r\n");
             return sb.ToString();
         }

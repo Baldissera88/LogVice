@@ -328,13 +328,22 @@ namespace LogVice
             if (opt == null) opt = new RelatedOptions();
             if (!opt.Enabled || opt.PolicyOff || probe == null || st == null) return story;
             List<Problem> targets = new List<Problem>();
-            foreach (Problem p in story.Problems) if (Wants(p)) targets.Add(p);
-            if (targets.Count == 0) return story;
+            List<Problem> scripts = new List<Problem>();
+            foreach (Problem p in story.Problems)
+            {
+                if (Wants(p)) targets.Add(p);
+                else if (p.Kind == "script" && p.Log == null) scripts.Add(p);
+            }
+            if (targets.Count == 0 && scripts.Count == 0) return story;
             Stopwatch sw = Stopwatch.StartNew();
             Func<bool> user = delegate { return cancelled != null && cancelled(); };
             Func<bool> stop = delegate { return user() || sw.ElapsedMilliseconds > opt.BudgetMs; };
 
             bool live = IsLive(st, probe);
+            Story result = story.Copy();
+            int found = 0;
+            if (scripts.Count > 0) found += FindAgentLog(result, scripts, st, probe, live);
+            if (targets.Count == 0) return found > 0 ? result : story;
             long minStart = long.MaxValue;
             foreach (Problem p in targets)
             {
@@ -390,10 +399,8 @@ namespace LogVice
             });
             if (cands.Count > opt.MaxFiles) cands.RemoveRange(opt.MaxFiles, cands.Count - opt.MaxFiles);
 
-            Story result = story.Copy();
             List<Problem> mine = new List<Problem>();
             foreach (Problem p in targets) mine.Add(result.Find(p.Id));
-            int found = 0;
             foreach (Cand c in cands)
             {
                 if (stop()) break;
@@ -434,6 +441,42 @@ namespace LogVice
                 if (user()) return null;
             }
             return found > 0 ? result : story;
+        }
+
+        // AgentExecutor.log, when it is in the folder of an open log or in this PC's Intune log folder, and not open yet.
+        static int FindAgentLog(Story result, List<Problem> scripts, Store st, IFileProbe probe, bool live)
+        {
+            List<string> paths = new List<string>();
+            HashSet<string> open = new HashSet<string>(StringComparer.Ordinal);
+            foreach (LogSource s in st.Sources) open.Add(MsiMatch.Norm(s.Path));
+            foreach (LogSource s in st.Sources)
+            {
+                if (EventLogs.IsEvent(s.Path ?? "")) continue;
+                string dir = MsiMatch.Dir(s.Path);
+                if (dir.Length == 0 || MsiMatch.IsUnc(dir) || !probe.IsLocalDrive(dir)) continue;
+                string p = dir + "\\AgentExecutor.log";
+                if (!paths.Contains(p)) paths.Add(p);
+            }
+            if (live && probe.ProgramData.Length > 0) paths.Add(probe.ProgramData + "\\Microsoft\\IntuneManagementExtension\\Logs\\AgentExecutor.log");
+            string hit = null;
+            foreach (string p in paths)
+            {
+                if (open.Contains(MsiMatch.Norm(p))) return 0;
+                if (hit == null && probe.Stat(p) != null) hit = p;
+            }
+            if (hit == null) return 0;
+            int n = 0;
+            foreach (Problem sp in scripts)
+            {
+                Problem mine = result.Find(sp.Id);
+                if (mine == null || mine.Log != null) continue;
+                RelatedLog log = new RelatedLog();
+                log.Path = hit;
+                log.Why = "AgentExecutor.log has the script's output";
+                mine.Log = log;
+                n++;
+            }
+            return n;
         }
 
         static bool Wants2(Problem p)

@@ -117,7 +117,7 @@ namespace LogVice
             int a = m.IndexOf("CustomAction ", StringComparison.Ordinal);
             if (a < 0) return null;
             int b = m.IndexOf(" returned actual error code", a, StringComparison.Ordinal);
-            if (b < 0) return null;
+            if (b < a + 13) return null;
             string name = m.Substring(a + 13, b - a - 13).Trim();
             if (name.Length == 0 || name.Length > 80 || name.IndexOf(' ') >= 0) return null;
             return name;
