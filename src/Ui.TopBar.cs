@@ -617,11 +617,11 @@ namespace LogVice
         }
 
         // Ctrl+K focuses the box and puts the best command first; Ctrl+F, Ctrl+P and a click focus it for Find.
-        bool searchCommands;
+        bool focusCommands;
 
         void FocusSearch(bool commands)
         {
-            searchCommands = commands;
+            focusCommands = commands;
             if (viewKind != ViewKind.Logs && viewKind != ViewKind.Browse) ShowView(ViewKind.Logs);
             topBar.Search.FocusAndSelect();
         }
@@ -630,8 +630,8 @@ namespace LogVice
         {
             searchSeam = false;
             string t = topBar.Search.Text;
-            SearchOpened(ClaimSearch(t), searchCommands);
-            searchCommands = false;
+            SearchOpened(ClaimSearch(t), focusCommands);
+            focusCommands = false;
         }
 
         void SearchLeft()

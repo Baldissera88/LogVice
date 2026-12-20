@@ -35,6 +35,41 @@ All versions of LogVice, newest first. LogVice was called Trace Lens up to versi
 
 ![LogVice in the Vice theme](docs/images/main-vice.png)
 
+## Draft for 4.0.0 (delete this line after ./bump.sh 4.0.0)
+
+LogVice 4.0 opens on the answer. One window replaces the classic and the sidebar layouts: a top bar with one search box, a card that says what went wrong, a list of problems, three tabs and the lines. The diagnosis comes from rules built into LogVice. The logs stay on your computer, are only read, and nothing is sent anywhere.
+
+### Added
+
+- **Problems and diagnosis.** A card with the problem, where it happened and what to do, a list of problems, and the tabs **This problem**, **Errors** and **All lines**. Healthy logs get one calm line.
+- **One search box.** Ctrl+K or Ctrl+P finds text, filters rows, hides rows, looks up an error code, picks a component, a thread or a highlight rule, opens a log, a view or a recent file, changes a setting and starts any command. A **Regular expression** toggle sits in the footer of the drop-down.
+- **Look for related logs.** When a problem needs another log, LogVice finds it next to the one you have. New setting **Look for related logs**, and the policy `DisableRelatedLogs`.
+- **A new start page** with **Open logs**, **Browse this PC** and **Look around**, and a recent list you can pin, remove, merge and compare from.
+- **The ... menu and the Files pill.** The main commands in one menu, and the open logs in a list.
+- **New setting** **Show problems and the diagnosis** under Log list.
+- **Usage data counters** `related_found`, `problem_select`, `search_open`, `search_run` and `menu_open`.
+- **Shortcuts.** F6 and Shift+F6 move between the parts of the window. Alt+1, Alt+2 and Alt+3 open the three tabs.
+
+### Changed
+
+- The error timeline is off until you turn it on in Settings > Log list.
+- Ctrl+B only opens Browse logs.
+- The start page, Settings and Help were redone for the new window.
+- `--page` has new names for the pictures of the window. See [the guide](docs/GUIDE.md#open-logvice-from-scripts-trackvice-or-policyvice).
+
+### Removed
+
+- The classic layout, the sidebar layout, the sidebar and Settings > Appearance. `--layout` still works, and `--fold` is ignored.
+- The Findings panel and the What happened story, which the card and the problem list replace.
+- The command palette, which the search box replaces.
+- Alt+1 to Alt+6 as places, and the sidebar fold on Ctrl+B.
+- The usage data counters for layouts, the sidebar, the palette and pages (`layout_*`, `palette_*`, `sidebar_fold`, `page_*`).
+
+### For administrators
+
+- **Layout.** The policy `Layout` uses the same registry value as in 3.x. `Classic` or `Lines` shows lines only. `New` or `Answer` always shows problems and the diagnosis. The setting **Show problems and the diagnosis** is then fixed in Settings. Policies you set for 3.x keep their effect.
+- **Template revision 1.2.** Import the new `LogVice.admx` and `LogVice.adml` again. They add **Turn off related logs** (`DisableRelatedLogs`, DWORD `1`) and the new wording of **Layout**.
+
 ## LogVice 3.3.1
 
 20 December 2026.

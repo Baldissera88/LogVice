@@ -39,8 +39,8 @@ namespace LogVice.Tests
             Check(unique && pageKnown, "every setting has a unique id, a title, a description and a page that exists");
             bool each = true;
             foreach (SettingPage p in SettingsCatalog.Pages) if (SettingsCatalog.On(p.Id).Count == 0) each = false;
-            Check(each && SettingsCatalog.Pages.Length == 10, "the ten subjects each hold at least one setting");
-            Check(SettingsCatalog.Pages[0].Id == "general" && SettingsCatalog.Pages[9].Id == "data", "General comes first and Data and privacy last");
+            Check(each && SettingsCatalog.Pages.Length == 9, "the nine subjects each hold at least one setting");
+            Check(SettingsCatalog.Pages[0].Id == "general" && SettingsCatalog.Pages[8].Id == "data", "General comes first and Data and privacy last");
 
             // Every value LogVice has kept under HKCU\Software\LogVice that a setting controls is in the catalog.
             string[] keys = { "Theme", "TextSize", "Density", "Tint", "LineNumbers", "Live", "AutoMerge", "History", "ReopenLast", "UpdateCheck", "Folders" };

@@ -89,11 +89,57 @@ namespace LogVice
         }
     }
 
+    // The policy values of 4.0 that touch what the window shows and what it reads. Under HKLM\SOFTWARE\Policies\LogVice.
+    public static class ReadingPolicy
+    {
+        public const string LayoutValue = "Layout", DisableRelatedValue = "DisableRelatedLogs";
+        public const string LinesOnly = "lines", Diagnosis = "diagnosis";
+
+        // "lines" (Classic or Lines), "diagnosis" (New or Answer) or null: the user decides.
+        public static string Layout(IRegSource reg)
+        {
+            if (reg == null) return null;
+            try { return LayoutFrom(reg.Value(UpdateGate.PolicyKey, LayoutValue)); }
+            catch (Exception) { return null; }
+        }
+
+        public static string LayoutFrom(string value)
+        {
+            if (value == null) return null;
+            string v = value.Trim();
+            if (string.Equals(v, "Classic", StringComparison.OrdinalIgnoreCase) || string.Equals(v, "Lines", StringComparison.OrdinalIgnoreCase)) return LinesOnly;
+            if (string.Equals(v, "New", StringComparison.OrdinalIgnoreCase) || string.Equals(v, "Answer", StringComparison.OrdinalIgnoreCase)) return Diagnosis;
+            return null;
+        }
+
+        // The DWORD DisableRelatedLogs = 1.
+        public static bool RelatedLogsDisabled(IRegSource reg)
+        {
+            if (reg == null) return false;
+            try
+            {
+                string v = reg.Value(UpdateGate.PolicyKey, DisableRelatedValue);
+                return v != null && v.Trim() == "1";
+            }
+            catch (Exception) { return false; }
+        }
+
+        // The search for related logs may run: the setting is on and no policy turns it off.
+        public static bool RelatedLogsAllowed(IRegSource reg, ISettingStore s)
+        {
+            if (RelatedLogsDisabled(reg)) return false;
+            string v = s != null ? s.Get("RelatedLogs") : null;
+            return v == null || !(v.Trim() == "0" || string.Equals(v.Trim(), "false", StringComparison.OrdinalIgnoreCase));
+        }
+    }
+
     // The subjects of the Settings window and every setting on them, in the order they are shown.
     public static class SettingsCatalog
     {
         public const string General = "general", List = "list", Reading = "reading", Highlights = "highlights",
-            Folders = "folders", Updates = "updates", Data = "data", Appearance = "appearance";
+            Folders = "folders", Updates = "updates", Data = "data";
+        // The subject that 3.x called Appearance. 4.0 has one layout, so an old saved page opens the log list.
+        const string OldAppearance = "appearance";
         public const string Names = "names", Watch = "watch";
 
         // The subject Settings opened on last.
@@ -102,8 +148,7 @@ namespace LogVice
         public static readonly SettingPage[] Pages =
         {
             P(General, "General", "The theme, and what LogVice does when it opens."),
-            P(Appearance, "Appearance", "The layout of the window and the sidebar."),
-            P(List, "Log list", "How the log list and the detail pane look."),
+            P(List, "Log list", "The problems and the diagnosis, and how the lines look."),
             P(Reading, "Reading", "How LogVice opens logs and which rights it uses."),
             P(Highlights, "Highlights", "Rules that colour rows by their message or component."),
             P(Folders, "Folders", "Where LogVice looks for logs."),
@@ -124,13 +169,6 @@ namespace LogVice
             D("live", General, "Start with Live on", "Follow new lines as they are written, from the moment LogVice starts.",
                 "You can switch Live on and off in the header at any time.", "follow tail new lines paused", "Live", "1"),
 
-            // Appearance
-            D("layout", Appearance, "Use the new layout", "The new layout has a sidebar with Home, Logs, Findings, Views, Browse and Recent, a command palette and a top bar with the open logs. The classic layout is the one LogVice has always had.",
-                "You can switch back at any time. Nothing is read again. Administrators can fix the choice for everyone with the value Layout (Classic or New) under HKLM\\SOFTWARE\\Policies\\LogVice.",
-                "new layout classic sidebar redesign try new ui back to classic policy layout", "Layout", "classic"),
-            D("sidebar", Appearance, "Fold the sidebar", "Show only the icons of the sidebar. It also folds by itself when the window is narrower than 1200 pixels.",
-                "Ctrl+B folds or unfolds it in the new layout.", "sidebar fold icons narrow collapse", "SidebarFolded", "0"),
-
             // Log list
             D("textsize", List, "Log text size", "Size of the text in the log list and the detail pane.",
                 null, "font small medium large", "TextSize", "1"),
@@ -140,18 +178,20 @@ namespace LogVice
                 "Your own highlight rules are set under Highlights.", "colour color red amber severity row", "Tint", "1"),
             D("linenumbers", List, "Show line numbers", "Show the line in the log file for each row.",
                 "For ETL traces this is the event number, and for event logs the record ID. Press Ctrl+G to go to a line.", "line number goto", "LineNumbers", "1"),
-            D("timeline", List, "Show the error timeline", "A thin strip under the counts that shows where the errors and warnings are in time.",
-                "Click a bar to jump to its first error. Drag over bars to show only that time. Press Esc to show all times again. The strip is hidden for logs without times.", "chart errors warnings time strip bar", "ShowTimeline", "1"),
+            D("timeline", List, "Show the error timeline", "A thin strip above the lines that shows where the errors and warnings are in time.",
+                "The strip is off until you turn it on here or with the button above the lines. Click a bar to jump to its first error. Drag over bars to show only that time. Press Esc to show all times again. The strip is hidden for logs without times.", "chart errors warnings time strip bar", "ShowTimeline", "0"),
 
-            D("story", List, "Show What happened above the log list", "A short summary of what the open logs say: which apps installed or failed, which step of a task sequence failed, which updates failed and which errors repeat.",
-                "LogVice works it out on this PC from its own rules and tables. Nothing is sent anywhere and the logs are not changed. Select a line of the summary to go to the row, or fold the panel with its arrow.", "what happened summary story headline facts panel explain", "StoryOn", "1"),
+            D("story", List, "Show problems and the diagnosis", "The card with what went wrong and what to check, and the list of problems next to the lines.",
+                "LogVice works it out on this PC from rules built into it. Nothing is sent anywhere and the logs are not changed. Turn it off to see only the lines. Administrators can fix this for everyone with the value Layout under HKLM\\SOFTWARE\\Policies\\LogVice.", "what happened summary story headline facts panel explain diagnosis problems card lines only classic layout policy", "StoryOn", "1"),
 
             // Reading
             D("automerge", Reading, "Auto-merge spanned logs", "When you open a log, also open the other parts it was split into and merge them by time.",
                 "That is X.lo_, dated copies such as AppEnforce-20261104-101500.log or CbsPersist_*.log, and every WindowsUpdate.*.etl in the folder. Up to " + LogLocations.MaxParts + " of the newest parts are added.",
                 "history merge parts lo_ rolled split", "AutoMerge", "1", "History", "1"),
             D("findings", Reading, "Look for known problems", "After a log is read, LogVice looks for failed installs, download errors, update errors and other problems it knows.",
-                "The findings are shown in a panel next to the log list. Press F6 to show or hide it. The rows are not changed.", "findings problems errors rules msi 1603 hints", "Findings", "1"),
+                "They are listed as problems next to the lines, and the diagnosis names them. The rows are not changed.", "findings problems errors rules msi 1603 hints", "Findings", "1"),
+            D("relatedlogs", Reading, "Look for related logs", "When an install failed, look on this PC for the installer's own log, such as an MSI log, to name the cause.",
+                "Only this PC is searched: the folders of the logs you opened and, when those are this PC's live logs, the usual log folders. Files are read-only and nothing is sent anywhere. Never a network share. Administrators can turn it off for everyone with the DWORD DisableRelatedLogs = 1 under HKLM\\SOFTWARE\\Policies\\LogVice.", "msi installer log verbose cause root related search folders policy", "RelatedLogs", "1"),
             D("admin", Reading, "Administrator rights", "Some logs, such as Windows Temp or a site server's logs, can only be read by an administrator.",
                 "LogVice asks when it meets one, or you can restart it as administrator here. It opens the same logs again.", "elevated restart uac"),
             D("defaultapp", Reading, "Default app for .log files", "After installing the MSI, choose LogVice for .log and .lo_ under Default apps.",
@@ -257,6 +297,7 @@ namespace LogVice
 
         public static SettingPage Page(string id)
         {
+            if (string.Equals(id, OldAppearance, StringComparison.OrdinalIgnoreCase)) id = List;
             foreach (SettingPage p in Pages) if (string.Equals(p.Id, id, StringComparison.OrdinalIgnoreCase)) return p;
             return null;
         }

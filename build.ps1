@@ -119,7 +119,11 @@ $sources = @(
     'src\Ui.ProblemList.cs',
     'src\Ui.DiagnosisCard.cs',
     'src\Ui.LinesPane.cs',
-    'src\Ui.LineDetail.cs'
+    'src\Ui.LineDetail.cs',
+    'src\Ui.Commands.cs',
+    'src\SearchModel.cs',
+    'src\Ui.Search.cs',
+    'src\Ui.Start.cs'
 )
 
 $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'

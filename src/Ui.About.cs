@@ -100,18 +100,22 @@ namespace LogVice
             new string[] { "Ctrl+Shift+O", "Merge in more log files, interleaved by time" },
             new string[] { "Alt+Left / Alt+Right", "Back and Forward through the logs you had open. The mouse back and forward buttons do the same" },
             new string[] { "Ctrl+S", "Save the open logs and filters as a session (.logvice file)" },
-            new string[] { "Ctrl+Shift+C", "Copy the selected rows for a ticket: plain text with the rows around a single row and the error codes in them" },
-            new string[] { "Ctrl+B", "Browse logs on this computer or another one. Press it again to go back" },
+            new string[] { "Ctrl+Shift+C", "Copy for a ticket: in the card or the problem list the problem, in the lines the selected rows. Plain text with the rows around a single row and the error codes in them" },
+            new string[] { "Ctrl+B", "Browse this PC, or another computer. Press it again to go back" },
             new string[] { "Ctrl+I", "Follow an item through every client log" },
             new string[] { "Ctrl+1 to Ctrl+9", "Open the first nine saved views: the built-in views first, then yours" },
             new string[] { "F5", "Read the open files again" },
             new string[] { "Ctrl+L", "Error lookup" },
-            new string[] { "Ctrl+F", "Find" },
-            new string[] { "Enter / Shift+Enter", "In the find box: next / previous match" },
+            new string[] { "Ctrl+K or Ctrl+P", "Search: type to find in the logs, filter, look up a code, or find a command, a view, a recent log or a setting. The best command comes first" },
+            new string[] { "Ctrl+F", "Search, with Find first" },
+            new string[] { "Enter / Ctrl+Enter", "In the search box: do the selected line / filter the rows to the text" },
+            new string[] { "Up / Down", "In the search box: move through the lines of the drop-down. Esc closes it" },
             new string[] { "F3 / Shift+F3", "Next / previous match" },
             new string[] { "F8 / Shift+F8", "Next / previous error" },
             new string[] { "F7 / Shift+F7", "Next / previous highlighted row" },
-            new string[] { "F6", "Show or hide the Findings panel: the known problems LogVice found in the open logs" },
+            new string[] { "F6 / Shift+F6", "Move between the parts of the window: top bar, card, problems, tabs, lines and explanation" },
+            new string[] { "Alt+1 / Alt+2 / Alt+3", "The tabs above the lines: This problem, Errors, All" },
+            new string[] { "Ctrl+E", "Explain this line: open the explanation under the selected line, or move to it" },
             new string[] { "Ctrl+G", "Go to a line of the log file" },
             new string[] { "Ctrl+F2", "Bookmark the selected rows, or remove their bookmarks" },
             new string[] { "F2 / Shift+F2", "Next / previous bookmark" },
@@ -121,24 +125,9 @@ namespace LogVice
             new string[] { "Ctrl+C", "Copy the selected rows" },
             new string[] { "Ctrl+A", "Select all rows" },
             new string[] { "Ctrl+,", "Settings" },
-            new string[] { "Ctrl+K or Ctrl+P", "The command palette: find a log, an action, a view, a recent file or a setting by typing" },
             new string[] { "F1", "The Help menu" },
-            new string[] { "Esc", "Clear the find box, show all times again after a time range was chosen in the error timeline, leave the start page, or go back from Settings or Browse logs" }
+            new string[] { "Esc", "Close the search, show all times again after a time range was chosen in the timeline, leave the start page, or go back from Browse or Compare" }
         };
-
-        // The shortcuts of the layout in use. The new layout has places on Alt+1 to Alt+6 and folds the sidebar on Ctrl+B.
-        public static string[][] ShortcutsFor(bool more)
-        {
-            if (!more) return Shortcuts;
-            List<string[]> list = new List<string[]>();
-            foreach (string[] row in Shortcuts)
-            {
-                if (row[0] == "Alt+Home") list.Add(new string[] { "Alt+1 to Alt+6", "Go to Home, Logs, Findings, Views, Browse and Recent. Alt+Home goes to Home" });
-                else if (row[0] == "Ctrl+B") list.Add(new string[] { "Ctrl+B", "Fold or unfold the sidebar" });
-                else list.Add(row);
-            }
-            return list.ToArray();
-        }
 
         // Every way to start LogVice. Options for screenshots are at the end.
         public static readonly string[][] CommandLine =
@@ -157,20 +146,18 @@ namespace LogVice
             new string[] { "--watch", "Open the logs, turn Live on and start watching them with the LogVice window minimised. New errors show a Windows notification. The icon in the notification area shows LogVice again" },
             new string[] { "--demo", "Open made-up ConfigMgr, Intune and agent logs of CONTOSO-LT0417, merged by time. Nothing on this PC is read" },
             new string[] { "--theme <name>", "Use this theme for this run only: Light, Dark, Vice, Terminal, Amber or Synthwave. System follows Windows" },
-            new string[] { "--layout new|classic", "Use this layout for this run only. A policy that fixes the layout wins over it" },
-            new string[] { "--fold", "With the new layout: start with the sidebar folded" },
+            new string[] { "--layout classic|new", "For this run only: classic shows the lines only, new shows the problems and the diagnosis. A policy that fixes it wins over this. A screenshot follows this option" },
+            new string[] { "--fold", "Accepted and ignored. LogVice 4.0 has no sidebar" },
             new string[] { "--timing", "Write how long each step of the start took to %TEMP%\\LogVice-start.txt, to find out why LogVice starts slowly" },
             new string[] { "Example", "LogVice.exe \"C:\\ProgramData\\Microsoft\\IntuneManagementExtension\\Logs\\AppWorkload.log\" --time \"2026-11-24 21:21:57\" --find \"Contoso Timesheet\" --theme vice" },
             new string[] { "--shot <file.png> [--size WxH]", "Save a picture of the window and exit. Nothing is saved in this run" },
-            new string[] { "--page <name> [--select <text>]", "With --shot: show a page: welcome, about, shortcuts, commandline, ticket, history, collect, bookmarks, findings, findings-rows, views, views-manage, views-edit, timeline-drag, watch, signin, palette or settings-names. With the new layout also home, logs, browse, recent and settings. --select picks a row by its text" }
+            new string[] { "--page <name> [--select <text>]", "With --shot: show a page: " + ShotPages.Text + ". --select picks a row by its text, or the text typed in the search" }
         };
     }
 
     // About LogVice, Keyboard shortcuts and Command line: pages with cards, opened from the Help menu.
-    public sealed class AboutForm : PageForm
+    public sealed partial class AboutForm : PageForm
     {
-        // Set by the main window: whether the shortcuts page lists the keys of the new layout.
-        public static bool LayoutKeys;
         public const string AboutPart = "about", ShortcutsPart = "shortcuts", CommandLinePart = "commandline";
         public event Action<UpdateInfo> InstallRequested;
         public event EventHandler WhatsNewRequested, EasterEgg;
@@ -200,7 +187,7 @@ namespace LogVice
             else if (part == ShortcutsPart)
             {
                 Add(new SectionTitle("Keyboard shortcuts"));
-                Add(new KeyTable(false, HelpTexts.ShortcutsFor(LayoutKeys)));
+                Add(new KeyTable(false, HelpTexts.Shortcuts));
             }
             else BuildAbout();
             if (part == ShortcutsPart) return;

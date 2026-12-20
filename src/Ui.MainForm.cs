@@ -405,7 +405,6 @@ namespace LogVice
                 {
                     if (g != discoverGen) return;
                     localLocations = list;
-                    start.SetLocations(list);
                     if (settingsOpen != null && !settingsOpen.IsDisposed) settingsOpen.SetLocations(list);
                     browse.SetLocalCache(list);
                 });
@@ -545,8 +544,7 @@ namespace LogVice
             // A screenshot shows nothing from this PC: no recent files and no folders found on it.
             bool shot = Program.Options.Shot != null;
             RefreshRecent();
-            if (shot) start.SetLocations(new List<LogLocation>());
-            else if (!eggMode) Discover();
+            if (!eggMode && !shot) Discover();
             if (!eggMode && !shot) CheckUpgraded();
             if (!eggMode) StartUpdateCheck();
             RefreshCounts();

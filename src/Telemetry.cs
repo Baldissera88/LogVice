@@ -82,7 +82,7 @@ namespace LogVice
             "error_lookup", "find", "filter", "highlight_edit", "live_on", "settings", "update_installed", "demo",
             "view_open", "view_save", "view_manage", "view_import", "view_export",
             "export_csv", "export_html", "bookmark", "note", "timeline_click", "timeline_drag", "collect_logs", "compare",
-            "story_shown", "story_click", "explain_open", "story_copy"
+            "story_shown", "story_click", "explain_open", "story_copy", "related_found", "problem_select", "search_open", "search_run", "menu_open"
         };
 
         // The properties of an event. The last two are only on a Crash.
