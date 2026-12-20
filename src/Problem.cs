@@ -42,6 +42,14 @@ namespace LogVice
         public bool Open;
     }
 
+    // One try of an install, with the command it ran and when. The related-log search matches logs against these.
+    public sealed class ProblemTry
+    {
+        public long Start = Store.NoTime, Finish = Store.NoTime;
+        public string Command = "";
+        public bool Failed;
+    }
+
     // One thing that went wrong (or worth knowing) in the open logs.
     public sealed class Problem
     {
@@ -84,6 +92,56 @@ namespace LogVice
         public int KeyEntry = -1;
         // The fact it came from.
         public StoryFact Fact;
+        // The app name, for an app problem; "" otherwise.
+        public string App = "";
+        // Each try, oldest first. Empty for problems that are not installs.
+        public readonly List<ProblemTry> Tries = new List<ProblemTry>();
+        // A line under the card that is not a cause, such as "Also: a download error happened 4 min before (0x80072EE7)".
+        public string Also = "";
+        // The detection rule the app was checked with, in words, or "".
+        public string Rule = "";
+        // The MSI product code that the detection rule or AppDiscovery names, or "".
+        public string RuleProductCode = "";
+
+        // A copy that can be changed without touching this one. The fact is shared, it is never changed.
+        public Problem Clone()
+        {
+            Problem c = new Problem();
+            c.Id = Id; c.Kind = Kind; c.Severity = Severity; c.Status = Status; c.Title = Title; c.Sub = Sub; c.Sentence = Sentence; c.Meta = Meta;
+            c.Attempts = Attempts; c.First = First; c.Last = Last; c.HasCode = HasCode; c.Code = Code; c.CodeText = CodeText;
+            if (Cause != null)
+            {
+                Cause k = new Cause();
+                k.Rule = Cause.Rule; k.Text = Cause.Text; k.Certain = Cause.Certain; k.Entry = Cause.Entry; k.LogPath = Cause.LogPath; k.LogLine = Cause.LogLine; k.LogText = Cause.LogText;
+                c.Cause = k;
+            }
+            c.Checks.AddRange(Checks);
+            c.Command = Command;
+            c.Evidence.AddRange(Evidence);
+            foreach (ProblemRange r in Ranges)
+            {
+                ProblemRange n = new ProblemRange();
+                n.Src = r.Src; n.FromRank = r.FromRank; n.ToRank = r.ToRank;
+                c.Ranges.Add(n);
+            }
+            c.Related.AddRange(Related);
+            c.Lines.AddRange(Lines);
+            if (Log != null)
+            {
+                RelatedLog l = new RelatedLog();
+                l.Path = Log.Path; l.Why = Log.Why; l.Open = Log.Open;
+                c.Log = l;
+            }
+            c.Fallback = Fallback; c.KeyEntry = KeyEntry; c.Fact = Fact;
+            c.App = App; c.Also = Also; c.Rule = Rule; c.RuleProductCode = RuleProductCode;
+            foreach (ProblemTry t in Tries)
+            {
+                ProblemTry n = new ProblemTry();
+                n.Start = t.Start; n.Finish = t.Finish; n.Command = t.Command; n.Failed = t.Failed;
+                c.Tries.Add(n);
+            }
+            return c;
+        }
     }
 
     // The entries a problem is about. Runs on a background thread.
@@ -140,10 +198,22 @@ namespace LogVice
             if (p.Cause != null && p.Cause.Text.Length > 0)
                 sb.Append(p.Cause.Certain ? "Cause: " : "Where it failed: ").Append(p.Cause.Text).Append("\r\n");
             else if (p.Fallback.Length > 0) sb.Append(p.Fallback).Append("\r\n");
+            if (p.Also.Length > 0) sb.Append(p.Also).Append("\r\n");
+            if (p.Rule.Length > 0) sb.Append(p.Rule).Append("\r\n");
             foreach (string c in p.Checks) sb.Append("Check: ").Append(c).Append("\r\n");
             if (p.Command.Length > 0) sb.Append("Command: ").Append(p.Command).Append("\r\n");
             if (p.Log != null && p.Log.Path.Length > 0) sb.Append("Log: ").Append(p.Log.Path).Append("\r\n");
-            if (p.Cause != null && p.Cause.LogText.Length > 0) sb.Append("Line: ").Append(p.Cause.LogText).Append("\r\n");
+            if (p.Cause != null && p.Cause.LogText.Length > 0)
+            {
+                sb.Append("Line: ");
+                if (!string.IsNullOrEmpty(p.Cause.LogPath) && p.Cause.LogLine > 0) sb.Append(MsiMatch.Leaf(p.Cause.LogPath)).Append(", line ").Append(p.Cause.LogLine.ToString("N0", CultureInfo.InvariantCulture)).Append(": ");
+                sb.Append(p.Cause.LogText).Append("\r\n");
+            }
+            if (p.Lines.Count > 0)
+            {
+                sb.Append("Last lines of the step:\r\n");
+                foreach (string l in p.Lines) sb.Append("  ").Append(l).Append("\r\n");
+            }
             if (p.Last != Store.NoTime && story != null) sb.Append("Last seen: ").Append(story.Time(p.Last)).Append("\r\n");
             return sb.ToString();
         }
@@ -159,6 +229,8 @@ namespace LogVice
             if (p.Cause != null && p.Cause.Text.Length > 0)
                 sb.Append("<p>").Append(p.Cause.Certain ? "Cause: " : "Where it failed: ").Append(Exporter.Escape(p.Cause.Text)).Append("</p>\r\n");
             else if (p.Fallback.Length > 0) sb.Append("<p>").Append(Exporter.Escape(p.Fallback)).Append("</p>\r\n");
+            if (p.Also.Length > 0) sb.Append("<p>").Append(Exporter.Escape(p.Also)).Append("</p>\r\n");
+            if (p.Rule.Length > 0) sb.Append("<p>").Append(Exporter.Escape(p.Rule)).Append("</p>\r\n");
             if (p.Checks.Count > 0)
             {
                 sb.Append("<ul>\r\n");
@@ -168,6 +240,12 @@ namespace LogVice
             if (p.Command.Length > 0) sb.Append("<p>Command: <code>").Append(Exporter.Escape(p.Command)).Append("</code></p>\r\n");
             if (p.Log != null && p.Log.Path.Length > 0) sb.Append("<p>Log: ").Append(Exporter.Escape(p.Log.Path)).Append("</p>\r\n");
             if (p.Cause != null && p.Cause.LogText.Length > 0) sb.Append("<pre>").Append(Exporter.Escape(p.Cause.LogText)).Append("</pre>\r\n");
+            if (p.Lines.Count > 0)
+            {
+                sb.Append("<p>Last lines of the step:</p>\r\n<pre>");
+                foreach (string l in p.Lines) sb.Append(Exporter.Escape(l)).Append("\r\n");
+                sb.Append("</pre>\r\n");
+            }
             if (p.Last != Store.NoTime && story != null) sb.Append("<p>Last seen: ").Append(Exporter.Escape(story.Time(p.Last))).Append("</p>\r\n");
             return sb.ToString();
         }

@@ -8,12 +8,12 @@ namespace LogVice.Tests
     {
         static void ProblemTests()
         {
-            ProblemStandIn();
+            ProblemFromEngine();
             ProblemTextEscapes();
             ProblemRowsTiny();
         }
 
-        static void ProblemStandIn()
+        static void ProblemFromEngine()
         {
             string app = "App DT \"Contoso VPN 5.1\" ApplicationDeliveryType - ScopeId_8B1F6A2C-4D3E-4F50-9A6B-7C8D9E0F1A2B/DeploymentType_5c1d2e3f, Revision - 3, Execution Context - System";
             Store st = StoryStore(
@@ -25,13 +25,13 @@ namespace LogVice.Tests
             Story s = StoryOf(st, null);
             StoryFact f = StoryFind(s, "app", "Contoso VPN 5.1");
             Problem p = s.Top;
-            Check(f != null && p != null, "the stand-in makes a top problem from the failed app (" + StoryDump(s) + ")");
+            Check(f != null && p != null, "the engine makes a top problem from the failed app (" + StoryDump(s) + ")");
             if (f == null || p == null) return;
-            Check(p.Fact == f && p.Sentence == f.Text && p.Kind == "app" && p.Severity == FactSeverity.Problem, "the problem carries the fact, its sentence, kind and severity");
+            Check(p.Fact == f && p.Sentence == "Contoso VPN 5.1 failed to install." && p.Kind == "app" && p.Severity == FactSeverity.Problem, "the problem carries the fact, its sentence, kind and severity");
             Check(p.Status == ProblemStatus.Failed, "a failed app is Failed (" + p.Status + ")");
             Check(p.Id.StartsWith("app|", StringComparison.Ordinal) && s.Find(p.Id) == p && s.Find("nope") == null, "the id is stable and Find returns the problem");
-            Check(p.KeyEntry == f.Entry && p.Evidence.Count == 1 && p.Evidence[0] == f.Entry, "the evidence and key entry are the fact's entry");
-            Check(s.Problems.Count == s.Facts.Count && s.Good == null, "one problem per fact");
+            Check(p.KeyEntry == f.Entry && p.Evidence.Contains(f.Entry), "the evidence holds the fact's entry, which is also the key entry");
+            Check(s.Problems.Count == s.Facts.Count && s.Good == null, "one problem for the one failed app");
 
             Story none = StoryOf(StoryStore(Enf("10:00:00", "Nothing to see", "i")), null);
             Check(none.Top == null && none.Problems.Count == 0, "no facts, no top problem");
