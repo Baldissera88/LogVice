@@ -540,6 +540,7 @@ namespace LogVice
                 split.SplitterDistance = Math.Max(Dpi.S(160), (int)(split.Height * 0.66));
             }
             catch (Exception) { }
+            split.SplitterMoved += delegate { if (!fitting) splitUser = true; };
             FitDetail();
             SyncDiagnosis();
             lastDir = Settings.Get("LastFolder");
@@ -1016,6 +1017,9 @@ namespace LogVice
             foreach (LogSource src in s.Sources.ToArray()) src.Dispose();
         }
 
+        // The installer log of a made-up case is part of the made-up case.
+        bool keepDemo;
+
         void OpenFiles(string[] paths, bool merge, bool keep)
         {
             bool wasCompare = cmp != null;
@@ -1024,7 +1028,8 @@ namespace LogVice
             landing = null;
             string recentSession = keep ? null : sessionRecent;
             sessionRecent = null;
-            if (!keep) demoMode = demoNext && !merge;
+            if (!keep) demoMode = (demoNext && !merge) || (merge && keepDemo);
+            keepDemo = false;
             demoNext = false;
             List<string> found = new List<string>();
             foreach (string p in paths)

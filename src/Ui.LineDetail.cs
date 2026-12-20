@@ -197,7 +197,7 @@ namespace LogVice
             rMore = Rectangle.Empty;
             bool fold = Folded && Foldable(Width);
             int x = Dpi.S(14), y = Dpi.S(8), w = W;
-            int limit = fold ? Height - Dpi.S(8) - Fonts.Small.Height - Dpi.S(10) : Height - Dpi.S(6);
+            int limit = fold ? Height - Dpi.S(8) - Fonts.Small.Height - Dpi.S(6) : Height - Dpi.S(6);
             g.SetClip(new Rectangle(0, 0, Width, fold ? limit : Height));
             foreach (ExplainPara p in paras)
             {
@@ -630,7 +630,7 @@ namespace LogVice
             if (explainHas) detail.Explain.Focus();
         }
 
-        bool explainHas;
+        bool explainHas, splitUser, fitting;
 
         // The detail pane fits the window. The lines keep their rows (eight, fewer in a low window). What does not fit goes in
         // this order: the explanation unfolds no more, it shows three lines, it is left out (Ctrl+E opens it in full anyway).
@@ -678,7 +678,14 @@ namespace LogVice
                 if (split.Panel1MinSize != p1) split.Panel1MinSize = p1;
                 int want = total - p2 - gap;
                 bool stale = split.Panel2.Top + split.Panel2.Height > split.Height;
-                if ((split.Panel2.Height < p2 || stale) && want >= p1) split.SplitterDistance = want;
+                // Smaller than it needs: grow it. Much bigger than it needs, and nobody moved the bar: give the room to the lines.
+                bool roomy = !splitUser && split.Panel2.Height > p2 + Dpi.S(24);
+                if ((split.Panel2.Height < p2 || stale || roomy) && want >= p1)
+                {
+                    fitting = true;
+                    try { split.SplitterDistance = want; }
+                    finally { fitting = false; }
+                }
             }
             catch (Exception) { }
             detail.PerformLayout();

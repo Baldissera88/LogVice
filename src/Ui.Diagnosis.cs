@@ -161,7 +161,9 @@ namespace LogVice
             else if (selProblem != null && selProblem.Status != ProblemStatus.Good && story.Verdict != StoryVerdict.Healthy)
             {
                 card.SetProblem(selProblem, selProblem == story.Top ? Math.Max(0, ProblemCount() - 1) : 0, ExtraActionFor(selProblem));
-                card.SetFolded(CardRules.Folded(Settings.Get("DiagFolded"), true));
+                // In a very low window the card is a line, so that the lines keep their room, unless the person opened it.
+                bool tight = logsHost != null && logsHost.Height < Dpi.S(500) && Settings.Get("DiagFolded") != "0";
+                card.SetFolded(tight || CardRules.Folded(Settings.Get("DiagFolded"), true));
             }
             else
             {
@@ -409,6 +411,8 @@ namespace LogVice
             selProblem = keep;
             selProblemId = keep != null ? keep.Id : null;
             SyncDiagnosis();
+            // The explanation under the line says how the line belongs to the problem: it follows the new story.
+            if (viewKind == ViewKind.Logs && detailEntry >= 0 && CurPos() >= 0) ShowDetails();
             if (keep != null && ProblemTab) ComputeRows(keep);
             if (firstChoice && keep != null && ProblemTab && engine)
             {
@@ -542,6 +546,7 @@ namespace LogVice
             if (p == null || p.Log == null || p.Log.Path.Length == 0) return;
             string path = p.Log.Path;
             wantProblemId = p.Id;
+            keepDemo = demoMode;
             int line = p.Cause != null ? p.Cause.LogLine : 0;
             if (!File.Exists(path)) { Note("The log " + Path.GetFileName(path) + " is not there any more."); return; }
             OpenFiles(new string[] { path }, st.Sources.Count > 0 && !loading, false);
