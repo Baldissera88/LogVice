@@ -61,10 +61,12 @@ namespace LogVice
             return list.ToArray();
         }
 
-        // What Look around and --demo open: the CMTrace logs and the JSON Lines log of the agent, merged by time.
+        // What Look around and --demo open: the CMTrace logs, the servicing log and the JSON Lines log of the agent, merged by time.
         public static string[] LookAround(string[] all)
         {
             List<string> list = new List<string>(CmPaths(all));
+            foreach (string p in all)
+                if (string.Equals(Path.GetFileName(p), CbsFile, StringComparison.OrdinalIgnoreCase)) list.Add(p);
             foreach (string p in all)
                 if (string.Equals(Path.GetFileName(p), JsonFile, StringComparison.OrdinalIgnoreCase)) list.Add(p);
             return list.ToArray();

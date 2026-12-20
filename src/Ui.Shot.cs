@@ -62,10 +62,27 @@ namespace LogVice
         readonly Queue<Action> shotQueue = new Queue<Action>();
 
         // Writes the demo logs and opens the ConfigMgr and Intune ones, merged by time.
+        // The made-up logs of the page: a task sequence or a healthy PC for two pages, else the demo set.
+        string[] ShotDemoPaths()
+        {
+            string page = Program.Options.Shot != null ? Program.Options.Page : null;
+            if (page == "problem-ts")
+            {
+                string f = Path.Combine(Path.GetTempPath(), "LogVice-demo-ts");
+                return new string[] { Demo.WriteTs(f) };
+            }
+            if (page == "main-healthy")
+            {
+                string f = Path.Combine(Path.GetTempPath(), "LogVice-demo-ok");
+                return Demo.Healthy(f, DateTime.Today);
+            }
+            return Demo.LookAround(Demo.Write());
+        }
+
         void OpenDemo()
         {
             string[] paths;
-            try { paths = Demo.LookAround(Demo.Write()); }
+            try { paths = ShotDemoPaths(); }
             catch (Exception ex)
             {
                 landing = null;
@@ -97,7 +114,7 @@ namespace LogVice
         void ShotTick()
         {
             shotWaited += shotTimer.Interval;
-            bool busy = loading || filtering || loadTok != null || fdBusy > 0 || storyBusy;
+            bool busy = loading || filtering || loadTok != null || fdBusy > 0 || storyBusy || shotRelatedBusy;
             if (!shotReady)
             {
                 if (busy && shotWaited < 90000) return;

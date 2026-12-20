@@ -39,7 +39,9 @@ namespace LogVice
             if (x == null) return l;
             if (x.Belongs.Length > 0) l.Add(new ExplainPara("p", x.Belongs));
             else if (x.Origin.Length > 0) l.Add(new ExplainPara("p", x.Origin));
-            foreach (string m in x.Means) l.Add(new ExplainPara("p", m));
+            // The heading already says the cause of the problem.
+            string said = tie != null && tie.Cause != null && tie.Cause.Entry == entry ? tie.Cause.Text : "";
+            foreach (string m in x.Means) if (m != said) l.Add(new ExplainPara("p", m));
             if (x.Codes.Count > 0)
             {
                 l.Add(new ExplainPara("l", x.Codes.Count == 1 ? "Code" : "Codes"));

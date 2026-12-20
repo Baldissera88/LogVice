@@ -363,11 +363,13 @@ namespace LogVice
         // The stage after the engine. A newer engine run, or other logs, make its answer stale.
         void StoryRelated(Story s, int gen)
         {
+            shotRelatedBusy = false;
             if (s == Story.None || s.Problems.Count == 0) return;
             if (RelatedPolicyOff || (!RelatedSetting && !relatedOnce)) return;
             bool force = relatedOnce;
             relatedOnce = false;
             int rg = ++relatedGen;
+            shotRelatedBusy = true;
             Store store = st;
             Task.Factory.StartNew(delegate
             {
@@ -376,6 +378,7 @@ namespace LogVice
                 catch (Exception) { }
                 SafeInvoke(delegate
                 {
+                    if (rg == relatedGen) shotRelatedBusy = false;
                     if (rg != relatedGen || gen != storyGen || r == null || ReferenceEquals(r, s)) return;
                     int found = RelatedFoundCount(s, r);
                     for (int i = 0; i < found; i++) Telemetry.Count("related_found");
@@ -386,36 +389,17 @@ namespace LogVice
         }
 
         // A story is there: the list is made again and the chosen problem stays chosen, by its id.
-        // For the picture "main-healthy": the verdict is replaced by a healthy one over the same logs.
-        bool shotHealthy;
-
-        void MakeHealthyForShot()
-        {
-            Story h = new Story();
-            h.Verdict = StoryVerdict.Healthy;
-            h.Logs = story.Logs;
-            h.Entries = story.Entries;
-            h.From = story.From;
-            h.To = story.To;
-            h.MultiDay = story.MultiDay;
-            h.Version = story.Version + 1;
-            Problem good = new Problem();
-            good.Id = "good";
-            good.Kind = "good";
-            good.Status = ProblemStatus.Good;
-            good.Severity = FactSeverity.Good;
-            good.Title = "14 apps installed \u00B7 3 Windows updates installed \u00B7 2 policies applied";
-            good.Sub = "nothing failed";
-            good.Sentence = good.Title;
-            h.Good = good;
-            story = h;
-        }
-
         void ApplyStory(bool engine)
         {
-            if (shotHealthy && engine && story != Story.None && story.Verdict != StoryVerdict.Unknown) { shotHealthy = false; MakeHealthyForShot(); }
             Problem keep = null;
-            if (selProblemId != null) keep = story.Find(selProblemId) ?? (story.Good != null && story.Good.Id == selProblemId ? story.Good : null);
+            if (engine && wantProblemId != null)
+            {
+                // The installer log was opened for this problem: it stays the chosen one.
+                keep = story.Find(wantProblemId);
+                wantProblemId = null;
+                if (keep != null) { selProblem = keep; selProblemId = keep.Id; }
+            }
+            if (keep == null && selProblemId != null) keep = story.Find(selProblemId) ?? (story.Good != null && story.Good.Id == selProblemId ? story.Good : null);
             bool firstChoice = selProblemId == null;
             if (keep == null && DiagnosisOn && story.Verdict != StoryVerdict.Unknown)
             {
@@ -437,6 +421,7 @@ namespace LogVice
         }
 
         Action afterRows;
+        string wantProblemId;
 
         void StorySettingChanged()
         {
@@ -556,6 +541,7 @@ namespace LogVice
         {
             if (p == null || p.Log == null || p.Log.Path.Length == 0) return;
             string path = p.Log.Path;
+            wantProblemId = p.Id;
             int line = p.Cause != null ? p.Cause.LogLine : 0;
             if (!File.Exists(path)) { Note("The log " + Path.GetFileName(path) + " is not there any more."); return; }
             OpenFiles(new string[] { path }, st.Sources.Count > 0 && !loading, false);
@@ -856,21 +842,32 @@ namespace LogVice
         // ---------- screenshots ----------
 
         // The pages of the new window for --page: returns true when the page is one of them.
-        bool ShotDiagnosis(string page)
+        // The problem whose title starts with the text, or the first one of the kind.
+        Problem ShotProblem(string title, string kind)
         {
-            switch (page)
-            {
-                case "main": case "main-healthy": case "narrow": case "lines-only": case "timeline": case "problem-list": return ShotMain(page);
-                case "card-folded":
-                    card.SetFolded(true);
-                    FitCard();
-                    return true;
-            }
-            return false;
+            foreach (Problem p in story.Problems)
+                if ((title != null && p.Title.StartsWith(title, StringComparison.OrdinalIgnoreCase)) || (title == null && p.Kind == kind)) return p;
+            return null;
         }
 
-        bool ShotMain(string page)
+        bool shotRelatedBusy;
+
+        bool ShotDiagnosis(string page)
         {
+            string pick = null, kind = null;
+            switch (page)
+            {
+                case "main": case "main-narrow": case "narrow": case "lines-only": case "main-folded": case "card-folded": pick = "Contoso Timesheet"; break;
+                case "line-explained": pick = "Contoso Timesheet"; break;
+                case "problem-download": pick = "Woodgrove VPN"; break;
+                case "problem-detect": pick = "Northwind Notes"; break;
+                case "problem-wu": kind = "update"; break;
+                case "problem-unknown": kind = "script"; break;
+                case "problem-ts": kind = "ts"; break;
+                case "main-healthy": case "timeline": case "problem-list": break;
+                default: return false;
+            }
+            string pk = pick, kd = kind;
             if (page == "timeline")
             {
                 if (!timelineOn) SetTimeline(true);
@@ -879,21 +876,14 @@ namespace LogVice
                 SyncTabs();
                 RebuildView(false);
             }
-            if (page == "main-healthy")
-            {
-                if (story != Story.None && story.Verdict != StoryVerdict.Unknown && !storyBusy)
+            if (pk != null || kd != null)
+                shotQueue.Enqueue(delegate
                 {
-                    MakeHealthyForShot();
-                    selProblem = null;
-                    selProblemId = null;
-                    fs.Tab = TabAll;
-                    fs.ProblemRows = null;
-                    afterRows = null;
-                    ApplyStory(false);
-                    RebuildView(false);
-                }
-                else shotHealthy = true;
-            }
+                    Problem p = ShotProblem(pk, kd);
+                    if (p != null) ChooseProblem(p, true, true);
+                    if (page == "main-folded" || page == "card-folded") { card.SetFolded(true); FitCard(); }
+                    if (page == "line-explained" && p != null) GoToCause(p);
+                });
             return true;
         }
     }
