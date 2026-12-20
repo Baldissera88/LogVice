@@ -89,6 +89,32 @@ namespace LogVice
         }
     }
 
+    // The policy value that touches what LogVice reads. Under HKLM\SOFTWARE\Policies\LogVice.
+    public static class ReadingPolicy
+    {
+        public const string DisableRelatedValue = "DisableRelatedLogs";
+
+        // The DWORD DisableRelatedLogs = 1.
+        public static bool RelatedLogsDisabled(IRegSource reg)
+        {
+            if (reg == null) return false;
+            try
+            {
+                string v = reg.Value(UpdateGate.PolicyKey, DisableRelatedValue);
+                return v != null && v.Trim() == "1";
+            }
+            catch (Exception) { return false; }
+        }
+
+        // The search for related logs may run: the setting is on and no policy turns it off.
+        public static bool RelatedLogsAllowed(IRegSource reg, ISettingStore s)
+        {
+            if (RelatedLogsDisabled(reg)) return false;
+            string v = s != null ? s.Get("RelatedLogs") : null;
+            return v == null || !(v.Trim() == "0" || string.Equals(v.Trim(), "false", StringComparison.OrdinalIgnoreCase));
+        }
+    }
+
     // The subjects of the Settings window and every setting on them, in the order they are shown.
     public static class SettingsCatalog
     {
@@ -145,6 +171,8 @@ namespace LogVice
 
             D("story", List, "Show What happened above the log list", "A short summary of what the open logs say: which apps installed or failed, which step of a task sequence failed, which updates failed and which errors repeat.",
                 "LogVice works it out on this PC from its own rules and tables. Nothing is sent anywhere and the logs are not changed. Select a line of the summary to go to the row, or fold the panel with its arrow.", "what happened summary story headline facts panel explain", "StoryOn", "1"),
+            D("relatedlogs", List, "Look for related logs", "When an install failed, look on this PC for the installer's own log, such as an MSI log, to name the cause in What happened.",
+                "Only this PC is searched: the folders of the logs you opened and, when those are this PC's live logs, the usual log folders. Files are only read and nothing is sent anywhere. A network share is never searched. Administrators can turn it off for everyone with the DWORD DisableRelatedLogs = 1 under HKLM\\SOFTWARE\\Policies\\LogVice.", "msi installer log verbose cause related search folders policy", "RelatedLogs", "1"),
 
             // Reading
             D("automerge", Reading, "Auto-merge spanned logs", "When you open a log, also open the other parts it was split into and merge them by time.",

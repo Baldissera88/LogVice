@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<policyDefinitions xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" revision="1.1" schemaVersion="1.0" xmlns="http://schemas.microsoft.com/GroupPolicy/2006/07/PolicyDefinitions">
+<policyDefinitions xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" revision="1.2" schemaVersion="1.0" xmlns="http://schemas.microsoft.com/GroupPolicy/2006/07/PolicyDefinitions">
   <policyNamespaces>
     <target prefix="logvice" namespace="Baldissera88.Policies.LogVice" />
     <using prefix="windows" namespace="Microsoft.Policies.Windows" />
@@ -11,6 +11,7 @@
       <definition name="SUPPORTED_LogVice_2_1" displayName="$(string.SUPPORTED_LogVice_2_1)" />
       <definition name="SUPPORTED_LogVice_2_2" displayName="$(string.SUPPORTED_LogVice_2_2)" />
       <definition name="SUPPORTED_LogVice_3_0" displayName="$(string.SUPPORTED_LogVice_3_0)" />
+      <definition name="SUPPORTED_LogVice_3_4" displayName="$(string.SUPPORTED_LogVice_3_4)" />
     </definitions>
   </supportedOn>
   <categories>
@@ -71,6 +72,16 @@
           </item>
         </enum>
       </elements>
+    </policy>
+    <policy name="DisableRelatedLogs" class="Machine" displayName="$(string.DisableRelatedLogs)" explainText="$(string.DisableRelatedLogs_Help)" key="Software\Policies\LogVice" valueName="DisableRelatedLogs">
+      <parentCategory ref="LogVice" />
+      <supportedOn ref="SUPPORTED_LogVice_3_4" />
+      <enabledValue>
+        <decimal value="1" />
+      </enabledValue>
+      <disabledValue>
+        <decimal value="0" />
+      </disabledValue>
     </policy>
   </policies>
 </policyDefinitions>

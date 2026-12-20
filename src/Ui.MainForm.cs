@@ -1313,7 +1313,8 @@ namespace LogVice
             landing = null;
             string recentSession = keep ? null : sessionRecent;
             sessionRecent = null;
-            if (!keep) demoMode = demoNext && !merge;
+            if (!keep) demoMode = (demoNext && !merge) || (merge && keepDemo);
+            keepDemo = false;
             demoNext = false;
             List<string> found = new List<string>();
             foreach (string p in paths)

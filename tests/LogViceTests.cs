@@ -130,6 +130,10 @@ namespace LogVice.Tests
             FindingsNoFalseAlarms();
             FindingsTextSearch();
             StoryTests();
+            ProblemTests();
+            DiagnosisTests();
+            RelatedLogsTests();
+            ReviewDiagTests();
             BrowserListenerRules();
             IntuneIdScanMatchesPattern();
             ViewSkippedNamedOnce();
@@ -658,11 +662,11 @@ namespace LogVice.Tests
                 {
                     string m = st.Msg[i];
                     if (m.Contains("Unmatched exit code (1603)")) found1603 = true;
-                    if (m.Contains("0x87D00324")) found324 = true;
+                    if (m.Contains("0x87D1041C")) found324 = true;
                     if (m.Contains("will be retried")) retry = true;
                     if (m.Contains("CONTOSO-LT0417")) device = true;
                 }
-                Check(found1603 && found324 && retry && device, "the demo story has an MSI 1603, a 0x87D00324, a download retry and the made-up device");
+                Check(found1603 && found324 && retry && device, "the demo story has an MSI 1603, a 0x87D1041C, a download retry and the made-up device");
 
                 string again = File.ReadAllText(cm[0]);
                 Demo.Write(dir, day);

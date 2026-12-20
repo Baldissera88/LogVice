@@ -737,6 +737,13 @@ namespace LogVice
             l.Add(Bind("linenumbers", new SettingRow(Glyph.Rows, "Show line numbers", null, Toggle("LineNumbers", true, null))));
             l.Add(Bind("timeline", new SettingRow(Glyph.Rows, "Show the error timeline", null, Toggle("ShowTimeline", true, null))));
             l.Add(Bind("story", new SettingRow(Glyph.Info, "Show What happened above the log list", null, Toggle("StoryOn", true, null))));
+            if (ReadingPolicy.RelatedLogsDisabled(new LiveRegistry()))
+            {
+                SettingRow rel = new SettingRow(Glyph.Search, "Look for related logs", "Your organization has turned this off.", null);
+                rel.Value = "Off";
+                l.Add(Bind("relatedlogs", rel));
+            }
+            else l.Add(Bind("relatedlogs", new SettingRow(Glyph.Search, "Look for related logs", null, Toggle("RelatedLogs", true, null))));
         }
 
         void BuildReading(List<Control> l)

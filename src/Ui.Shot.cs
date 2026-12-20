@@ -10,7 +10,7 @@ namespace LogVice
     // --demo and --shot: open the made-up logs, and draw the window into a PNG for the documents.
     public sealed partial class MainForm
     {
-        bool demoNext, demoMode;
+        bool demoNext, demoMode, keepDemo;
         Timer shotTimer;
         bool shotReady;
         Form shotPage;

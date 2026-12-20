@@ -5,6 +5,7 @@ namespace LogVice
     using System.Drawing;
     using System.Drawing.Drawing2D;
     using System.Globalization;
+    using System.IO;
     using System.Text;
     using System.Threading.Tasks;
     using System.Windows.Forms;
@@ -23,22 +24,51 @@ namespace LogVice
         }
     }
 
-    // "What happened": the panel above the log list. One line with the verdict and the headline, and the facts under it.
+    // One row of the panel: a problem (or a fact when there are no problems) and what is drawn under it.
+    sealed class PanelRow
+    {
+        public FactSeverity Severity;
+        public long Time = Store.NoTime;
+        public string Text = "";
+        public StoryFact Fact;
+        public Problem Problem;
+        // Only the first problems get the cause, the rule and what to check.
+        public bool Detail;
+        // The lines under the text: kind 0 plain, 1 cause, 2 fallback, 3 a thing to check, 4 the heading "What to check".
+        public readonly List<string[]> Sub = new List<string[]>();
+        public bool LinkLine, LinkLog;
+    }
+
+    // A piece of text or a link at a place in the panel. Hit: 0 none, 1 the line of the cause, 2 open the MSI log.
+    sealed class PanelItem
+    {
+        public Rectangle R;
+        public string Text = "";
+        public int Kind, Hit;
+    }
+
+    // "What happened": the panel above the log list. One line with the verdict and the headline, and the problems under it:
+    // for each its sentence, and for the first ones the most likely cause, what to check and a link to the line that says so.
     public sealed class StoryPanel : FluentControl
     {
         Story story = Story.None;
         bool busy = true, collapsed = true, kbHeader = true;
         int maxHeight = int.MaxValue / 2;
         int hotRow = -1, kb = -1;
+        PanelItem hotLink;
         int visibleFacts;
         int hiddenFacts;
         readonly FlatButton bCopy, bFindings;
+        readonly List<PanelRow> rows = new List<PanelRow>();
         readonly List<int> rowTop = new List<int>();
         readonly List<int> rowH = new List<int>();
+        readonly List<List<PanelItem>> rowItems = new List<List<PanelItem>>();
         int moreTop, moreH;
         int tipRow = -2;
+        PanelItem tipLink;
         public ToolTip Tips;
         public event Action<StoryFact> FactClicked;
+        public event Action<Problem> ProblemClicked, CauseClicked, LogClicked;
         public event EventHandler CopyClicked, FindingsClicked, ToggleClicked;
 
         public StoryPanel()
@@ -101,8 +131,70 @@ namespace LogVice
             story = s ?? Story.None;
             busy = reading;
             tipRow = -2;
+            hotLink = null;
+            MakeRows();
             AccessibleDescription = reading ? "Reading" : story.Headline;
             Relayout();
+        }
+
+        // The rows follow the problems; a story without problems shows its facts as before.
+        void MakeRows()
+        {
+            rows.Clear();
+            if (story.Problems.Count > 0 || story.Good != null)
+            {
+                int detail = 0;
+                foreach (Problem p in story.Problems)
+                {
+                    PanelRow r = new PanelRow();
+                    r.Severity = p.Severity;
+                    r.Time = p.Last;
+                    r.Text = p.Sentence.Length > 0 ? p.Sentence : p.Title;
+                    r.Problem = p;
+                    r.Fact = p.Fact;
+                    if (p.Status != ProblemStatus.Note && detail < 2) { detail++; r.Detail = true; FillSub(r, p); }
+                    rows.Add(r);
+                }
+                if (story.Good != null)
+                {
+                    PanelRow r = new PanelRow();
+                    r.Severity = FactSeverity.Good;
+                    r.Time = story.Good.Last;
+                    r.Text = story.Good.Sentence.Length > 0 ? story.Good.Sentence : story.Good.Title;
+                    r.Problem = story.Good;
+                    r.Fact = story.Good.Fact;
+                    rows.Add(r);
+                }
+                return;
+            }
+            foreach (StoryFact f in story.Facts)
+            {
+                PanelRow r = new PanelRow();
+                r.Severity = f.Severity;
+                r.Time = f.Time;
+                r.Text = f.Text;
+                r.Fact = f;
+                rows.Add(r);
+            }
+        }
+
+        static void FillSub(PanelRow r, Problem p)
+        {
+            if (p.Cause != null && p.Cause.Text.Length > 0)
+            {
+                r.Sub.Add(new string[] { "1", (p.Cause.Certain ? "Most likely cause: " : "Where it failed: ") + p.Cause.Text });
+                bool inOpenLog = p.Cause.Entry >= 0 || (p.Log != null && p.Log.Open && !string.IsNullOrEmpty(p.Cause.LogPath));
+                r.LinkLine = inOpenLog;
+            }
+            else if (p.Fallback.Length > 0) r.Sub.Add(new string[] { "2", p.Fallback });
+            if (p.Also.Length > 0) r.Sub.Add(new string[] { "0", p.Also });
+            if (p.Rule.Length > 0) r.Sub.Add(new string[] { "0", p.Rule });
+            if (p.Checks.Count > 0)
+            {
+                r.Sub.Add(new string[] { "4", "What to check" });
+                for (int i = 0; i < p.Checks.Count && i < 3; i++) r.Sub.Add(new string[] { "3", "\u2022 " + p.Checks[i] });
+            }
+            r.LinkLog = p.Log != null && p.Log.Path.Length > 0 && !p.Log.Open;
         }
 
         public void SetCollapsed(bool c)
@@ -135,15 +227,57 @@ namespace LogVice
 
         bool Expanded
         {
-            get { return !collapsed && !busy && story.Facts.Count > 0; }
+            get { return !collapsed && !busy && rows.Count > 0; }
         }
 
-        int RowHeightOf(StoryFact f)
+        // Works out the height of a row at a level of detail (0 nothing under the text, 1 the cause and the links, 2 also what
+        // to check) and the pieces under the text. The pieces are placed from the top of the row.
+        int RowHeight(PanelRow r, int level, int top, List<PanelItem> items)
         {
             int one = Fonts.Ui.Height;
-            int h = Draw.WrapHeight(f.Text, Fonts.Ui, TextWidth);
+            int h = Draw.WrapHeight(r.Text, Fonts.Ui, TextWidth);
             int lines = Math.Max(1, Math.Min(2, (h + one / 2) / Math.Max(1, one)));
-            return lines * one + Dpi.S(10);
+            int y = top + Dpi.S(5) + lines * one;
+            if (level > 0 && r.Detail)
+            {
+                int sm = Fonts.Small.Height;
+                int w = TextWidth;
+                foreach (string[] l in r.Sub)
+                {
+                    int kind = int.Parse(l[0], CultureInfo.InvariantCulture);
+                    if (level < 2 && (kind == 3 || kind == 4)) continue;
+                    Font f = kind == 4 ? Fonts.SmallSemibold : Fonts.Small;
+                    int hh = Draw.WrapHeight(l[1], f, w);
+                    int n = Math.Max(1, Math.Min(2, (hh + sm / 2) / Math.Max(1, sm)));
+                    PanelItem it = new PanelItem();
+                    it.Kind = kind;
+                    it.Text = l[1];
+                    it.Hit = kind == 1 ? 1 : 0;
+                    it.R = new Rectangle(TextLeft, y + Dpi.S(2), w, n * sm);
+                    items.Add(it);
+                    y += n * sm + Dpi.S(1);
+                }
+                if (r.LinkLine || r.LinkLog)
+                {
+                    int x = TextLeft;
+                    if (r.LinkLine) x = AddLink(items, "Go to the line", 1, x, y + Dpi.S(3), sm);
+                    if (r.LinkLog) x = AddLink(items, "Open the MSI log", 2, x, y + Dpi.S(3), sm);
+                    y += sm + Dpi.S(4);
+                }
+            }
+            return y + Dpi.S(5) - top;
+        }
+
+        static int AddLink(List<PanelItem> items, string text, int hit, int x, int y, int sm)
+        {
+            PanelItem it = new PanelItem();
+            it.Kind = 5;
+            it.Hit = hit;
+            it.Text = text;
+            int w = Draw.Measure(text, Fonts.Small).Width + Dpi.S(4);
+            it.R = new Rectangle(x, y, w, sm);
+            items.Add(it);
+            return x + w + Dpi.S(14);
         }
 
         // Works out which rows fit and sets the height. Safe to call as often as needed.
@@ -151,28 +285,39 @@ namespace LogVice
         {
             rowTop.Clear();
             rowH.Clear();
+            rowItems.Clear();
             visibleFacts = 0;
             hiddenFacts = 0;
             moreTop = moreH = 0;
+            hotLink = null;
             int want = Collapsed;
             if (Expanded && Width > 40)
             {
                 int y = HeaderHeight + Dpi.S(2);
                 int room = Math.Max(Collapsed, maxHeight) - Gap - Dpi.S(8);
                 int moreRow = Fonts.Ui.Height + Dpi.S(10);
-                for (int k = 0; k < story.Facts.Count; k++)
+                for (int k = 0; k < rows.Count; k++)
                 {
-                    int h = RowHeightOf(story.Facts[k]);
-                    int left = story.Facts.Count - k - 1 + story.More;
-                    // Keep room for the "and N more" line when something is left over.
-                    int need = y + h + (left > 0 ? moreRow : 0);
-                    if (need > room && k > 0) break;
-                    rowTop.Add(y);
-                    rowH.Add(h);
-                    y += h;
-                    visibleFacts++;
+                    PanelRow r = rows[k];
+                    int left = rows.Count - k - 1 + story.More;
+                    bool placed = false;
+                    for (int level = r.Detail ? 2 : 0; level >= 0; level--)
+                    {
+                        List<PanelItem> items = new List<PanelItem>();
+                        int h = RowHeight(r, level, y, items);
+                        int need = y + h + (left > 0 ? moreRow : 0);
+                        if (need > room && !(k == 0 && level == 0)) continue;
+                        rowTop.Add(y);
+                        rowH.Add(h);
+                        rowItems.Add(items);
+                        y += h;
+                        visibleFacts++;
+                        placed = true;
+                        break;
+                    }
+                    if (!placed) break;
                 }
-                hiddenFacts = story.Facts.Count - visibleFacts + story.More;
+                hiddenFacts = rows.Count - visibleFacts + story.More;
                 if (hiddenFacts > 0) { moreTop = y; moreH = moreRow; y += moreRow; }
                 want = y + Dpi.S(8) + Gap;
             }
@@ -185,7 +330,7 @@ namespace LogVice
         void PlaceButtons()
         {
             bool room = Width >= Dpi.S(430);
-            bCopy.Visible = room && !busy && story.Facts.Count > 0;
+            bCopy.Visible = room && !busy && (story.Facts.Count > 0 || story.Problems.Count > 0);
             bFindings.Visible = room && !busy && story != Story.None;
             int y = (HeaderHeight - bCopy.Height) / 2;
             int x = Width - Dpi.S(12);
@@ -233,7 +378,7 @@ namespace LogVice
             using (Pen p = new Pen(Theme.Mix(theme.Card, tint, 0.25f))) g.DrawLine(p, Dpi.S(12), HeaderHeight - Dpi.S(2), Width - Dpi.S(13), HeaderHeight - Dpi.S(2));
             for (int k = 0; k < visibleFacts; k++)
             {
-                StoryFact f = story.Facts[k];
+                PanelRow f = rows[k];
                 Rectangle r = new Rectangle(Dpi.S(6), rowTop[k], Width - Dpi.S(13), rowH[k]);
                 bool isHot = hotRow == k;
                 bool isKb = kb == k && Focused;
@@ -243,8 +388,23 @@ namespace LogVice
                 Draw.Fill(g, new RectangleF(Dpi.S(37), r.Y + Dpi.S(5) + (Fonts.Ui.Height - dd) / 2f, dd, dd), dd / 2f, StoryLook.Tint(theme, f.Severity));
                 string tm = f.Time == Store.NoTime ? "" : story.Time(f.Time);
                 Draw.Text(g, tm, Fonts.Small, new Rectangle(Dpi.S(54), r.Y + Dpi.S(5), Dpi.S(70), Fonts.Ui.Height), theme.Text3, Draw.Line);
-                Rectangle tr = new Rectangle(TextLeft, r.Y + Dpi.S(5), TextWidth, r.Height - Dpi.S(8));
+                int one = Fonts.Ui.Height;
+                int lines = Math.Max(1, Math.Min(2, (Draw.WrapHeight(f.Text, Fonts.Ui, TextWidth) + one / 2) / Math.Max(1, one)));
+                Rectangle tr = new Rectangle(TextLeft, r.Y + Dpi.S(5), TextWidth, lines * one + Dpi.S(2));
                 Draw.Text(g, f.Text, Fonts.Ui, tr, theme.Text, Draw.Wrap | TextFormatFlags.EndEllipsis);
+                foreach (PanelItem it in rowItems[k])
+                {
+                    if (it.Kind == 5)
+                    {
+                        Draw.Text(g, it.Text, Fonts.Small, it.R, theme.Accent, Draw.Line);
+                        if (ReferenceEquals(it, hotLink)) using (Pen p = new Pen(theme.Accent)) g.DrawLine(p, it.R.X, it.R.Bottom - 1, it.R.X + it.R.Width - Dpi.S(4), it.R.Bottom - 1);
+                        continue;
+                    }
+                    Font font = it.Kind == 4 ? Fonts.SmallSemibold : Fonts.Small;
+                    Color c = it.Kind == 1 ? theme.Text : it.Kind == 2 || it.Kind == 4 ? theme.Text3 : theme.Text2;
+                    Draw.Text(g, it.Text, font, it.R, c, Draw.Wrap | TextFormatFlags.EndEllipsis);
+                    if (it.Kind == 1 && ReferenceEquals(it, hotLink)) using (Pen p = new Pen(theme.Accent)) g.DrawLine(p, it.R.X, it.R.Bottom - 1, it.R.Right - 1, it.R.Bottom - 1);
+                }
             }
             if (hiddenFacts > 0)
             {
@@ -270,7 +430,7 @@ namespace LogVice
 
         // ---------- mouse and keys ----------
 
-        // -1 nothing, -2 the header, -3 the "more" line, or the number of a fact.
+        // -1 nothing, -2 the header, -3 the "more" line, or the number of a row.
         int HitTest(Point p)
         {
             if (p.Y < HeaderHeight) return -2;
@@ -280,22 +440,33 @@ namespace LogVice
             return -1;
         }
 
+        // The cause or a link under the point, or null.
+        PanelItem LinkAt(Point p, int row)
+        {
+            if (row < 0 || row >= visibleFacts) return null;
+            foreach (PanelItem it in rowItems[row]) if (it.Hit > 0 && it.R.Contains(p)) return it;
+            return null;
+        }
+
         protected override void OnMouseMove(MouseEventArgs e)
         {
             base.OnMouseMove(e);
             int h = HitTest(e.Location);
             int newHot = h >= 0 || h == -3 ? h : -1;
-            if (newHot != hotRow) { hotRow = newHot; Invalidate(); }
+            PanelItem link = LinkAt(e.Location, h);
+            if (newHot != hotRow || !ReferenceEquals(link, hotLink)) { hotRow = newHot; hotLink = link; Invalidate(); }
             Cursor = h == -1 ? Cursors.Default : Cursors.Hand;
-            if (Tips != null && h != tipRow)
+            if (Tips != null && (h != tipRow || !ReferenceEquals(link, tipLink)))
             {
                 tipRow = h;
+                tipLink = link;
                 string tip = "";
-                if (h == -2) tip = Expanded ? "Fold this panel" : "Show the facts";
+                if (link != null) tip = link.Hit == 2 ? "Open the installer's own log, merged in and read-only" : "Go to the line that says it";
+                else if (h == -2) tip = Expanded ? "Fold this panel" : "Show the problems";
                 else if (h >= 0)
                 {
-                    StoryFact f = story.Facts[h];
-                    tip = f.Text + (f.Why.Length > 0 ? "\r\nCheck: " + f.Why : "") + "\r\nSelect it to go to the line.";
+                    PanelRow f = rows[h];
+                    tip = f.Text + (f.Fact != null && f.Fact.Why.Length > 0 ? "\r\nCheck: " + f.Fact.Why : "") + "\r\nSelect it to go to the line.";
                 }
                 else if (h == -3) tip = "Open Findings to see the rest";
                 Tips.SetToolTip(this, tip);
@@ -305,8 +476,9 @@ namespace LogVice
         protected override void OnMouseLeave(EventArgs e)
         {
             base.OnMouseLeave(e);
-            if (hotRow != -1) { hotRow = -1; Invalidate(); }
+            if (hotRow != -1 || hotLink != null) { hotRow = -1; hotLink = null; Invalidate(); }
             tipRow = -2;
+            tipLink = null;
         }
 
         protected override void OnMouseClick(MouseEventArgs e)
@@ -314,14 +486,29 @@ namespace LogVice
             base.OnMouseClick(e);
             if (e.Button != MouseButtons.Left) return;
             Focus();
-            Activate(HitTest(e.Location));
+            int h = HitTest(e.Location);
+            PanelItem link = LinkAt(e.Location, h);
+            if (link != null) { ActivateLink(rows[h], link.Hit); return; }
+            Activate(h);
+        }
+
+        void ActivateLink(PanelRow r, int hit)
+        {
+            if (r.Problem == null) return;
+            if (hit == 2) { if (LogClicked != null) LogClicked(r.Problem); }
+            else if (CauseClicked != null) CauseClicked(r.Problem);
         }
 
         void Activate(int h)
         {
             if (h == -2) { if (ToggleClicked != null) ToggleClicked(this, EventArgs.Empty); }
             else if (h == -3) { if (FindingsClicked != null) FindingsClicked(this, EventArgs.Empty); }
-            else if (h >= 0 && h < visibleFacts && FactClicked != null) FactClicked(story.Facts[h]);
+            else if (h >= 0 && h < visibleFacts)
+            {
+                PanelRow r = rows[h];
+                if (r.Problem != null && ProblemClicked != null) ProblemClicked(r.Problem);
+                else if (r.Fact != null && FactClicked != null) FactClicked(r.Fact);
+            }
         }
 
         protected override bool IsInputKey(Keys keyData)
@@ -352,6 +539,11 @@ namespace LogVice
                 e.Handled = true;
                 Activate(kbHeader ? -2 : kb);
             }
+            else if (e.KeyCode == Keys.O && Expanded && !kbHeader && kb >= 0 && kb < visibleFacts && rows[kb].LinkLog)
+            {
+                e.Handled = true;
+                ActivateLink(rows[kb], 2);
+            }
             base.OnKeyDown(e);
         }
 
@@ -371,6 +563,7 @@ namespace LogVice
             TabStop = false;
             SetStyle(ControlStyles.Selectable, false);
             blocks.Add(new string[] { "Where it comes from", x.Origin });
+            if (x.ProblemLine.Length > 0) blocks.Add(new string[] { "The problem", x.ProblemLine });
             if (x.Means.Count > 0) blocks.Add(new string[] { x.Specific ? "What it means" : "What LogVice knows", string.Join("\r\n", x.Means.ToArray()) });
             if (x.Codes.Count > 0) blocks.Add(new string[] { x.Codes.Count == 1 ? "Code" : "Codes", Bullets(x.Codes) });
             if (x.Names.Count > 0) blocks.Add(new string[] { "Names", Bullets(x.Names) });
@@ -477,7 +670,7 @@ namespace LogVice
     {
         StoryPanel stPanel;
         Story story = Story.None;
-        int storyGen;
+        int storyGen, relatedGen;
         bool storyBusy, storyWaitFindings, storyShownCounted;
         readonly Timer storyTimer = new Timer();
 
@@ -504,6 +697,9 @@ namespace LogVice
             storyTimer.Interval = 2000;
             storyTimer.Tick += delegate { storyTimer.Stop(); StoryRun(); };
             stPanel.FactClicked += delegate (StoryFact f) { StoryGo(f); };
+            stPanel.ProblemClicked += delegate (Problem p) { StoryGoProblem(p); };
+            stPanel.CauseClicked += delegate (Problem p) { GoToCause(p); };
+            stPanel.LogClicked += delegate (Problem p) { OpenRelatedLog(p); };
             stPanel.CopyClicked += delegate { CopyStory(); };
             stPanel.FindingsClicked += delegate { ShowFindingsBeside(); };
             stPanel.ToggleClicked += delegate
@@ -554,6 +750,7 @@ namespace LogVice
         void StoryBegin()
         {
             storyGen++;
+            relatedGen++;
             storyTimer.Stop();
             story = Story.None;
             storyShownCounted = false;
@@ -571,6 +768,7 @@ namespace LogVice
         void StoryClear()
         {
             storyGen++;
+            relatedGen++;
             storyTimer.Stop();
             story = Story.None;
             storyBusy = false;
@@ -591,6 +789,7 @@ namespace LogVice
         void StoryStop()
         {
             storyGen++;
+            relatedGen++;
             storyTimer.Stop();
             storyTimer.Dispose();
         }
@@ -617,7 +816,8 @@ namespace LogVice
             Store s = st;
             int n = st.Count;
             FindingsResult fr = FindingsOn && fdScan != null && fdScan.Store == st ? fdResult : FindingsResult.None;
-            storyBusy = story == Story.None;
+            bool first = story == Story.None;
+            storyBusy = first;
             if (storyBusy && stPanel != null) stPanel.SetStory(Story.None, true);
             Task.Factory.StartNew(delegate
             {
@@ -629,11 +829,78 @@ namespace LogVice
                 {
                     if (gen != storyGen) return;
                     storyBusy = false;
-                    if (r != null) story = r;
+                    if (r != null)
+                    {
+                        // Live: what the search for related logs found stays with the problems that did not change.
+                        if (!first) RelatedLogs.Carry(story, r);
+                        ApplyPins(r);
+                        story = r;
+                    }
                     else if (failed && story == Story.None) story = StoryEngine.Unreadable();
+                    ApplyStory();
+                    StoryRelated(story, gen);
+                });
+            });
+        }
+
+        // The related logs: the setting, and the policy DisableRelatedLogs.
+        static bool RelatedAllowed
+        {
+            get
+            {
+                try { return ReadingPolicy.RelatedLogsAllowed(new LiveRegistry(), new PrefsSettingStore()); }
+                catch (Exception) { return false; }
+            }
+        }
+
+        // The stage after the engine, on a background thread: it looks for the installer logs the problems point at and returns
+        // a story with the causes filled in. A newer engine run, other logs or a newer search make its answer stale.
+        void StoryRelated(Story s, int gen)
+        {
+            if (s == Story.None || s.Problems.Count == 0 || st.Sources.Count == 0 || cmp != null) return;
+            bool allowed = RelatedAllowed;
+            if (!allowed) return;
+            int rg = ++relatedGen;
+            Store store = st;
+            Task.Factory.StartNew(delegate
+            {
+                Story r = null;
+                try
+                {
+                    RelatedOptions o = new RelatedOptions();
+                    o.Enabled = true;
+                    o.PolicyOff = false;
+                    r = RelatedLogs.Find(s, store, new FileProbe(), o, delegate { return rg != relatedGen || gen != storyGen; });
+                }
+                catch (Exception) { }
+                SafeInvoke(delegate
+                {
+                    if (rg != relatedGen || gen != storyGen || r == null || ReferenceEquals(r, s)) return;
+                    foreach (Problem p in r.Problems)
+                    {
+                        if (p.Log == null || p.Log.Open) continue;
+                        Problem was = s.Find(p.Id);
+                        if (was == null || was.Log == null) Telemetry.Count("related_found");
+                    }
+                    story = r;
                     ApplyStory();
                 });
             });
+        }
+
+        // Installer logs opened from the panel: path (normalised) to { path, problem id, why it was found }.
+        readonly Dictionary<string, string[]> pins = new Dictionary<string, string[]>(StringComparer.Ordinal);
+
+        // An installer log opened from the panel stays with its problem while it is open.
+        void ApplyPins(Story s)
+        {
+            if (pins.Count == 0) return;
+            foreach (string key in new List<string>(pins.Keys))
+            {
+                string[] pin = pins[key];
+                if (SourceIndex(pin[0]) < 0) { pins.Remove(key); continue; }
+                RelatedLogs.Pin(s, pin[0], pin[1], pin[2]);
+            }
         }
 
         void ApplyStory()
@@ -651,8 +918,15 @@ namespace LogVice
             if (stPanel == null) return;
             if (!StoryOn) { StoryClear(); return; }
             if (story == Story.None && st.Sources.Count > 0 && !loading && cmp == null) StoryBegin();
-            else SyncStory();
+            else
+            {
+                SyncStory();
+                if (story != Story.None && !storyBusy && story.Problems.Count > 0 && !relatedAsked && RelatedAllowed) StoryRelated(story, storyGen);
+            }
+            relatedAsked = RelatedAllowed;
         }
+
+        bool relatedAsked = true;
 
         // A click on a fact selects its line.
         void StoryGo(StoryFact f)
@@ -664,6 +938,59 @@ namespace LogVice
             if (SelectEntry(entry)) { grid.Focus(); return; }
             afterView = delegate { SelectEntry(entry); if (grid.Visible) grid.Focus(); };
             ClearFilters();
+        }
+
+        // The line that the problem is about.
+        void StoryGoProblem(Problem p)
+        {
+            int entry = p.KeyEntry >= 0 ? p.KeyEntry : p.Fact != null ? p.Fact.Entry : -1;
+            if (viewKind != ViewKind.Logs || loading) return;
+            if (entry < 0 || entry >= st.Count) { Note("This problem does not point at one line."); return; }
+            Telemetry.Count("story_click");
+            if (SelectEntry(entry)) { grid.Focus(); return; }
+            afterView = delegate { SelectEntry(entry); if (grid.Visible) grid.Focus(); };
+            ClearFilters();
+        }
+
+        // The line that says why: one of the open logs, or the installer's log that was found.
+        void GoToCause(Problem p)
+        {
+            if (p == null || p.Cause == null || viewKind != ViewKind.Logs || loading) return;
+            Telemetry.Count("story_click");
+            if (p.Cause.Entry >= 0 && p.Cause.Entry < st.Count)
+            {
+                int entry = p.Cause.Entry;
+                if (SelectEntry(entry)) { grid.Focus(); return; }
+                afterView = delegate { SelectEntry(entry); if (grid.Visible) grid.Focus(); };
+                ClearFilters();
+                return;
+            }
+            if (!string.IsNullOrEmpty(p.Cause.LogPath) && SourceIndex(p.Cause.LogPath) >= 0)
+            {
+                int src = SourceIndex(p.Cause.LogPath);
+                if (p.Cause.LogLine > 0) SelectLine(src, p.Cause.LogLine);
+                if (grid.Visible) grid.Focus();
+                return;
+            }
+            OpenRelatedLog(p);
+        }
+
+        // Opens the installer log that was found: merged in, read-only, with the line that says why selected.
+        void OpenRelatedLog(Problem p)
+        {
+            if (p == null || p.Log == null || p.Log.Path.Length == 0 || loading) return;
+            string path = p.Log.Path;
+            if (!File.Exists(path)) { Note("The log " + Path.GetFileName(path) + " is not there any more."); return; }
+            Telemetry.Count("story_click");
+            keepDemo = demoMode;
+            pins[MsiMatch.Norm(path)] = new string[] { path, p.Id, p.Log.Why };
+            int line = p.Cause != null ? p.Cause.LogLine : 0;
+            OpenFiles(new string[] { path }, st.Sources.Count > 0, false);
+            afterView = delegate
+            {
+                int src = SourceIndex(path);
+                if (src >= 0 && line > 0) { SelectLine(src, line); if (grid.Visible) grid.Focus(); }
+            };
         }
 
         void CopyStory()
@@ -683,6 +1010,23 @@ namespace LogVice
             Settings.SetBool("StoryOn", !StoryOn);
             StorySettingChanged();
             Note(StoryOn ? "What happened is shown above the log list." : "What happened is hidden. Turn it on in Settings > Log list, or from the command palette.");
+        }
+
+        // The problem that the rows are the evidence of, or else the first one that went wrong; null when nothing did.
+        Problem ProblemForRows(int[] rows)
+        {
+            Story s = StoryForText();
+            if (s == null || s.Problems.Count == 0) return null;
+            HashSet<int> set = new HashSet<int>(rows);
+            foreach (Problem p in s.Problems)
+            {
+                if (p.Status == ProblemStatus.Note) continue;
+                bool hit = set.Contains(p.KeyEntry) || (p.Cause != null && set.Contains(p.Cause.Entry));
+                if (!hit) foreach (int e in p.Evidence) if (set.Contains(e)) { hit = true; break; }
+                if (hit) return p;
+            }
+            Problem top = s.Top;
+            return top != null && top.Severity == FactSeverity.Problem ? top : null;
         }
 
         // The story for the ticket and the report, or null.

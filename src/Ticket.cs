@@ -117,6 +117,8 @@ namespace LogVice
         public List<Finding> Findings;
         // What happened. Null for none.
         public Story Story;
+        // The problem that the rows are the evidence of: it is the first section of the ticket. Null for none.
+        public Problem Problem;
     }
 
     public static class Ticket
@@ -206,6 +208,10 @@ namespace LogVice
         {
             Store st = input.Store;
             StringBuilder sb = new StringBuilder();
+            if (input.Problem != null)
+            {
+                sb.Append("Problem\r\n").Append(ProblemText.Ticket(input.Problem, input.Story)).Append("\r\n");
+            }
             if (input.Story != null)
             {
                 string happened = input.Story.ForTicket();

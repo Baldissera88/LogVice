@@ -481,6 +481,7 @@ namespace LogVice
             input.Notes = NotesOf(r);
             input.Findings = FindingsForRows(r);
             input.Story = StoryForText();
+            input.Problem = ProblemForRows(r);
             input.Computer = demoMode ? Demo.Computer : Ticket.ComputerFor(OpenPaths(), Environment.MachineName);
             input.Now = DateTime.Now;
             input.Version = Program.Version;

@@ -24,6 +24,7 @@ namespace LogVice
         public List<Finding> Findings;
         // What happened, for a short section at the top. Null for none.
         public Story Story;
+        public Problem Problem;
     }
 
     // Export rows as CSV or as one HTML report.
@@ -160,6 +161,7 @@ namespace LogVice
             w.Write("<dt>Exported</dt><dd>" + input.Now.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture) + "</dd>\r\n");
             w.Write("<dt>LogVice</dt><dd>" + Escape(input.Version) + "</dd>\r\n</dl>\r\n");
             if (cut) w.Write("<p class=\"note\">The list shows " + input.Total.ToString("N0", CultureInfo.InvariantCulture) + " rows. Only the first " + MaxRows.ToString("N0", CultureInfo.InvariantCulture) + " are in this report. Filter the list to fewer rows to export the rest.</p>\r\n");
+            if (input.Problem != null) w.Write(ProblemText.Html(input.Problem, input.Story));
             if (input.Story != null) w.Write(input.Story.ToHtml());
             w.Write("<table>\r\n<thead><tr><th>Line</th><th>Time</th><th>Severity</th><th>Component</th><th>Thread</th>" + (multi ? "<th>Log file</th>" : "") + "<th>Message</th></tr></thead>\r\n<tbody>\r\n");
             List<uint> codes = new List<uint>();

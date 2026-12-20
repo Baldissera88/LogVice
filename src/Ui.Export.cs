@@ -28,6 +28,7 @@ namespace LogVice
             input.Notes = NotesOf(input.Rows);
             input.Findings = FindingsForRows(input.Rows);
             input.Story = StoryForText();
+            input.Problem = ProblemForRows(input.Rows);
             return input;
         }
 

@@ -207,7 +207,8 @@ namespace LogVice.Tests
         {
             string admx = File.ReadAllText(Path.Combine(RepoRoot(), "policy", "LogVice.admx"));
             string adml = File.ReadAllText(Path.Combine(RepoRoot(), "policy", "en-US", "LogVice.adml"));
-            Check(admx.Contains("revision=\"1.1\"") && adml.Contains("revision=\"1.1\""), "both policy files are revision 1.1");
+            Check(admx.Contains("revision=\"1.2\"") && adml.Contains("revision=\"1.2\""), "both policy files are revision 1.2");
+            Check(admx.Contains("<policy name=\"DisableRelatedLogs\"") && admx.Contains("valueName=\"DisableRelatedLogs\"") && admx.Contains("<decimal value=\"1\" />") && adml.Contains("id=\"DisableRelatedLogs_Help\"") && adml.Contains("SUPPORTED_LogVice_3_4"), "the policy files have DisableRelatedLogs (DWORD 1)");
             Check(admx.Contains("<policy name=\"Layout\"") && admx.Contains("valueName=\"Layout\"") && admx.Contains("<string>Classic</string>") && admx.Contains("<string>New</string>") && admx.Contains("SUPPORTED_LogVice_3_0"), "the ADMX file has the Layout policy");
             Check(adml.Contains("id=\"Layout_Help\"") && adml.Contains("id=\"SUPPORTED_LogVice_3_0\"") && adml.Contains("<presentation id=\"Layout\">"), "the ADML file has its text and presentation");
             Check(admx.Contains("name=\"DisableUpdateCheck\"") && admx.Contains("name=\"DisableUsageData\"") && admx.Contains("name=\"DisableGraphSignIn\"") && admx.Contains("name=\"GraphClientId\""), "the earlier policies are still there");
