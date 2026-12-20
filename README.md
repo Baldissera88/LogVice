@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <img alt="Version 3.3.1" src="https://img.shields.io/badge/version-3.3.1-005fb8">
+  <img alt="Version 3.4.0" src="https://img.shields.io/badge/version-3.4.0-005fb8">
   <a href="../../actions/workflows/build.yml"><img alt="Build" src="../../actions/workflows/build.yml/badge.svg"></a>
   <img alt="Windows 10, 11 and Server 2016 or later" src="https://img.shields.io/badge/Windows-10%20%7C%2011%20%7C%20Server%202016%2B-0078d4">
   <img alt=".NET Framework 4.8 included in Windows" src="https://img.shields.io/badge/.NET%20Framework-4.8%20(in%20Windows)-512bd4">
@@ -30,7 +30,7 @@ LogVice is a log viewer for endpoint admins. It opens ConfigMgr and Intune logs 
 - **[Compare two logs](docs/GUIDE.md#compare-two-logs).** Put a log from a PC where it works next to one where it fails, and see only what is different.
 - **[Collect logs](docs/GUIDE.md#collect-logs) for a case.** One zip with the ConfigMgr, Intune, Windows Update, CBS, setup, task sequence and event logs of this PC or another one.
 - **[Follow an item](docs/GUIDE.md#follow-an-item).** Pick an app, update or package and see every client log line about it in one timeline.
-- **[What happened](docs/GUIDE.md#what-happened-and-explain-this-line).** A short story of the open logs above the log list, such as which apps failed and why, and **Explain this line** for any row. Built-in rules, nothing is sent anywhere.
+- **[What happened](docs/GUIDE.md#what-happened-and-explain-this-line).** A short story of the open logs above the log list: which apps failed and why, with the most likely cause from the installer's own log, the detection rule, the task sequence step and what the Windows event logs say, and **Explain this line** for any row. Built-in rules, nothing is sent anywhere.
 - **[Findings](docs/GUIDE.md#findings).** LogVice names 20 known problems in the logs, such as a failed MSI install, an app that was not detected or a failed Windows update, with what they mean and what to check next.
 - **[Saved views](docs/GUIDE.md#saved-views).** Open the logs and filter for a task with one click. Five views are built in, and you can save and share your own.
 - **[Names for Intune IDs](docs/GUIDE.md#names-for-intune-ids).** The name of the app, script, policy or group next to its ID, with an optional read-only sign-in.
@@ -142,8 +142,8 @@ LogVice is compiled against the .NET Framework 4.5 API so the same exe runs on e
 | Setting | Value |
 |---|---|
 | Install command | `msiexec /i LogVice.msi /qn` |
-| Uninstall command | `msiexec /x {21260890-8AF3-4B90-9E11-E0B87E6DADCE} /qn` |
-| Detection | MSI product code `{21260890-8AF3-4B90-9E11-E0B87E6DADCE}` (version 3.3.1) |
+| Uninstall command | `msiexec /x {4B775112-1C92-4092-89E0-077973CB8E29} /qn` |
+| Detection | MSI product code `{4B775112-1C92-4092-89E0-077973CB8E29}` (version 3.4.0) |
 | Upgrade code | `{2A8DF866-E6D4-4A44-ABAC-C64CA0D367B3}` (the same for every version) |
 
 Each new version has a new product code, listed in the [changelog](CHANGELOG.md) and in the release notes. More in [Deploy with Intune or ConfigMgr](docs/GUIDE.md#deploy-with-intune-or-configmgr).
@@ -156,7 +156,8 @@ Right after the window is shown, and then every 6 hours while it is open, LogVic
 | `HKLM\SOFTWARE\Policies\LogVice` | `DisableUsageData` | DWORD | `1` | Anonymous usage data, and the question about it |
 | `HKLM\SOFTWARE\Policies\LogVice` | `DisableGraphSignIn` | DWORD | `1` | The optional sign-in for [names of Intune IDs](docs/GUIDE.md#names-for-intune-ids) |
 | `HKLM\SOFTWARE\Policies\LogVice` | `GraphClientId` | String | A client ID | Not a switch: the app registration the sign-in uses, instead of the default |
-| `HKLM\SOFTWARE\Policies\LogVice` | `Layout` | String | `Classic` or `New` | Not a switch: fixes the layout of the window and hides the buttons that change it. The ADMX and ADML files are revision 1.1 |
+| `HKLM\SOFTWARE\Policies\LogVice` | `Layout` | String | `Classic` or `New` | Not a switch: fixes the layout of the window and hides the buttons that change it. The ADMX and ADML files are revision 1.2 |
+| `HKLM\SOFTWARE\Policies\LogVice` | `DisableRelatedLogs` | DWORD | `1` | The search for the installer's own logs after a failed install (Settings > Log list > Look for related logs) |
 
 ## Privacy
 

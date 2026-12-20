@@ -362,8 +362,9 @@ LogVice reads the logs you opened and says what happened in a few lines, above t
 
 ![What happened above the log list](images/main-vice.png)
 
-- **The headline** has a dot (green for healthy, yellow for warnings, red for problems) and one sentence, for example "2 of 7 apps failed: Contoso Timesheet 4.2 (1603), Woodgrove Printer Driver 2.5 (not detected)."
-- **The facts** below it are ordered problems first, then warnings, then good news, at most 8. Each has a time and a line of text, and a hint of what to check when LogVice has one. Select a fact to go to its row. "and N more" opens Findings.
+- **The headline** has a dot (green for healthy, yellow for warnings, red for problems) and one sentence: the first problem, for example "Contoso Timesheet 4.2 failed to install. 2 other problems."
+- **The rows** below it are the problems, ordered problems first, then warnings, then good news. Each has a time and one sentence. Select a row to go to its line. "and N more" opens Findings.
+- **The first two problems** have more under the sentence, when there is room: **Most likely cause**, such as the custom action that failed in the installer's own log, or **Where it failed** when LogVice can only say where; the detection rule of an app that was not detected; **What to check**; and the links **Go to the line** (the line that says so) and **Open the MSI log** (the installer's log, merged into the list, read-only). When the logs do not say why, it says "LogVice can't tell the cause from these logs" and never guesses. With less room the panel shows less, down to the sentences alone.
 - **What it reads:** app installs and what the detection said afterwards (ConfigMgr AppEnforce and Intune), task sequence steps, Windows Update and CBS, scripts and remediations, MDM commands, client health, Office click-to-run and MSI logs, errors that repeat, the first error with the three lines before it, long gaps and restarts, and Findings.
 - **What counts as a failure:** an app is failed only when its last attempt failed; when an app failed and a later attempt worked, it is a warning with both times. Exit codes 0, 1707, 3010 and 1641 are never failures (3010 and 1641 say a restart is needed, and an app that is only found after that restart is not called "not detected"). 1618 means another install was running: the client tries again by itself, so it is a warning, not a failure. After an uninstall, "not detected" is the goal; still detected is the problem.
 - **Copy** puts the story on the clipboard. **Findings** opens the Findings panel. The arrow folds the panel, and LogVice remembers it. It starts open when there are problems or warnings, and folded when all is healthy.
@@ -383,7 +384,13 @@ Right-click a row and choose **Explain this line**, or select it and press Ctrl+
 
 The window shows where the line comes from, what it means, the codes in it with their names, which install, step or update it belongs to and what came of it, and what to check. **Look up** opens the code in Lookup, and **Go to that line** selects the row that matters. When LogVice has nothing specific to say, it says so.
 
-The story reads only the rows of the open logs, in the background. Copy for ticket and the HTML report start with the same section.
+**Windows event logs.** Open the Application, System, Windows Update Client or device management logs (Look around, Browse and Collect include them) and What happened reads them too. An event counts only when its provider and its ID both match. It uses Windows Installer events (the status of an install, as evidence, not as a guessed cause), Service Control Manager events (a service that failed, with the reason the event gives), restarts (an unexpected restart is a warning; a restart that something asked for is a note; a later start of the device ends "restart pending"), Windows Update Client events (attempts and codes), device management events (the policy or CSP path that failed), crashes of the Intune and ConfigMgr programs and msiexec, and DNS timeouts. Explain this line has a short text for each of these events and says "LogVice has no text for event N" for any other.
+
+### Look for related logs
+
+After a failed install, LogVice looks on this PC for the installer's own log, such as a verbose MSI log, so that it can name the cause. It looks in the folders of the logs you opened and, when those are this PC's live logs, in the usual log folders (Windows\Temp, CCM\Logs, the Intune log folder and your temp folder). It only reads files, never looks on a network share or an administrative share, and sends nothing anywhere. It runs in the background, and with Live on the result stays while the problem is the same. Turn it off with **Settings > Log list > Look for related logs**. Administrators turn it off for everyone with the policy **Turn off the search for related logs** (`DisableRelatedLogs`, DWORD 1).
+
+The story reads only the rows of the open logs, in the background. Copy for ticket and the HTML report start with the problem and its cause, then the same section.
 
 ## Saved views
 
@@ -774,13 +781,21 @@ On managed devices, users without administrator rights cannot install the MSI fr
 |---|---|---|---|
 | `HKLM\SOFTWARE\Policies\LogVice` | `DisableUpdateCheck` | DWORD | `1` |
 
-The template (revision 1.1) has four more policies: **Turn off usage data** for [anonymous usage data](#anonymous-usage-data), **Turn off names from Intune** and **Client ID for the sign-in to Intune** for [Names for Intune IDs](#names-for-intune-ids), and **Layout of the LogVice window**, which fixes the layout:
+The template (revision 1.2) has five more policies: **Turn off usage data** for [anonymous usage data](#anonymous-usage-data), **Turn off names from Intune** and **Client ID for the sign-in to Intune** for [Names for Intune IDs](#names-for-intune-ids), and **Layout of the LogVice window**, which fixes the layout:
 
 | Key | Value | Type | Data |
 |---|---|---|---|
 | `HKLM\SOFTWARE\Policies\LogVice` | `Layout` | String | `Classic` or `New` |
 
 With the policy set, LogVice uses that layout, the choice in Settings > Appearance is fixed, and the buttons that switch layouts are not shown. Import the new `LogVice.admx` and `LogVice.adml` again to get it.
+
+The fifth, **Turn off the search for related logs**, stops LogVice from looking for the installer's own logs (see [Look for related logs](#look-for-related-logs)):
+
+| Key | Value | Type | Data |
+|---|---|---|---|
+| `HKLM\SOFTWARE\Policies\LogVice` | `DisableRelatedLogs` | DWORD | `1` |
+
+Settings then says that your organization has turned it off.
 
 To check a download, see [Download and install](../README.md#download-and-install) in the README.
 

@@ -6,7 +6,8 @@ All versions of LogVice, newest first. LogVice was called Trace Lens up to versi
 
 | Version | Highlights | Upgrade |
 |---|---|---|
-| **3.3.1** (latest) | The update waits for another installation to finish, and tries again, instead of stopping with "Another installation is running" | Run the MSI, or select Install in the status bar or on the bar when LogVice says a new version is out. It replaces Trace Lens and any earlier version |
+| **3.4.0** (latest) | What happened is better at telling what went wrong: the cause of a failed MSI install, a download that failed before the install, the detection rule, the step of a task sequence, and what the Windows event logs say | Run the MSI, or select Install in the status bar or on the bar when LogVice says a new version is out. It replaces Trace Lens and any earlier version |
+| 3.3.1 | The update waits for another installation to finish, and tries again, instead of stopping with "Another installation is running" | |
 | 3.3.0 | What happened: a short story of the open logs above the log list, and Explain this line | |
 | 3.2.0 | The version card is now a small chip after the page title, and a slim bar that shows only when a new version is ready | |
 | 3.1.1 | The update check says why it failed, uses far fewer calls to GitHub, and works around a rate limit | |
@@ -34,6 +35,43 @@ All versions of LogVice, newest first. LogVice was called Trace Lens up to versi
 | 1.1.0 | Windows 11 style with light and dark themes | |
 
 ![LogVice in the Vice theme](docs/images/main-vice.png)
+
+## LogVice 3.4.0
+
+20 December 2026.
+
+| | |
+|---|---|
+| Product code | `{4B775112-1C92-4092-89E0-077973CB8E29}` |
+| Upgrade code | `{2A8DF866-E6D4-4A44-ABAC-C64CA0D367B3}` (unchanged) |
+| Files | `LogVice.msi`, `LogVice.exe`, `SHA256SUMS.txt` |
+
+LogVice 3.4.0 looks and works as 3.3 and is better at telling what went wrong. The window, the layouts and the settings are as they were. The diagnosis behind What happened and Explain this line is smarter, and it still runs on this PC from rules built into LogVice, and sends nothing anywhere.
+
+### Added
+
+- **The cause of a failed MSI install.** When an install fails with 1603 or another code, LogVice reads the installer's own verbose log and names the cause in one sentence, such as a custom action that failed or a service that could not start, with a link to the line that says so. When it can only say where the install failed, it says "Where it failed" and does not guess.
+- **The download came first.** When an install never ran because its content did not download, What happened says so, with the code and how many times it failed, instead of reporting a failed install.
+- **The detection rule is shown.** When an app installed but was not detected afterwards, the rule it was checked with is written out (for example "file notes.exe in C:\Program Files\Northwind\Notes"), and a rule that looks for another MSI product code than the one the installer wrote is named.
+- **Task sequence steps with the command and the last lines.** A failed step shows the command it ran and the last lines of the step.
+- **Windows Update attempts and restarts.** An update shows how many attempts it needed and with which codes, and a pending restart is shown as pending until the device has started again.
+- **An honest fallback.** When the logs do not say why, What happened says "LogVice can't tell the cause from these logs" and what to open next. It never makes up a cause.
+- **Most likely cause and What to check** under the first problems in What happened, with the links **Go to the line** and **Open the MSI log**. Explain this line says how a line belongs to a problem. Copy for ticket and the HTML report start with the problem and its cause.
+- **Look for related logs** (Settings > Log list, on by default). After a failed install LogVice looks on this PC for the installer's own log, in the folders of the logs you opened and, for this PC's live logs, the usual log folders. It only reads files, never searches a network share, and sends nothing. Administrators can turn it off for everyone with the policy **Turn off the search for related logs** (`DisableRelatedLogs`, DWORD 1; the ADMX and ADML files are revision 1.2). **Open the MSI log** merges the log into the list, read-only.
+- **Windows event logs.** When you open the Application, System, Windows Update Client or device management logs, What happened also reads them, matching the provider and the event ID together:
+  - Windows Installer (MsiInstaller 1033, 1034, 11707, 11708, 11724): the status of an install is evidence under the app, and a failed install of an app that no other log tells about is a problem.
+  - Service Control Manager (7000, 7009, 7011, 7023, 7031, 7034, 7038): a service that failed, with the reason the event gives; when the installer's cause is a service that could not start, the event's reason is added to that cause.
+  - Restarts: Kernel-Power 41 and Event log 6008 are warnings, User32 1074 and Event log 6006 are notes that say what started the restart. A later start of the device ends "restart pending" for an update and for an install that ended with 3010 or 1641.
+  - Windows Update Client (19, 20, 43): the attempts and codes of an update, together with CBS.log.
+  - Device management (404, 454): the policy or CSP path that failed, and the result.
+  - Crashes (Application Error 1000, .NET Runtime 1026) of IntuneManagementExtension.exe, AgentExecutor.exe, CcmExec.exe and msiexec.exe, with the faulting module or exception.
+  - DNS Client 1014: joins a failed download when the name is the host of that download, and is a warning of its own for other names.
+  - **Explain this line** has a short meaning for each of these events, and says "LogVice has no text for event N" for any other.
+- **New usage counter** (only when usage data is on): `related_found`.
+
+### Changed
+
+- The headline of What happened is the sentence of the first problem, and each row is the sentence of a problem. The panel keeps its size rules: when there is little room, less is shown under each row.
 
 ## LogVice 3.3.1
 
@@ -677,13 +715,14 @@ LogVice needs Windows 10, Windows 11 or Windows Server 2016 or later. It runs on
 
 | Package | How to upgrade from an earlier version |
 | --- | --- |
-| LogVice.msi | Run the 3.3.1 MSI. It replaces Trace Lens or an earlier LogVice in place, with no uninstall needed |
+| LogVice.msi | Run the 3.4.0 MSI. It replaces Trace Lens or an earlier LogVice in place, with no uninstall needed |
 | LogVice.exe (portable) | Delete TraceLens.exe and use LogVice.exe. Your settings are copied on first start |
 
 | MSI setting | Value |
 | --- | --- |
 | Install command | `msiexec /i LogVice.msi /qn` |
-| Uninstall command | `msiexec /x {21260890-8AF3-4B90-9E11-E0B87E6DADCE} /qn` |
+| Uninstall command | `msiexec /x {4B775112-1C92-4092-89E0-077973CB8E29} /qn` |
+| Product code (3.4.0) | `{4B775112-1C92-4092-89E0-077973CB8E29}` |
 | Product code (3.3.1) | `{21260890-8AF3-4B90-9E11-E0B87E6DADCE}` |
 | Product code (3.3.0) | `{DC3FC846-A8D0-4A07-BEBD-07CF500A54A4}` |
 | Product code (3.2.0) | `{BAA57409-6014-4D59-97E9-1DFCBD0174BE}` |
@@ -717,7 +756,7 @@ LogVice needs Windows 10, Windows 11 or Windows Server 2016 or later. It runs on
 | Install context | System, per machine |
 | Restart | Not needed |
 
-In Intune or ConfigMgr, add 3.3.1 as a new app that supersedes the earlier version and detects the new product code. Devices then upgrade without an uninstall step.
+In Intune or ConfigMgr, add 3.4.0 as a new app that supersedes the earlier version and detects the new product code. Devices then upgrade without an uninstall step.
 
 ## Known limitations
 
