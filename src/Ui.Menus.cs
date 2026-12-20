@@ -68,42 +68,19 @@ namespace LogVice
             Menus.Add(parent.DropDown, "Clear recent files", delegate { Settings.ClearRecent(); RecentCheck.Reset(); RefreshRecent(); });
         }
 
+        // The recent list: made-up in a screenshot, else the saved one.
+        List<RecentEntry> RecentNow()
+        {
+            if (shotRecent != null) return shotRecent;
+            if (Program.Options.Shot != null) return new List<RecentEntry>();
+            return Settings.RecentEntries();
+        }
+
+        List<RecentEntry> shotRecent;
+
         void RefreshRecent()
         {
             start.SetRecent(RecentNow());
-            if (newLayout && activePage != null) activePage.RefreshPage();
-        }
-
-        // The buttons that do not fit in the header.
-        ContextMenuStrip MoreMenu()
-        {
-            ContextMenuStrip m = Menus.New(theme);
-            foreach (FlatButton b in header.Folded)
-            {
-                FlatButton button = b;
-                string text = string.IsNullOrEmpty(b.Text) ? "Theme" : b.Text;
-                string tip = tips.GetToolTip(b);
-                if (b.Name == HeaderFold.Save)
-                {
-                    ToolStripMenuItem save = Menus.Sub(m, "Save");
-                    StyleSub(save, m);
-                    FillSave(save.DropDown);
-                    continue;
-                }
-                if (b.Name == HeaderFold.Views)
-                {
-                    ToolStripMenuItem vm = Menus.Sub(m, "Views");
-                    StyleSub(vm, m);
-                    FillViews(vm.DropDown);
-                    continue;
-                }
-                ToolStripMenuItem mi = Menus.Add(m, text, delegate { button.PerformClick(); });
-                mi.Checked = b.Checked && (b.Name == HeaderFold.Live || b.Name == HeaderFold.Watch);
-                mi.Enabled = b.Enabled;
-                if (b.Name == HeaderFold.Live || b.Name == HeaderFold.Watch) m.ShowCheckMargin = true;
-                if (!string.IsNullOrEmpty(tip)) mi.ToolTipText = tip;
-            }
-            return m;
         }
 
         public const string GitHubUrl = "https://github.com/" + Updates.Repo;
@@ -113,13 +90,7 @@ namespace LogVice
             ContextMenuStrip m = Menus.New(theme);
             Menus.Add(m, "Welcome", delegate { ShowWelcome(); });
             Menus.Add(m, "What's new", delegate { ShowAllNotes(); });
-            if (LayoutChoice.CanSwitch(layoutPolicy))
-            {
-                if (newLayout) Menus.Add(m, "Use the classic layout", delegate { SetLayoutLater(false, true); });
-                else Menus.Add(m, "Try the new layout", delegate { SetLayoutLater(true, true); });
-            }
             Menus.Separator(m);
-            Menus.Add(m, "Command palette", "Ctrl+K", delegate { TogglePalette(); });
             Menus.Add(m, "Keyboard shortcuts", delegate { ShowAbout(AboutForm.ShortcutsPart); });
             Menus.Add(m, "Command line", delegate { ShowAbout(AboutForm.CommandLinePart); });
             Menus.Separator(m);
@@ -146,9 +117,7 @@ namespace LogVice
         // Help > Welcome: the start page, also while logs are open.
         void ShowWelcome()
         {
-            if (newLayout) { ShowPlace(ShellPlaces.Home, null, true); return; }
-            if (viewKind != ViewKind.Logs) ShowView(ViewKind.Logs);
-            if (st.Sources.Count > 0 && !loading) { homeMode = true; ShowStart(); }
+            ShowStartPage();
         }
 
         AboutForm MakeAbout(string part)
@@ -163,22 +132,6 @@ namespace LogVice
         void ShowAbout(string part)
         {
             using (AboutForm f = MakeAbout(part)) f.ShowDialog(this);
-        }
-
-        // The text under the title: what is open.
-        void UpdateSubtitle()
-        {
-            if (newLayout && topBar != null) topBar.SetCrumb(Breadcrumb.For(demoMode, Demo.Computer, OpenPaths(), cmp != null ? cmp.NameA : null, cmp != null ? cmp.NameB : null));
-            if (cmp != null) { header.Subtitle = "Comparing " + cmp.NameA + " with " + cmp.NameB; return; }
-            header.Subtitle = HeaderText.Subtitle(demoMode, Demo.Computer, OpenPaths());
-        }
-
-        void SetEntriesChip()
-        {
-            cEntries.Value = viewCount.ToString("N0");
-            cEntries.Label = viewCount == st.Count ? "Entries" : "of " + st.Count.ToString("N0") + " entries";
-            cEntries.Fit();
-            cEntries.Invalidate();
         }
     }
 }

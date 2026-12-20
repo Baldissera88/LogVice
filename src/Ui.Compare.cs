@@ -349,7 +349,7 @@ namespace LogVice
         void SyncCompareBar()
         {
             if (cmpBar == null) return;
-            bool on = cmp != null && chipRow.Visible;
+            bool on = cmp != null && viewKind == ViewKind.Logs && !start.Visible;
             if (cmpBar.Visible != on) cmpBar.Visible = on;
         }
 
@@ -375,16 +375,11 @@ namespace LogVice
             tailTimer.Stop();
             CloseSources(st);
             ResetMarks();
-            compName = null;
-            threadF = -1;
-            fromK = long.MinValue;
-            toK = long.MaxValue;
-            suppress = true;
-            tThread.Text = "";
-            tThread.Invalid = false;
-            suppress = false;
-            bFrom.Visible = bTo.Visible = false;
-            types = 7;
+            fs.Clear();
+            fs.Tab = FilterState.TabAll;
+            fs.ProblemId = null;
+            fs.ProblemRows = null;
+            StoryClear();
             SyncChips();
             selEntry = -1;
             landing = null;
@@ -397,7 +392,6 @@ namespace LogVice
             cmpBar.SetResult(r);
             tips.SetToolTip(cmpBar, r.Summary());
             Check(bLive, false);
-            SyncShell();
             bLive.Enabled = false;
             Store s = r.Store;
             st = s;
@@ -425,7 +419,6 @@ namespace LogVice
             SetLoadingUi(false);
             RefreshFilesUi();
             RefreshCounts();
-            UpdateCompButton();
             ShowStart();
             SyncCompareBar();
             FitRows();

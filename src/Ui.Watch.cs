@@ -392,7 +392,10 @@ namespace LogVice
 
     public sealed partial class MainForm
     {
-        FlatButton bWatch;
+        FlatButton bWatch
+        {
+            get { return topBar != null ? topBar.Watch : null; }
+        }
         WatchForm watchForm;
         WatchTray watchTray;
         Timer watchTick;
@@ -405,13 +408,6 @@ namespace LogVice
         int alertEntry = -1, shownEntry = -1;
         WatchOptions wopts = new WatchOptions();
         int woptsAt;
-
-        // The header button and the timer. The button is made here and put in the header by BuildHeader.
-        FlatButton MakeWatchButton()
-        {
-            bWatch = Flat(HeaderFold.Watch, Glyph.Watch, "Watch", "A small window that follows the open logs live, with alerts for new errors (Ctrl+Shift+W)", delegate { ToggleWatchWindow(); });
-            return bWatch;
-        }
 
         void InitWatch()
         {
@@ -494,8 +490,7 @@ namespace LogVice
             watchSince = DateTime.Now;
             alertGate.Reset();
             alertEntry = shownEntry = -1;
-            Check(bWatch, true);
-            SyncShell();
+            SyncTopBar();
             try
             {
                 watchTray = new WatchTray(theme, false);
@@ -516,8 +511,7 @@ namespace LogVice
             if (!watching) return;
             watching = false;
             watchTick.Stop();
-            Check(bWatch, false);
-            SyncShell();
+            SyncTopBar();
             if (watchTray != null) { watchTray.Dispose(); watchTray = null; }
             if (watchForm != null && watchForm.Visible) watchForm.Hide();
             if (hiddenToTray) ShowLogViceWindow();

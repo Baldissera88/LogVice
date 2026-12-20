@@ -100,8 +100,7 @@ namespace LogVice
                 }
             }
             string page = Program.Options.Page;
-            if (newLayout && ShellPlaces.Is(page)) { ShotShell(); return; }
-            if (page == "palette") ShotPalette();
+            if (ShotDiagnosis(page)) { }  // seam
             else if (page == "welcome") { ShotWelcomeData(); ShowWelcome(); }
             else if (page == AboutForm.AboutPart || page == AboutForm.ShortcutsPart || page == AboutForm.CommandLinePart)
                 ShowShotPage(MakeAbout(page), true);
@@ -134,14 +133,10 @@ namespace LogVice
                 if (timeline.RangeForShot(0.30, 0.46, out from, out to)) LimitTime(from, to);
             }
             else if (page == "bookmarks") ShotBookmarks();
-            else if (page == "findings" || page == "findings-rows") ShotFindings(page == "findings-rows");
-            else if (page == "story-collapsed") { stPanel.SetCollapsed(true); FitStory(); }
-            else if (page == "story") { stPanel.SetCollapsed(false); FitStory(); }
-            else if (page == "explain") ShowShotPage(ShotExplain(), true);
             else if (page != null && page.StartsWith("views")) ShotViews(page);
             else if (page == "watch") ShotWatch();
             else if (page == "signin") ShowShotPage(new SignInForm(theme, null, true), true);
-            else if (page == "save-menu") SaveMenu().Show(bSave, new Point(0, bSave.Height));
+            else if (page == "save-menu") SaveMenu().Show(this, new Point(Width - Dpi.S(300), Dpi.S(56)));
             else if (page == "export-html" || page == "export-csv")
             {
                 bool html = page == "export-html";
