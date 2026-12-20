@@ -96,6 +96,13 @@ namespace LogVice
                 int e = m.IndexOf('}', p);
                 if (e > p) { v.ProductCode = m.Substring(p + 14, e - p - 13).ToUpperInvariant(); v.ProductCodeLine = line; v.ProductCodeTag = tag; }
             }
+            // "PROPERTY CHANGE: Adding ProductCode property. Its value is '{5C1E...}'." comes early in every verbose log.
+            if (v.ProductCode.Length == 0 && m.IndexOf("Adding ProductCode property. Its value is '{", StringComparison.Ordinal) >= 0)
+            {
+                p = m.IndexOf("'{", StringComparison.Ordinal) + 1;
+                int e = m.IndexOf('}', p);
+                if (e > p && e - p <= 40) { v.ProductCode = m.Substring(p, e - p + 1).ToUpperInvariant(); v.ProductCodeLine = line; v.ProductCodeTag = tag; }
+            }
             p = m.IndexOf("Product: ", StringComparison.Ordinal);
             if (p > 0 && v.Names.Count < 6)
             {
@@ -154,6 +161,9 @@ namespace LogVice
             CauseHit hit = CauseRules.Match(lines);
             string act = null;
             if (hit != null) act = actionOf[(first + hit.Index) % Ring];
+            // No known error: the action that ran last. For a deferred action the Return value 3 line names the script
+            // (InstallFinalize, InstallExecute); the "Executing op: ActionStart(Name=...)" before it names the action itself.
+            if (act == null && n > 0) act = actionOf[(first + n - 1) % Ring];
             if (act == null) act = EndedAction(failLine);
             if (hit != null)
             {

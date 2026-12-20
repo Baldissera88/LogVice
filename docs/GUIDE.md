@@ -413,13 +413,15 @@ An MSI that fails with 1603 hides its cause in its own log. With **Look for rela
 
 **Where it looks.**
 
-1. The log that the failed install command names with `/l*v`, `/log` or `/lv` and a path (also `/l*vx` and `/l*v!`, in any case).
+1. The log that the failed install command names with `/l*v`, `/log` or `/lv` and a full local path to a `.log` or `.txt` file (also `/l*vx` and `/l*v!`, in any case). A relative path, a path with `..` or a network path is never read.
 2. Open plain logs whose first lines say "Verbose logging started".
-3. The folders of the logs you opened, and their subfolders two levels down, for `*.log`: your own case folder.
+3. The folders of the logs you opened, and their subfolders two levels down, for `*.log`: your own case folder. Never the root of a drive, and never a folder of Windows, ProgramData or Program Files unless the open logs are this PC's live logs.
 4. Only when the open logs are this PC's live logs (under `%windir%\CCM\Logs`, the Intune Management Extension logs, `%windir%\Logs` or `%windir%\Temp`, or a local event log): also `%windir%\Temp`, `%TEMP%`, the ConfigMgr logs folder and the Intune Management Extension logs folder.
 5. Never a network share (UNC) or an administrative share.
 
 **When a file counts.** It is the install's log when its full path is the one on the command line (in a case folder, the same file name), or when the product line in the log names the MSI of the command line and the logging started within 2 minutes of the install, or when the product name matches the app and the time fits. A log with a different product, a time outside the window, or a date that cannot be read is not used, so LogVice never shows the cause of another install. When no log is found, the card says what would say more, with **Look for the MSI log** (when the setting is off; it runs once) or **Open the MSI log** (found, not yet open).
+
+**Which line is the cause.** LogVice takes the error nearest to the first "Return value 3" (an error that the install got past earlier is not the cause). A custom action that is a program ends with its own exit code; LogVice gives no Windows meaning for it. With Live on, what was found stays with a problem until a new attempt comes in, and an installer log opened from the card keeps its cause on the card.
 
 **Limits.** At most 300 files, 8 KB read from each to check it, 64 MB for the matched file, and 2 seconds in all. It runs in the background after the diagnosis, and you can keep working. LogVice reads UTF-16 and UTF-8 logs.
 

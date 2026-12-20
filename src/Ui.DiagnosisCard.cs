@@ -294,6 +294,14 @@ namespace LogVice
                     body.Add(Body(p.Fallback, Fonts.Ui, T.Text2, new Rectangle(tx, by, tw, fh), Draw.Wrap));
                     by += fh + Dpi.S(8);
                 }
+                // What the detection rule looks for, and a download error seen before that is not called the cause.
+                foreach (string extra in new string[] { p.Rule, p.Also })
+                {
+                    if (string.IsNullOrEmpty(extra)) continue;
+                    int eh = Draw.WrapHeight(extra, Fonts.Small, tw) + Dpi.S(2);
+                    body.Add(Body(extra, Fonts.Small, T.Text2, new Rectangle(tx, by - Dpi.S(4), tw, eh), Draw.Wrap));
+                    by += eh + Dpi.S(4);
+                }
                 if (p.Checks.Count > 0)
                 {
                     body.Add(Body("What to check", Fonts.SmallSemibold, T.Text3, new Rectangle(x, by + Dpi.S(2), labelW - Dpi.S(6), Fonts.Small.Height + Dpi.S(2)), Draw.Line));
@@ -448,6 +456,9 @@ namespace LogVice
             {
                 if (meta.Length > 0) sb.Append(". ").Append(meta);
                 if (p.Cause != null && p.Cause.Text.Length > 0) sb.Append(". ").Append(p.Cause.Certain ? "Most likely cause: " : "Where it failed: ").Append(p.Cause.Text);
+                else if (p.Fallback.Length > 0) sb.Append(". ").Append(p.Fallback);
+                if (p.Rule.Length > 0) sb.Append(". ").Append(p.Rule);
+                if (p.Also.Length > 0) sb.Append(". ").Append(p.Also);
                 for (int i = 0; i < p.Checks.Count; i++) sb.Append(". Check ").Append(i + 1).Append(": ").Append(p.Checks[i]);
             }
             return sb.ToString();

@@ -258,7 +258,11 @@ namespace LogVice
                 int c = m.IndexOf("xecuting command line:", StringComparison.Ordinal);
                 if (c >= 0)
                 {
-                    s.StepCmd = m.Substring(c + 22).Trim();
+                    string cmd = m.Substring(c + 22).Trim();
+                    // smsts.log adds " with options (0, 4)" after the command; it is not part of it.
+                    int w = cmd.LastIndexOf(" with options (", StringComparison.Ordinal);
+                    if (w > 0) cmd = cmd.Substring(0, w).TrimEnd();
+                    s.StepCmd = cmd;
                     return false;
                 }
                 if (m.IndexOf("tart executing an instruction", StringComparison.Ordinal) >= 0)
@@ -644,6 +648,7 @@ namespace LogVice
                                 if (!string.IsNullOrEmpty(f.Why)) p.Checks.Add(f.Why);
                             }
                             if (p.Cause == null && !detect && p.Fallback.Length == 0) p.Fallback = FallbackInstaller;
+                            LoggedAlready(p);
                             break;
                         }
                     case "retry":
@@ -679,6 +684,17 @@ namespace LogVice
                 return p;
             }
 
+            // "Add /l*v to the command" is no help when the command already writes a verbose log: point at that log.
+            static void LoggedAlready(Problem p)
+            {
+                string arg = "";
+                for (int i = p.Tries.Count - 1; i >= 0 && arg.Length == 0; i--) arg = MsiMatch.LogArg(p.Tries[i].Command);
+                if (arg.Length == 0) return;
+                for (int i = 0; i < p.Checks.Count; i++)
+                    if (p.Checks[i].IndexOf("Add /l*v", StringComparison.OrdinalIgnoreCase) >= 0)
+                        p.Checks[i] = "Open the MSI log that the command writes, " + MsiMatch.Leaf(arg) + ", and look for \"Return value 3\": the lines above it say why.";
+            }
+
             // The rule that Intune checked the app with, in words, from the policy line or from AppDiscovery.log.
             void FillRule(Problem p, AppRun fin)
             {
@@ -691,11 +707,18 @@ namespace LogVice
                 }
                 if (p.RuleProductCode.Length > 0 || fin.Start == Store.NoTime) return;
                 long to = fin.Finish != Store.NoTime ? fin.Finish : fin.Start;
+                // AppDiscovery.log does not say which app a product code line is for. Only when one product code was looked for
+                // in the time of the run is it this app's; with two or more it could be another app's, so none is taken.
+                string code = null;
                 foreach (DiscHit d in discs)
                 {
-                    if (d.Found || d.Time == Store.NoTime) continue;
-                    if (d.Time >= fin.Start - TimeSpan.TicksPerMinute && d.Time <= to + 2 * TimeSpan.TicksPerMinute) { p.RuleProductCode = d.Code; break; }
+                    if (d.Time == Store.NoTime) continue;
+                    if (d.Time < fin.Start - TimeSpan.TicksPerMinute || d.Time > to + 2 * TimeSpan.TicksPerMinute) continue;
+                    if (code != null && !string.Equals(code, d.Code, StringComparison.OrdinalIgnoreCase)) return;
+                    code = d.Code;
+                    if (d.Found) return;
                 }
+                if (code != null) p.RuleProductCode = code;
             }
 
             // Installed, but not detected: only when the installer itself said success is the rule the cause.

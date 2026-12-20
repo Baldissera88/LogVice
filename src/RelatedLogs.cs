@@ -163,6 +163,20 @@ namespace LogVice
             return x.Length > 0 && string.Equals(x, y, StringComparison.OrdinalIgnoreCase);
         }
 
+        // A path that the install command named and that may be read on this PC: a full local path with a drive letter
+        // ("C:\Windows\Temp\x.log"), no ".." parts, no network share and a log or text file. A relative path would be read
+        // from LogVice's own folder, so it is never used.
+        public static bool SafeLogArg(string path)
+        {
+            if (string.IsNullOrEmpty(path)) return false;
+            string p = path.Trim().Trim('"');
+            if (p.Length < 4 || !char.IsLetter(p[0]) || p[1] != ':' || (p[2] != '\\' && p[2] != '/')) return false;
+            if (IsUnc(p) || p.IndexOfAny(new char[] { '*', '?', '<', '>', '|', '"', '%' }) >= 0 || p.IndexOf(':', 2) >= 0) return false;
+            foreach (string part in p.Split('\\', '/')) if (part == ".." || part == ".") return false;
+            string leaf = Leaf(p).ToLowerInvariant();
+            return leaf.EndsWith(".log", StringComparison.Ordinal) || leaf.EndsWith(".txt", StringComparison.Ordinal);
+        }
+
         // \\server\share, //server/share and admin shares such as C$.
         public static bool IsUnc(string path)
         {
@@ -304,6 +318,20 @@ namespace LogVice
             return false;
         }
 
+        // The folder of an open log may be searched two levels down: not a drive root, and not a folder of Windows or of the
+        // programs unless all the open logs are this PC's live logs (then their folders are the live log folders).
+        static bool CaseFolderOk(string dir, IFileProbe probe, bool live)
+        {
+            string d = MsiMatch.Norm(dir);
+            if (d.Length <= 3 || (d.Length == 2 && d[1] == ':')) return false;
+            if (live) return true;
+            string win = MsiMatch.Norm(probe.WindowsFolder), pd = MsiMatch.Norm(probe.ProgramData);
+            if (win.Length > 0 && Under(d, win)) return false;
+            if (pd.Length > 0 && Under(d, pd)) return false;
+            if (d.Length > 3 && d[1] == ':' && (Under(d, d.Substring(0, 2) + "\\program files") || Under(d, d.Substring(0, 2) + "\\program files (x86)"))) return false;
+            return true;
+        }
+
         static bool Under(string dir, string root)
         {
             return dir == root || dir.StartsWith(root + "\\", StringComparison.Ordinal);
@@ -361,8 +389,8 @@ namespace LogVice
                 foreach (Problem p in targets)
                     foreach (ProblemTry t in p.Tries)
                     {
-                        string arg = MsiMatch.LogArg(t.Command);
-                        if (arg.Length == 0 || MsiMatch.IsUnc(arg) || !probe.IsLocalDrive(arg)) continue;
+                        string arg = MsiMatch.LogArg(t.Command).Trim().Trim('"');
+                        if (!MsiMatch.SafeLogArg(arg) || !probe.IsLocalDrive(arg)) continue;
                         if (seen.Contains(MsiMatch.Norm(arg))) continue;
                         ProbeFile f = probe.Stat(arg);
                         if (f == null) continue;
@@ -379,6 +407,7 @@ namespace LogVice
                 if (EventLogs.IsChannel(s.Path ?? "") || EventLogs.IsEvent(s.Path ?? "")) continue;
                 string dir = MsiMatch.Dir(s.Path);
                 if (dir.Length == 0 || MsiMatch.IsUnc(dir) || !probe.IsLocalDrive(dir)) continue;
+                if (!CaseFolderOk(dir, probe, live)) continue;
                 if (!folders.Contains(MsiMatch.Norm(dir))) { folders.Add(MsiMatch.Norm(dir)); AddFolder(cands, seen, probe, dir, 2, 1, oldest); }
                 if (stop()) break;
             }
@@ -408,11 +437,15 @@ namespace LogVice
                 foreach (Problem p in mine) if (p != null && p.Log == null && Wants2(p)) open = true;
                 if (!open) break;
                 MsiVerdict header = null;
-                using (Stream s = probe.Open(c.Path))
+                try
                 {
-                    if (s == null) continue;
-                    header = MsiLog.Scan(s, 8192, stop);
+                    using (Stream s = probe.Open(c.Path))
+                    {
+                        if (s == null) continue;
+                        header = MsiLog.Scan(s, 8192, stop);
+                    }
                 }
+                catch (Exception) { continue; }
                 if (header == null || !header.IsMsi) continue;
                 bool amb;
                 long t = MsiLog.ParseStart(header.StartText, out amb);
@@ -441,6 +474,70 @@ namespace LogVice
                 if (user()) return null;
             }
             return found > 0 ? result : story;
+        }
+
+        // With Live on, the engine makes a new story every few seconds from the same logs. What the search found for a problem
+        // that has not changed since (same id, status, attempts and last time) is carried into the new story, so the cause
+        // does not come and go and the files are not read again. Returns how many problems got it.
+        public static int Carry(Story from, Story to)
+        {
+            if (from == null || to == null || ReferenceEquals(from, to)) return 0;
+            int n = 0;
+            foreach (Problem p in to.Problems)
+            {
+                if (p.Log != null) continue;
+                Problem o = from.Find(p.Id);
+                if (o == null || o.Log == null || o.Log.Open) continue;
+                if (o.Status != p.Status || o.Attempts != p.Attempts || o.Last != p.Last || o.Kind != p.Kind) continue;
+                RelatedLog log = new RelatedLog();
+                log.Path = o.Log.Path; log.Why = o.Log.Why; log.Open = false;
+                p.Log = log;
+                // Only a cause that the found log gave; the engine's own causes are in the new story already.
+                if (o.Cause != null && MsiMatch.SamePath(o.Cause.LogPath, o.Log.Path))
+                {
+                    Cause k = new Cause();
+                    k.Rule = o.Cause.Rule; k.Text = o.Cause.Text; k.Certain = o.Cause.Certain; k.Entry = -1;
+                    k.LogPath = o.Cause.LogPath; k.LogLine = o.Cause.LogLine; k.LogText = o.Cause.LogText;
+                    p.Cause = k;
+                    p.Checks.Clear();
+                    p.Checks.AddRange(o.Checks);
+                }
+                p.Fallback = o.Fallback;
+                n++;
+            }
+            return n;
+        }
+
+        // The person opened the installer log that the search had found for a problem. The engine links an open log to an
+        // install only by its path, its name or a date it can read; a log found by its product and the time of the file
+        // (a date such as 12/5/2026 can be read two ways) is not linked again, and its cause would move to a problem of its own.
+        // The link the search proved is kept: the open log's problem folds into the app's problem, with its cause on the line of
+        // the open log. Returns true when it did. Runs on the window's thread before the story is shown.
+        public static bool Pin(Story s, string path, string problemId, string why)
+        {
+            if (s == null || string.IsNullOrEmpty(path) || string.IsNullOrEmpty(problemId)) return false;
+            Problem app = s.Find(problemId);
+            if (app == null || (app.Kind != "app" && app.Kind != "ts")) return false;
+            if (app.Log != null && app.Log.Open) return false;
+            if (app.Cause != null && app.Cause.Certain) return false;
+            Problem msi = null;
+            foreach (Problem q in s.Problems)
+                if (q.Kind == "msi" && q.Log != null && q.Log.Open && MsiMatch.SamePath(q.Log.Path, path)) { msi = q; break; }
+            if (msi == null || msi.Cause == null) return false;
+            RelatedLog log = new RelatedLog();
+            log.Path = msi.Log.Path;
+            log.Open = true;
+            log.Why = (string.IsNullOrEmpty(why) ? "it was found for this install" : why) + " (open)";
+            app.Log = log;
+            app.Cause = msi.Cause;
+            app.Fallback = "";
+            app.Checks.Clear();
+            app.Checks.AddRange(msi.Checks);
+            foreach (int e in msi.Evidence) if (app.Evidence.Count < 400 && !app.Evidence.Contains(e)) app.Evidence.Add(e);
+            app.Ranges.AddRange(msi.Ranges);
+            if (app.Cause.Entry >= 0) app.KeyEntry = app.Cause.Entry;
+            s.Problems.Remove(msi);
+            return true;
         }
 
         // AgentExecutor.log, when it is in the folder of an open log or in this PC's Intune log folder, and not open yet.
@@ -497,13 +594,17 @@ namespace LogVice
 
         static MsiVerdict ScanFull(IFileProbe probe, string path, RelatedOptions opt, Func<bool> stop)
         {
-            using (Stream s = probe.Open(path))
+            try
             {
-                if (s == null) return null;
-                MsiVerdict v = MsiLog.Scan(s, opt.MaxBytes, stop);
-                if (v == null || v.Cancelled) return null;
-                return v;
+                using (Stream s = probe.Open(path))
+                {
+                    if (s == null) return null;
+                    MsiVerdict v = MsiLog.Scan(s, opt.MaxBytes, stop);
+                    if (v == null || v.Cancelled) return null;
+                    return v;
+                }
             }
+            catch (Exception) { return null; }
         }
 
         static void AddFolder(List<Cand> cands, HashSet<string> seen, IFileProbe probe, string folder, int depth, int group, DateTime oldest)

@@ -68,25 +68,43 @@ namespace LogVice
             return null;
         }
 
-        // The first line, oldest first, that a rule matches. Null when no rule matches. The sentence is made by Describe.
+        // The line nearest to the failure (the end of lines) that a rule matches. An earlier error that the install got past
+        // (a custom action that may fail, a retried file) is not the cause, so the search goes from the failure backwards.
+        // An Error 1722 that follows the "returned actual error code" line of the same custom action is told by msi-ca.
+        // Null when no rule matches. The sentence is made by Describe.
         public static CauseHit Match(IList<string> lines)
         {
             if (lines == null) return null;
-            for (int i = 0; i < lines.Count; i++)
+            for (int i = lines.Count - 1; i >= 0; i--)
             {
-                string m = lines[i];
-                if (string.IsNullOrEmpty(m) || m.Length < 12) continue;
-                foreach (CauseRule r in All)
+                CauseRule r = RuleOf(lines[i]);
+                if (r == null) continue;
+                int at = i;
+                if (r.Id == "msi-1722")
                 {
-                    if (!Hit(r, m)) continue;
-                    CauseHit h = new CauseHit();
-                    h.Rule = r;
-                    h.Index = i;
-                    h.Line = m;
-                    h.Checks = r.Checks;
-                    return h;
+                    // The custom action line comes just before the 1722 it causes.
+                    for (int j = i - 1; j >= 0 && j >= i - 60; j--)
+                    {
+                        CauseRule q = RuleOf(lines[j]);
+                        if (q == null || q.Id == "msi-1722") continue;
+                        if (q.Id == "msi-ca") { r = q; at = j; }
+                        break;
+                    }
                 }
+                CauseHit h = new CauseHit();
+                h.Rule = r;
+                h.Index = at;
+                h.Line = lines[at];
+                h.Checks = r.Checks;
+                return h;
             }
+            return null;
+        }
+
+        static CauseRule RuleOf(string m)
+        {
+            if (string.IsNullOrEmpty(m) || m.Length < 12) return null;
+            foreach (CauseRule r in All) if (Hit(r, m)) return r;
             return null;
         }
 
@@ -142,8 +160,10 @@ namespace LogVice
                         long code = 0;
                         int k = m.IndexOf(h.Rule.Needle, StringComparison.Ordinal);
                         StoryScan.Number(m, k + h.Rule.Needle.Length, out code);
-                        string meaning = StoryText.ExitMeaning(code);
-                        string said = meaning != null ? meaning : "not in LogVice's tables, search it with Lookup";
+                        // A custom action in a DLL or a script returns a Windows Installer code (1602, 1603, ...); a program run as a
+                        // custom action returns its own exit code, which the Windows tables do not explain (1 is not "incorrect function").
+                        string meaning = InstallerCode(code) ? StoryText.ExitMeaning(code) : null;
+                        string said = meaning != null ? meaning : InstallerCode(code) ? "not in LogVice's tables, search it with Lookup" : "the action's own code; its program or vendor says what it means";
                         bool e1722 = false;
                         for (int i = h.Index + 1; i < lines.Count && i < h.Index + 60; i++)
                             if (lines[i] != null && lines[i].IndexOf("Error 1722.", StringComparison.Ordinal) >= 0) { e1722 = true; break; }
@@ -200,6 +220,13 @@ namespace LogVice
                         break;
                     }
             }
+        }
+
+        // The codes that a custom action returns to Windows Installer: ERROR_INSTALL_USEREXIT, ERROR_INSTALL_FAILURE and the rest of
+        // the 16xx block, ERROR_NO_MORE_ITEMS (259) and ERROR_FUNCTION_NOT_CALLED (1626).
+        public static bool InstallerCode(long code)
+        {
+            return (code >= 1600 && code <= 1699) || code == 259;
         }
 
         static string Between(string m, string a, string b)

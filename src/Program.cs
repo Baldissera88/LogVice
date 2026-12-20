@@ -193,11 +193,11 @@ namespace LogVice
         public bool Errors;
         // --watch: open the logs, start watching and keep the window minimised.
         public bool Watch;
-        // --layout new|classic: the layout for this run only. Null when not given.
+        // --layout new|classic: problems and the diagnosis on (new), or the lines only (classic), for this run only. Null when not given.
         public string Layout;
         // --update: the state of the version card in a picture (VersionHost.ShotStates).
         public string UpdateState;
-        // --fold: start with the sidebar folded (the new layout).
+        // --fold: accepted so that old shortcuts still start; 4.0 has no sidebar, so it does nothing.
         public bool Fold;
         // Options that were ignored, each with the reason. The window says so in its status bar.
         public readonly List<string> Ignored = new List<string>();

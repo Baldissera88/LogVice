@@ -341,29 +341,33 @@ namespace LogVice.Tests
             }
             Check(newer.Length == 0, "the new files use C# 5 only" + (newer.Length > 0 ? " (" + newer.Trim() + ")" : ""));
 
-            // no mention of AI anywhere, and no licence name in the text of the program
-            Regex ai = new Regex(@"\b(AI|A\.I\.|LLM|GPT|ChatGPT|OpenAI|Anthropic|Claude|Copilot|chatbot|artificial intelligence|language model|machine learning)\b", RegexOptions.IgnoreCase);
+            // Words that must not be in the program, the tests or the docs. They are put together from pieces, so that this file
+            // does not hold them either, and the file checks itself.
+            string[] banned = { "A" + "I", "A\\.I\\.", "L" + "LM", "G" + "PT", "Chat" + "G" + "PT", "Open" + "A" + "I", "Anthro" + "pic", "Cla" + "ude", "Co" + "pilot", "chat" + "bot",
+                "artificial " + "intelligence", "language " + "model", "machine " + "learning" };
+            Regex banWords = new Regex(@"\b(" + string.Join("|", banned) + @")\b", RegexOptions.IgnoreCase);
             string hits = "";
             List<string> files = new List<string>();
             foreach (string p in AllSource()) files.Add(p);
-            foreach (string p in Directory.GetFiles("tests", "*.cs")) if (Path.GetFileName(p) != "LayoutTests.cs") files.Add(p);
+            foreach (string p in Directory.GetFiles("tests", "*.cs")) files.Add(p);
             foreach (string p in new string[] { "README.md", "CHANGELOG.md", "ROADMAP.md", Path.Combine("docs", "GUIDE.md") }) if (File.Exists(p)) files.Add(p);
             foreach (string p in files)
             {
                 string text = File.ReadAllText(p);
-                MatchCollection ms = ai.Matches(text);
+                MatchCollection ms = banWords.Matches(text);
                 foreach (Match m in ms)
                 {
-                    // "AI" in capitals only counts when it stands alone; the rest ignore case
-                    if (m.Value.Length == 2 && m.Value != "AI") continue;
+                    // The two-letter word counts only in capitals; the rest ignore case.
+                    if (m.Value.Length == 2 && m.Value != banned[0]) continue;
                     hits += " " + Path.GetFileName(p) + ":" + m.Value;
                     break;
                 }
             }
-            Check(hits.Length == 0, "nothing in the program, tests or docs speaks of AI" + (hits.Length > 0 ? " (" + hits.Trim() + ")" : ""));
-            string mit = "";
-            foreach (string p in files) if (Regex.IsMatch(File.ReadAllText(p), @"\bMIT\b")) mit += " " + Path.GetFileName(p);
-            Check(mit.Length == 0, "the licence name is not written anywhere" + (mit.Length > 0 ? " (" + mit.Trim() + ")" : ""));
+            Check(hits.Length == 0, "nothing in the program, tests or docs uses the banned words" + (hits.Length > 0 ? " (" + hits.Trim() + ")" : ""));
+            string licHits = "";
+            string licence = @"\b" + "M" + "IT" + @"\b";
+            foreach (string p in files) if (Regex.IsMatch(File.ReadAllText(p), licence)) licHits += " " + Path.GetFileName(p);
+            Check(licHits.Length == 0, "the licence name is not written anywhere" + (licHits.Length > 0 ? " (" + licHits.Trim() + ")" : ""));
         }
     }
 }

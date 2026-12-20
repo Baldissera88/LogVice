@@ -68,8 +68,7 @@ namespace LogVice
         {
             get
             {
-                try { return new LiveRegistry().Value(UpdateGate.PolicyKey, "DisableRelatedLogs") == "1"; }
-                catch (Exception) { return false; }
+                return ReadingPolicy.RelatedLogsDisabled(new LiveRegistry());
             }
         }
 
@@ -274,6 +273,7 @@ namespace LogVice
         {
             storyGen++;
             relatedGen++;
+            rowsGen++;
             storyTimer.Stop();
             story = Story.None;
             selProblem = null;
@@ -292,6 +292,7 @@ namespace LogVice
         {
             storyGen++;
             relatedGen++;
+            rowsGen++;
             storyTimer.Stop();
             story = Story.None;
             selProblem = null;
@@ -354,7 +355,13 @@ namespace LogVice
                 {
                     if (gen != storyGen) return;
                     storyBusy = false;
-                    if (r != null) story = r;
+                    if (r != null)
+                    {
+                        // Live: what the search for related logs found stays with the problems that did not change.
+                        if (!first) RelatedLogs.Carry(story, r);
+                        ApplyPins(r);
+                        story = r;
+                    }
                     else if (failed && story == Story.None) story = StoryEngine.Unreadable();
                     ApplyStory(true);
                     StoryRelated(story, gen);
@@ -426,6 +433,20 @@ namespace LogVice
 
         Action afterRows;
         string wantProblemId;
+        // Installer logs opened from a problem's card: path (normalised) to { path, problem id, why it was found }.
+        readonly Dictionary<string, string[]> pins = new Dictionary<string, string[]>(StringComparer.Ordinal);
+
+        // The installer logs opened from a card stay with their problem while they are open.
+        void ApplyPins(Story s)
+        {
+            if (pins.Count == 0) return;
+            foreach (string key in new List<string>(pins.Keys))
+            {
+                string[] pin = pins[key];
+                if (SourceIndex(pin[0]) < 0) { pins.Remove(key); continue; }
+                RelatedLogs.Pin(s, pin[0], pin[1], pin[2]);
+            }
+        }
 
         void StorySettingChanged()
         {
@@ -547,6 +568,7 @@ namespace LogVice
             string path = p.Log.Path;
             wantProblemId = p.Id;
             keepDemo = demoMode;
+            pins[MsiMatch.Norm(path)] = new string[] { path, p.Id, p.Log.Why };
             int line = p.Cause != null ? p.Cause.LogLine : 0;
             if (!File.Exists(path)) { Note("The log " + Path.GetFileName(path) + " is not there any more."); return; }
             OpenFiles(new string[] { path }, st.Sources.Count > 0 && !loading, false);

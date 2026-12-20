@@ -156,6 +156,7 @@ namespace LogVice
                     }
                     else if (p.Fallback.Length > 0) sb.Append("    ").Append(p.Fallback).Append("\r\n");
                     if (p.Also.Length > 0) sb.Append("    ").Append(p.Also).Append("\r\n");
+                    if (p.Rule.Length > 0) sb.Append("    ").Append(p.Rule).Append("\r\n");
                     foreach (string c in p.Checks) sb.Append("    Check: ").Append(c).Append("\r\n");
                 }
                 int rest = Problems.Count - shown;
@@ -204,6 +205,7 @@ namespace LogVice
                     }
                     else if (p.Fallback.Length > 0) sb.Append("<br>").Append(Exporter.Escape(p.Fallback));
                     if (p.Also.Length > 0) sb.Append("<br>").Append(Exporter.Escape(p.Also));
+                    if (p.Rule.Length > 0) sb.Append("<br>").Append(Exporter.Escape(p.Rule));
                     foreach (string c in p.Checks) sb.Append(" <i>Check: ").Append(Exporter.Escape(c)).Append("</i>");
                     sb.Append("</li>\r\n");
                 }
