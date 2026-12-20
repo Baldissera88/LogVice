@@ -222,7 +222,6 @@ namespace LogVice.Tests
             bool keys = false, f6 = false;
             foreach (string[] row in HelpTexts.Shortcuts) { if (row[0].StartsWith("Ctrl+1")) keys = true; if (row[0] == "F6") f6 = true; }
             Check(listed && keys && f6, "--view, Ctrl+1 to Ctrl+9 and F6 are in the help tables");
-            Check(HeaderFold.Order[4] == HeaderFold.Views && Array.IndexOf(HeaderFold.FoldOrder, HeaderFold.Views) > Array.IndexOf(HeaderFold.FoldOrder, HeaderFold.Live), "the Views button follows Open and folds after Live");
         }
 
         static void ViewsAll()

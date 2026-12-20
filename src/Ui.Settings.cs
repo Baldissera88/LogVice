@@ -1083,14 +1083,9 @@ namespace LogVice
 
         void OpenSettings(string page, string setting)
         {
-            if (newLayout)
-            {
-                ShowPlace(ShellPlaces.Settings, PlaceState.Make("page", page, "setting", setting), true);
-                return;
-            }
             if (settingsOpen != null && !settingsOpen.IsDisposed) { settingsOpen.Activate(); return; }
             Telemetry.Count("settings");
-            SettingsDialog d = new SettingsDialog(theme, page, localLocations, newLayout ? LayoutChoice.New : LayoutChoice.Classic);
+            SettingsDialog d = new SettingsDialog(theme, page, localLocations, LayoutChoice.Classic); // seam
             settingsOpen = d;
             WireSettings(d);
             if (setting != null) d.Shown += delegate { d.ShowPage(SettingsCatalog.Find(setting) != null ? SettingsCatalog.Find(setting).Page : page, setting); };
@@ -1115,33 +1110,20 @@ namespace LogVice
             d.HighlightsChanged += delegate
             {
                 rules = new List<HighlightRule>(d.Rules);
-                if (hlFilter > 0) hlFilter = -1;
+                if (fs.Highlight != null && fs.Highlight != "*") { fs.Highlight = null; RebuildView(false); }
                 RebuildMarks();
             };
-            // Embedded in the window: the layout changes when the choice is made. The classic dialog applies it when it closes.
-            d.LayoutChanged += delegate { if (d.Embedded && d.LayoutPicked != null) SetLayoutLater(d.LayoutPicked == LayoutChoice.New, true); };
-            d.SidebarChanged += delegate { if (newLayout) FitSidebar(); };
         }
 
         void AfterSettings(SettingsDialog d)
         {
             ApplySettings();
-            if (d.Embedded) return;
-            string pick = LayoutChoice.Picked(newLayout ? LayoutChoice.New : LayoutChoice.Classic, Settings.Get(LayoutChoice.PrefKey));
-            if (pick != null && LayoutChoice.CanSwitch(layoutPolicy)) SetLayoutLater(pick == LayoutChoice.New, false);
         }
 
         // Add highlight from the selected row: Settings opens on the rule editor.
         void OpenSettingsWithRule(HighlightRule seed)
         {
             if (settingsOpen != null && !settingsOpen.IsDisposed) return;
-            if (newLayout)
-            {
-                ShowPlace(ShellPlaces.Settings, PlaceState.Make("page", SettingsCatalog.Highlights), true);
-                SettingsDialog e = settingsOpen;
-                if (e != null) e.BeginInvoke((MethodInvoker)delegate { e.AddRule(seed); });
-                return;
-            }
             SettingsDialog d = new SettingsDialog(theme, SettingsCatalog.Highlights, localLocations, LayoutChoice.Classic);
             settingsOpen = d;
             WireSettings(d);

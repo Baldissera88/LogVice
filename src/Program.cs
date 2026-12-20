@@ -130,6 +130,7 @@ namespace LogVice
                 initialized = true;
                 Settings.ReadOnly = Options.Shot != null;
                 Settings.Migrate();
+                Settings.Migrate400();
                 StartTiming.Mark("Settings read");
                 Theme.Override = Options.Theme;
                 if (Options.Shot == null) Theme.KeepEarlierChoice();

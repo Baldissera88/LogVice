@@ -222,11 +222,13 @@ namespace LogVice
     public sealed partial class MainForm
     {
         Bookmarks bm = new Bookmarks();
-        bool bmOnly;
-        StatChip cMarked;
+        bool bmOnly
+        {
+            get { return fs.Bookmarks; }
+        }
         NoteCard noteCard;
         ErrorTimeline timeline;
-        bool timelineOn = true;
+        bool timelineOn;
 
         void BuildTimeline()
         {
@@ -245,29 +247,36 @@ namespace LogVice
                 Telemetry.Count("timeline_drag");
                 LimitTime(from, to);
             };
-            timelineOn = Settings.GetBool("ShowTimeline", true);
+            timelineOn = Settings.GetBool("ShowTimeline", false);
+        }
+
+        // The thin strip of the errors over time: on or off, kept as a setting.
+        void SetTimeline(bool on)
+        {
+            timelineOn = on;
+            if (lines != null) lines.Tabs.TimelineOn = on;
+            Settings.SetBool("ShowTimeline", on);
+            SyncTimeline();
         }
 
         // The time limits of the filter, set from the timeline.
         void LimitTime(long from, long to)
         {
-            SetTimeLimit(true, from);
-            SetTimeLimit(false, to);
-            filterBar.PerformLayout();
+            fs.From = from;
+            fs.To = to;
             RebuildView(false);
             Note("Showing " + Fmt.Time(from).Substring(11) + " to " + Fmt.Time(to).Substring(11) + ". Press Esc to show all times again.");
         }
 
         bool TimeLimited
         {
-            get { return fromK != long.MinValue || toK != long.MaxValue; }
+            get { return fs.Limited; }
         }
 
         void ClearTimeLimits()
         {
-            SetTimeLimit(true, long.MinValue);
-            SetTimeLimit(false, long.MaxValue);
-            filterBar.PerformLayout();
+            fs.From = long.MinValue;
+            fs.To = long.MaxValue;
             RebuildView(false);
         }
 
@@ -275,7 +284,7 @@ namespace LogVice
         void SyncTimeline()
         {
             if (timeline == null) return;
-            bool want = timelineOn && cmp == null && viewKind == ViewKind.Logs && !LogsHidden && !start.Visible && st.Sources.Count > 0 && !loading && viewCount > 0;
+            bool want = timelineOn && cmp == null && viewKind == ViewKind.Logs && !start.Visible && st.Sources.Count > 0 && !loading && viewCount > 0;
             if (want)
             {
                 long sel = Store.NoTime;
@@ -289,16 +298,10 @@ namespace LogVice
 
         // ---------- bookmarks ----------
 
-        void BuildMarkedChip()
-        {
-            cMarked = Chip("Bookmarks", 0, "Show only the bookmarked rows. Click again to show every row", delegate { SetMarkedFilter(!bmOnly); });
-            cMarked.Selected = false;
-        }
-
         void SetMarkedFilter(bool on)
         {
-            if (bmOnly == on) return;
-            bmOnly = on;
+            if (fs.Bookmarks == on) return;
+            fs.Bookmarks = on;
             RefreshMarks();
             RebuildView(false);
         }
@@ -306,11 +309,6 @@ namespace LogVice
         // The counts, the chip and the note card follow the bookmarks.
         void RefreshMarks()
         {
-            if (cMarked == null) return;
-            cMarked.SetCount(bm.Count, false);
-            cMarked.Selected = bmOnly;
-            cMarked.Invalidate();
-            chipRow.ShowMarked = bm.Count > 0 || bmOnly;
             grid.Bm = bm;
             grid.Invalidate();
             ShowDetails();
@@ -427,7 +425,7 @@ namespace LogVice
                 if (noteCard.Visible) noteCard.Visible = false;
                 return;
             }
-            noteCard.SetNote(note, body.Width);
+            noteCard.SetNote(note, detail != null ? detail.Width : body.Width);
             noteCard.Visible = true;
         }
 
@@ -453,8 +451,8 @@ namespace LogVice
         void ResetMarks()
         {
             bm = new Bookmarks();
-            bmOnly = false;
-            if (cMarked != null) RefreshMarks();
+            fs.Bookmarks = false;
+            RefreshMarks();
         }
     }
 }

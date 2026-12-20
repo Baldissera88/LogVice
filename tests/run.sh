@@ -16,7 +16,6 @@ TESTS="$TESTS tests/ViewsTests.cs"
 TESTS="$TESTS tests/NamesTests.cs"
 TESTS="$TESTS tests/WatchTests.cs"
 TESTS="$TESTS tests/ReviewTests.cs"
-TESTS="$TESTS tests/ShellTests.cs"
 TESTS="$TESTS tests/UpdateTests.cs"
 TESTS="$TESTS tests/UpdateErrorTests.cs"
 TESTS="$TESTS tests/UpdateWaitTests.cs"
@@ -26,6 +25,7 @@ TESTS="$TESTS tests/VersionCardTests.cs"
 TESTS="$TESTS tests/VersionHostTests.cs"
 TESTS="$TESTS tests/DiagnosisTests.cs"
 TESTS="$TESTS tests/RelatedLogsTests.cs"
+TESTS="$TESTS tests/LayoutTests.cs"
 mcs -langversion:5 -nostdlib -noconfig -warnaserror+ \
   -r:$API/mscorlib.dll -r:$API/System.dll -r:$API/System.Core.dll -r:$API/System.Drawing.dll -r:$API/System.Windows.Forms.dll -r:$API/Accessibility.dll -r:$API/System.IO.Compression.dll -r:$API/System.IO.Compression.FileSystem.dll -r:LogVice.exe \
   -out:tests/LogViceTests.exe $TESTS

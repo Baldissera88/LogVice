@@ -40,28 +40,4 @@ namespace LogVice
             return want < min ? min : want;
         }
     }
-
-    // The buttons of the header, left to right, and which of them fold into the More menu when the window is narrow.
-    public static class HeaderFold
-    {
-        public const string Back = "Back", Forward = "Forward", Start = "Start", Open = "Open", Browse = "Browse", Follow = "Follow",
-            Live = "Live", Views = "Views", Save = "Save", Stop = "Stop", Reload = "Reload", Lookup = "Lookup", Theme = "Theme", Settings = "Settings", Help = "Help";
-        public const string Watch = "Watch";
-
-        public static readonly string[] Order = { Back, Forward, Start, Open, Views, Browse, Follow, Live, Watch, Save, Stop, Reload, Lookup, Theme, Settings, Help };
-
-        // The first to fold first. Back, Forward, Start, Open, Settings, Help and Stop always stay.
-        public static readonly string[] FoldOrder = { Reload, Lookup, Follow, Save, Browse, Watch, Live, Views, Theme };
-
-        // names and widths run in step: the buttons that are shown, with their margins. Returns the names that fold, first to go first.
-        public static List<string> Folded(string[] names, int[] widths, int moreWidth, int room)
-        {
-            int[] order = new int[FoldOrder.Length];
-            for (int i = 0; i < order.Length; i++) order[i] = Array.IndexOf(names, FoldOrder[i]);
-            bool[] hidden = NarrowFit.Hidden(widths, order, moreWidth, room);
-            List<string> list = new List<string>();
-            foreach (int i in order) if (i >= 0 && hidden[i]) list.Add(names[i]);
-            return list;
-        }
-    }
 }
