@@ -51,25 +51,16 @@ namespace LogVice
             return r;
         }
 
-        // The made-up newer version of a picture.
-        const string DemoLatest = "4.0.0";
-
-        // The notes of a version that is still a draft in the changelog, with the heading of a release.
-        static string DraftNotes(string version)
+        // The made-up newer version of a picture: the next patch version after the one that runs.
+        static string DemoLatest
         {
-            StringBuilder sb = new StringBuilder();
-            bool take = false;
-            foreach (string raw in (ReleaseNotes.Changelog ?? "").Replace("\r\n", "\n").Split('\n'))
+            get
             {
-                if (raw.StartsWith("## ", StringComparison.Ordinal))
-                {
-                    take = raw.StartsWith("## Draft for " + version, StringComparison.Ordinal);
-                    if (take) { sb.Append("## ").Append(version).Append('\n'); continue; }
-                }
-                if (take) sb.Append(raw).Append('\n');
+                string[] p = Program.Version.Split('.');
+                int patch;
+                if (p.Length == 3 && int.TryParse(p[2], out patch)) return p[0] + "." + p[1] + "." + (patch + 1).ToString(CultureInfo.InvariantCulture);
+                return Program.Version;
             }
-            string text = sb.ToString().Trim();
-            return text.Length == 0 ? null : text;
         }
 
         public static UpdateInfo DemoInfo()
@@ -83,8 +74,7 @@ namespace LogVice
             r.SumsUrl = Updates.ReleasesUrl + "/download/v" + DemoLatest + "/SHA256SUMS.txt";
             r.CheckedUtc = DateTime.UtcNow.AddMinutes(-3);
             r.Notes = ReleaseNotes.Section(ReleaseNotes.Changelog, DemoLatest);
-            if (string.IsNullOrEmpty(r.Notes)) r.Notes = DraftNotes(DemoLatest);
-            r.Notes = r.Notes ?? "No release notes were published with this version.";
+            if (string.IsNullOrEmpty(r.Notes)) r.Notes = "### Fixed\n\n- A made-up fix, for the picture of this window.";
             return r;
         }
 
@@ -556,7 +546,10 @@ namespace LogVice
                     if (sel == "waiting") text = InstallerWait.WaitText;
                     f.ShowStep(step, text);
                     if (page == "updating-failed")
-                        f.ShowProblem(UpdateJob.ExitProblem(1603, @"C:\Users\Admin\AppData\Local\LogVice\Updates\LogVice-update-3.0.0\install.log"), @"C:\Users\Admin\AppData\Local\LogVice\Updates\LogVice-update-3.0.0\install.log");
+                    {
+                        string failLog = @"C:\Users\Admin\AppData\Local\LogVice\Updates\LogVice-update-" + demo.Latest + @"\install.log";
+                        f.ShowProblem(UpdateJob.ExitProblem(1603, failLog), failLog);
+                    }
                 };
                 return f;
             }

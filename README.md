@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <img alt="Version 3.3.1" src="https://img.shields.io/badge/version-3.3.1-005fb8">
+  <img alt="Version 4.0.0" src="https://img.shields.io/badge/version-4.0.0-005fb8">
   <a href="../../actions/workflows/build.yml"><img alt="Build" src="../../actions/workflows/build.yml/badge.svg"></a>
   <img alt="Windows 10, 11 and Server 2016 or later" src="https://img.shields.io/badge/Windows-10%20%7C%2011%20%7C%20Server%202016%2B-0078d4">
   <img alt=".NET Framework 4.8 included in Windows" src="https://img.shields.io/badge/.NET%20Framework-4.8%20(in%20Windows)-512bd4">
@@ -18,9 +18,15 @@
 </p>
 
 
-![LogVice showing demo logs of a made-up laptop, merged by time](docs/images/main-vice.png)
+![LogVice with a failed install selected: what went wrong, the most likely cause, what to check, and the log lines](docs/images/main-vice.png)
 
 LogVice is a log viewer for endpoint admins. It opens ConfigMgr and Intune logs the way CMTrace does, and also Windows logs, event logs and JSON Lines logs. It is one small exe that reads your logs without changing them, and it is free to use.
+
+- **The answer first.** A card says what went wrong, the most likely cause and what to check. The log lines come second.
+- **Rules built into LogVice.** All diagnosis runs on your PC, the logs are only read, and nothing is sent anywhere.
+- **Related logs.** When an install failed, LogVice finds the installer's own log next to the one you have and names the cause.
+- **One search box.** Ctrl+K finds text, filters rows, looks up a code and runs any command.
+- **Still a fast viewer.** Big logs open in the background, several logs merge by time, and Live follows them.
 
 ## What you can do
 
@@ -51,12 +57,11 @@ LogVice is a log viewer for endpoint admins. It opens ConfigMgr and Intune logs 
     <td align="center">Error timeline</td>
   </tr>
   <tr>
-    <!-- TODO(image): problem-download-vice.png replaces findings-vice.png (--page problem-download) -->
-    <td><img src="docs/images/findings-vice.png" alt="The problem card and the list of problems found in the demo logs"></td>
+    <td><img src="docs/images/problem-download-vice.png" alt="The card for a failed download that led to a failed install, with the list of problems"></td>
     <td><img src="docs/images/watch-vice.png" alt="The Watch window with counts, the last hour and the newest rows"></td>
   </tr>
   <tr>
-    <td align="center">Findings</td>
+    <td align="center">Problems and diagnosis</td>
     <td align="center">Watch window</td>
   </tr>
   <tr>
@@ -77,8 +82,7 @@ LogVice is a companion to [TrackVice](https://github.com/Baldissera88/TrackVice)
 
 LogVice 4.0 has one window and puts the answer first, the lines second. The classic layout and the 3.0 sidebar layout are gone.
 
-![LogVice with a problem selected: the card, the problems and the lines](docs/images/main-vice.png)
-<!-- TODO(image): retake docs/images/main-vice.png with --page main (Contoso Timesheet 4.2 selected, card unfolded) -->
+![A task sequence that failed at a step, with the last lines of the step](docs/images/problem-ts-vice.png)
 
 - A **top bar** with the LogVice mark, the open logs as one pill ("9 logs · CONTOSO-LT0417"), one search box (Ctrl+K), Live, Watch and a **...** menu with everything else.
 - A **card** that says what failed, the most likely cause and what to check, with **Show the lines** and **Copy for ticket**.
@@ -87,10 +91,18 @@ LogVice 4.0 has one window and puts the answer first, the lines second. The clas
 
 The start page has three big actions: Open logs, Browse this PC and Look around, and your recent logs. Turn the card and the problem list off under Settings > Log list > **Show problems and the diagnosis**, or start with `--layout classic` for one run. An administrator can fix this with the policy `Layout` (existing policies keep working). See the [guide](docs/GUIDE.md#the-window).
 
+## What's new in 4.0
+
+- One window that answers first: a card with what went wrong, the most likely cause and what to check, a list of problems, and the lines.
+- One search box (Ctrl+K) and a **...** menu replace the header buttons, the filter row, the stat tiles, the sidebar layout and the command palette.
+- Look for related logs, a new start page, and Layout policy values `Classic` (lines only) and `New` (diagnosis always on).
+
+The full list is in the [changelog](CHANGELOG.md) and the [guide](docs/GUIDE.md#whats-new-in-40).
+
 ## Quick start
 
 1. **Open or drop a log.** Press Ctrl+O, or drop one or more files on the window. Several files are merged by time. No log at hand? Choose **Look around** on the start page for made-up logs.
-2. **Read the colours and counts.** Red rows are errors and yellow rows are warnings. The boxes at the top count entries, errors, warnings and information. Select one to show or hide those rows. The strip under them is the error timeline.
+2. **Read the colours and counts.** Red rows are errors and yellow rows are warnings. The tabs under the card count the errors and all rows. The wavy-line button above the lines turns on the error timeline.
 3. **Search.** Ctrl+K opens the search: type text to find it, Ctrl+Enter filters the rows to it, `comp:AppEnforce` and `thread:5096` limit the rows, and a code such as `1603` offers **Look up**. F3 goes to the next match and F8 to the next error.
 4. **Look up an error.** Select a row. A code in the message is a link, and the detail pane says what it means. Ctrl+L looks up any code.
 5. **Read the card.** It says what failed, the most likely cause and what to check next. Select a problem in the list at the left, or **Show the lines** to see its rows. **...** > **Views** opens the logs and filter for a task, and Ctrl+Shift+W opens the Watch window.
@@ -144,8 +156,8 @@ LogVice is compiled against the .NET Framework 4.5 API so the same exe runs on e
 | Setting | Value |
 |---|---|
 | Install command | `msiexec /i LogVice.msi /qn` |
-| Uninstall command | `msiexec /x {21260890-8AF3-4B90-9E11-E0B87E6DADCE} /qn` |
-| Detection | MSI product code `{21260890-8AF3-4B90-9E11-E0B87E6DADCE}` (version 3.3.1) |
+| Uninstall command | `msiexec /x {93A761AD-E4CD-4A2F-8A52-DA8255DE0FBD} /qn` |
+| Detection | MSI product code `{93A761AD-E4CD-4A2F-8A52-DA8255DE0FBD}` (version 4.0.0) |
 | Upgrade code | `{2A8DF866-E6D4-4A44-ABAC-C64CA0D367B3}` (the same for every version) |
 
 Each new version has a new product code, listed in the [changelog](CHANGELOG.md) and in the release notes. More in [Deploy with Intune or ConfigMgr](docs/GUIDE.md#deploy-with-intune-or-configmgr).
@@ -165,6 +177,7 @@ Right after the window is shown, and then every 6 hours while it is open, LogVic
 
 LogVice reads your logs on your computer. Files are opened read-only with full sharing, so clients keep writing and rolling them. LogVice writes nothing else, except its settings in `HKEY_CURRENT_USER\Software\LogVice`, the names of Intune IDs if you use that feature, a temporary copy of an ETL file while it is read, the files of an update you choose to install, and the files you save, such as sessions, exports and collected zips.
 
+- **Diagnosis and related logs.** The diagnosis is rules built into LogVice and runs on this PC. The search for related logs, such as the MSI log of a failed install, is local and read-only: it looks in folders on this PC, only reads the files it finds, and sends nothing anywhere. Turn it off under Settings > Reading, or with `DisableRelatedLogs`.
 - **Updates.** Right after the window is shown and then every 6 hours while it is open, LogVice asks `api.github.com` for the latest release of this repository. Turn it off under Settings > Updates, or with `DisableUpdateCheck`.
 - **Anonymous usage data.** Off until you turn it on. Then, once a day, LogVice sends the version, the Windows build, which features you used and how often, the log formats you opened, and the type of a crash, with a random install ID. Never paths, file names, log text, or computer, user or domain names. Settings > Data and privacy shows the exact text before anything is sent. Turn it off there, or for everyone with `DisableUsageData`. The [guide](docs/GUIDE.md#privacy) lists everything.
 - **Names for Intune IDs.** Optional. Only if you sign in under Settings > Intune names, LogVice asks Microsoft Graph for the names of the IDs in your logs, read only, and sends only the IDs, never log text. The names are saved on this PC for 7 days. Turn it off for everyone with `DisableGraphSignIn`. The [guide](docs/GUIDE.md#names-for-intune-ids) lists the permissions.
