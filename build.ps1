@@ -112,13 +112,16 @@ $sources = @(
     'src\Ui.ShellContract.cs',
     'src\Ui.Shell.cs',
     'src\Ui.ShellHost.cs',
-    'src\Ui.CommandPalette.cs',
     'src\Ui.Commands.cs',
     'src\Ui.V3Home.cs',
     'src\Ui.V3Findings.cs',
     'src\Ui.V3Views.cs',
     'src\Ui.V3Recent.cs',
-    'src\Ui.V3Settings.cs'
+    'src\Ui.V3Settings.cs',
+    'src\SearchModel.cs',
+    'src\Ui.Search.cs',
+    'src\Ui.Start.cs',
+    'src\Ui.Seams.C.cs'
 )
 
 $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'

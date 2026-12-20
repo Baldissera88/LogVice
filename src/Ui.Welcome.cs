@@ -10,6 +10,8 @@ namespace LogVice
     {
         public Glyph Glyph;
         public string Title, Desc;
+        // The key that does the same, such as Ctrl+O. Drawn small under the text.
+        public string Hint = "";
 
         public WelcomeCard(Glyph glyph, string title, string desc)
         {
@@ -28,7 +30,8 @@ namespace LogVice
         public int Measure(int width)
         {
             int tw = Math.Max(Dpi.S(80), width - TextX - Dpi.S(20));
-            return Math.Max(Dpi.S(96), Dpi.S(20) + Fonts.UiSemibold.Height + Dpi.S(6) + Draw.WrapHeight(Desc, Fonts.Ui, tw) + Dpi.S(20));
+            int hint = Hint.Length > 0 ? Fonts.Small.Height + Dpi.S(8) : 0;
+            return Math.Max(Dpi.S(96), Dpi.S(20) + Fonts.UiSemibold.Height + Dpi.S(6) + Draw.WrapHeight(Desc, Fonts.Ui, tw) + hint + Dpi.S(20));
         }
 
         protected override void OnMouseWheel(MouseEventArgs e)
@@ -51,7 +54,9 @@ namespace LogVice
             int y = Dpi.S(20);
             Draw.Text(g, Title, Fonts.UiSemibold, new Rectangle(x, y, tw, Fonts.UiSemibold.Height + 2), T.Text, Draw.Line);
             y += Fonts.UiSemibold.Height + Dpi.S(6);
-            Draw.Text(g, Desc, Fonts.Ui, new Rectangle(x, y, tw, Math.Max(0, Height - y)), T.Text2, Draw.Wrap);
+            int hint = Hint.Length > 0 ? Fonts.Small.Height + Dpi.S(8) : 0;
+            Draw.Text(g, Desc, Fonts.Ui, new Rectangle(x, y, tw, Math.Max(0, Height - y - hint)), T.Text2, Draw.Wrap);
+            if (hint > 0) Draw.Text(g, Hint, Fonts.Small, new Rectangle(x, Height - Dpi.S(14) - Fonts.Small.Height, tw, Fonts.Small.Height + 2), T.Text3, Draw.Line);
         }
 
         protected override void OnKeyDown(KeyEventArgs e)
@@ -112,6 +117,8 @@ namespace LogVice
         readonly string name, detail;
         bool exists;
         bool pinHot;
+        // The place of the logs after the name. A narrow page shows the name only.
+        public bool ShowWhere = true;
         public event EventHandler PinClicked, MenuRequested;
 
         public RecentRow(RecentEntry entry)
@@ -204,7 +211,7 @@ namespace LogVice
             int nw = Math.Min(Draw.Measure(name, Fonts.Ui).Width + 2, Math.Max(0, (right - x) * 2 / 3));
             Draw.Text(g, name, Fonts.Ui, new Rectangle(x, 0, nw, Height), exists ? theme.Text : theme.Text3, Draw.Line);
             x += nw + Dpi.S(12);
-            Draw.Text(g, exists ? detail : "Not found \u00b7 " + detail, Fonts.Small, new Rectangle(x, 0, Math.Max(0, right - x), Height), theme.Text3, Draw.Line | TextFormatFlags.PathEllipsis);
+            if (ShowWhere || !exists) Draw.Text(g, exists ? detail : "Not found \u00b7 " + detail, Fonts.Small, new Rectangle(x, 0, Math.Max(0, right - x), Height), theme.Text3, Draw.Line | TextFormatFlags.PathEllipsis);
             if (Entry.Pinned || hot)
             {
                 Rectangle pr = PinRect();
@@ -213,415 +220,6 @@ namespace LogVice
                 Draw.Icon(g, Glyph.Pin, new RectangleF(pr.X + (pr.Width - ps) / 2f, pr.Y + (pr.Height - ps) / 2f, ps, ps), Entry.Pinned ? theme.Accent : theme.Text3);
             }
             if (Focused && ShowFocusCues) Draw.Stroke(g, r, Dpi.F(5), theme.Accent, Dpi.F(1.5f));
-        }
-    }
-
-    // The page shown when nothing is open and for Start: four ways to begin, the recent entries and the folders found here.
-    public sealed partial class StartPage : FluentControl, IScrollHost
-    {
-        public const string HeadTitle = "Welcome to LogVice";
-        public const string HeadDesc = "Read ConfigMgr, Intune and Windows logs. They are opened read-only and stay on this computer. How do you want to start?";
-        const string Foot = "Reads CMTrace and Intune IME, SMS trace, CBS, DISM and Panther, Windows Update ETL traces, Windows event logs, JSON Lines logs and plain text logs. Drop files anywhere in the window to open them. Hold Ctrl while dropping to merge with what is already open.";
-        const int MaxRecent = 8;
-
-        readonly WelcomeHead head = new WelcomeHead(HeadTitle, HeadDesc);
-        Vice.Shared.VersionChip versionChip;
-        Vice.Shared.VersionBar versionBar;
-        readonly WelcomeCard cOpen, cBrowse, cFollow, cLook;
-        public readonly FlatButton ResumeButton;
-        readonly FlatButton bCollect;
-        // "Try the new UI": fixed at the top right, it does not scroll.
-        readonly FlatButton bTry;
-        readonly FluentTextBox search;
-        // The question about usage data. Null when it is not asked.
-        UsagePrompt usage;
-        readonly List<LocationCard> cards = new List<LocationCard>();
-        readonly List<RecentRow> rows = new List<RecentRow>();
-        List<RecentEntry> allRecent = new List<RecentEntry>();
-        public event Action<string[]> OpenRecent;
-        public event Action<RecentEntry> PinToggled, RecentRemoved;
-        public event Action<LogLocation> OpenLocation;
-        public event EventHandler OpenRequested, BrowseRequested, FollowRequested, DemoRequested, ResumeRequested, CollectRequested;
-        public event Action<string[]> CompareRequested;
-        public event EventHandler TryNewLayout;
-        int recentY, locY, footY, emptyY, contentH, scrollY;
-        bool searching = true;
-        bool hasResume;
-
-        public StartPage()
-        {
-            TabStop = false;
-            SetStyle(ControlStyles.Selectable, false);
-            AllowDrop = true;
-            cOpen = new WelcomeCard(Glyph.Open, "Open a log", "Choose log files, or drop them in this window. Several files are merged by time.");
-            cBrowse = new WelcomeCard(Glyph.Browse, "Browse logs", "ConfigMgr, Intune and Windows logs found on this PC, or on another computer you connect to.");
-            cFollow = new WelcomeCard(Glyph.Follow, "Follow an item", "Pick an app, update or package and see every client log line about it in one timeline.");
-            cLook = new WelcomeCard(Glyph.Rows, "Look around", "Open made-up ConfigMgr and Intune logs from a made-up laptop. Nothing on this PC is read.");
-            cOpen.Click += delegate { if (OpenRequested != null) OpenRequested(this, EventArgs.Empty); };
-            cBrowse.Click += delegate { if (BrowseRequested != null) BrowseRequested(this, EventArgs.Empty); };
-            cFollow.Click += delegate { if (FollowRequested != null) FollowRequested(this, EventArgs.Empty); };
-            cLook.Click += delegate { if (DemoRequested != null) DemoRequested(this, EventArgs.Empty); };
-            ResumeButton = new FlatButton("Back to the log", Glyph.Back);
-            ResumeButton.Outline = true;
-            ResumeButton.Visible = false;
-            ResumeButton.Click += delegate { if (ResumeRequested != null) ResumeRequested(this, EventArgs.Empty); };
-            bCollect = new FlatButton("Collect logs for a case\u2026", Glyph.Save);
-            bCollect.Outline = true;
-            bCollect.Click += delegate { if (CollectRequested != null) CollectRequested(this, EventArgs.Empty); };
-            bTry = new FlatButton("Try the new UI", Glyph.Rows);
-            bTry.Outline = true;
-            bTry.Visible = false;
-            bTry.Click += delegate { if (TryNewLayout != null) TryNewLayout(this, EventArgs.Empty); };
-            search = new FluentTextBox(Glyph.Search, "Search recent files");
-            search.Width = Dpi.S(260);
-            search.TextChanged += delegate { Refill(); };
-            Controls.Add(head);
-            Controls.Add(cOpen);
-            Controls.Add(cBrowse);
-            Controls.Add(cFollow);
-            Controls.Add(cLook);
-            Controls.Add(ResumeButton);
-            Controls.Add(bCollect);
-            Controls.Add(search);
-            Controls.Add(bTry);
-            InitViews();
-            if (Telemetry.CanAsk) AddUsageQuestion();
-            ThemedScroll.Attach(this, new PageScroll(this), delegate { return theme; });
-        }
-
-        // The version chip after the title and the bar for a newer release under it. Set once by the window.
-        public void SetVersion(Vice.Shared.VersionChip chip, Vice.Shared.VersionBar bar)
-        {
-            if (versionChip != null || chip == null || bar == null) return;
-            versionChip = chip;
-            versionBar = bar;
-            chip.Relayout += delegate { PerformLayout(); };
-            bar.Relayout += delegate { PerformLayout(); };
-            Controls.Add(chip);
-            Controls.Add(bar);
-            PerformLayout();
-        }
-
-        // Asked once: either answer hides it for good.
-        void AddUsageQuestion()
-        {
-            usage = new UsagePrompt();
-            usage.TurnedOn += delegate { Telemetry.Data.SetOn(true); RemoveUsageQuestion(); };
-            usage.Declined += delegate { Telemetry.Data.SetOn(false); RemoveUsageQuestion(); };
-            usage.WhatRequested += delegate
-            {
-                using (UsageForm f = new UsageForm(theme, Telemetry.Data, Telemetry.ShotDemo ? UsageData.SampleId : null)) f.ShowDialog(FindForm());
-            };
-            usage.ApplyTheme(theme);
-            Controls.Add(usage);
-        }
-
-        void RemoveUsageQuestion()
-        {
-            if (usage == null) return;
-            Controls.Remove(usage);
-            usage.Dispose();
-            usage = null;
-            PerformLayout();
-            Invalidate();
-        }
-
-        public IEnumerable<Control> Cards
-        {
-            get
-            {
-                yield return cOpen;
-                yield return cBrowse;
-                yield return cFollow;
-                yield return cLook;
-                yield return ResumeButton;
-                yield return bCollect;
-                yield return bTry;
-                foreach (Control b in ViewButtons()) yield return b;
-                if (usage != null) foreach (Control b in usage.Buttons) yield return b;
-            }
-        }
-
-        // Whether the button for the new layout is offered. It is not when a policy fixes the layout or the new layout is on.
-        public bool TryShown
-        {
-            get { return bTry.Visible; }
-            set
-            {
-                bTry.Visible = value;
-                PerformLayout();
-            }
-        }
-
-        public void SetResume(string label)
-        {
-            hasResume = !string.IsNullOrEmpty(label);
-            if (!hasResume)
-            {
-                ResumeButton.Visible = false;
-            }
-            else
-            {
-                if (label.Length > 44) label = label.Substring(0, 43) + "\u2026";
-                ResumeButton.Text = "Back to " + label;
-                ResumeButton.Visible = true;
-            }
-            PerformLayout();
-            Invalidate();
-        }
-
-        // Where the start page is scrolled to, for the themed scroll bar.
-        sealed class PageScroll : IScrollSource
-        {
-            readonly StartPage page;
-            public PageScroll(StartPage page) { this.page = page; }
-            public int ScrollView { get { return page.Height; } }
-            public int ScrollContent { get { return page.contentH; } }
-            public int ScrollPos { get { return page.scrollY; } }
-            public bool ScrollShown { get { return page.Visible; } }
-            public void ScrollTo(int pos) { page.ScrollToPos(pos); }
-        }
-
-        void ScrollToPos(int pos)
-        {
-            int n = Math.Max(0, Math.Min(Math.Max(0, contentH - Height), pos));
-            if (n == scrollY) return;
-            scrollY = n;
-            PerformLayout();
-        }
-
-        public void ScrollBy(int delta)
-        {
-            int max = Math.Max(0, contentH - Height);
-            int n = Math.Max(0, Math.Min(max, scrollY - delta / 120 * Dpi.S(60)));
-            if (n == scrollY) return;
-            scrollY = n;
-            PerformLayout();
-        }
-
-        protected override void OnMouseWheel(MouseEventArgs e)
-        {
-            ScrollBy(e.Delta);
-            base.OnMouseWheel(e);
-        }
-
-        public void SetLocations(List<LogLocation> list)
-        {
-            SuspendLayout();
-            foreach (LocationCard c in cards) { Controls.Remove(c); c.Dispose(); }
-            cards.Clear();
-            searching = list == null;
-            if (list != null)
-            {
-                int n = 0;
-                foreach (LogLocation l in list)
-                {
-                    if (n++ >= 10) break;
-                    LocationCard card = new LocationCard(l);
-                    card.ApplyTheme(theme);
-                    LogLocation loc = l;
-                    card.Click += delegate { if (OpenLocation != null) OpenLocation(loc); };
-                    cards.Add(card);
-                    Controls.Add(card);
-                }
-            }
-            ResumeLayout(true);
-            Invalidate();
-        }
-
-        public void SetRecent(List<RecentEntry> list)
-        {
-            allRecent = RecentList.Ordered(list ?? new List<RecentEntry>());
-            List<string> paths = new List<string>();
-            foreach (RecentEntry e in allRecent) paths.AddRange(e.Paths);
-            RecentCheck.Check(paths);
-            Refill();
-        }
-
-        // The background check has new results.
-        public void UpdateFound()
-        {
-            foreach (RecentRow r in rows) r.UpdateFound();
-        }
-
-        void Refill()
-        {
-            SuspendLayout();
-            foreach (RecentRow r in rows) { Controls.Remove(r); r.Dispose(); }
-            rows.Clear();
-            List<RecentEntry> shown = RecentList.Search(allRecent, search.Text);
-            int n = 0;
-            foreach (RecentEntry entry in shown)
-            {
-                if (n++ >= MaxRecent) break;
-                RecentRow row = new RecentRow(entry);
-                row.ApplyTheme(theme);
-                RecentEntry en = entry;
-                row.Click += delegate { if (OpenRecent != null) OpenRecent(en.Paths); };
-                row.PinClicked += delegate { if (PinToggled != null) PinToggled(en); };
-                row.MenuRequested += delegate { ShowRowMenu(en); };
-                rows.Add(row);
-                Controls.Add(row);
-            }
-            ResumeLayout(true);
-            PerformLayout();
-            Invalidate();
-        }
-
-        void ShowRowMenu(RecentEntry en)
-        {
-            ContextMenuStrip m = Menus.New(theme);
-            Menus.Add(m, "Open", delegate { if (OpenRecent != null) OpenRecent(en.Paths); });
-            Menus.Add(m, en.Pinned ? "Unpin" : "Pin to the top", delegate { if (PinToggled != null) PinToggled(en); });
-            Menus.Add(m, "Compare with\u2026", delegate { if (CompareRequested != null) CompareRequested(en.Paths); });
-            Menus.Add(m, "Copy the paths", delegate { Menus.Copy(string.Join("\r\n", en.Paths)); });
-            Menus.Separator(m);
-            Menus.Add(m, "Remove from the list", delegate { if (RecentRemoved != null) RecentRemoved(en); });
-            m.Show(Cursor.Position);
-        }
-
-        public override void ApplyTheme(Theme t)
-        {
-            base.ApplyTheme(t);
-            BackColor = t.Bg;
-            foreach (Control c in Controls)
-            {
-                IThemed th = c as IThemed;
-                if (th != null) th.ApplyTheme(t);
-            }
-            if (versionChip != null) { versionChip.Invalidate(); versionBar.Invalidate(); }
-        }
-
-        int ColumnWidth()
-        {
-            int cw = Math.Min(Dpi.S(900), Width - Dpi.S(64));
-            if (cw < Dpi.S(200)) cw = Math.Max(0, Width - Dpi.S(32));
-            return cw;
-        }
-
-        protected override void OnLayout(LayoutEventArgs e)
-        {
-            base.OnLayout(e);
-            if (cOpen == null || Width <= 0) return;
-            if (bTry.Visible)
-            {
-                bTry.AutoWidth();
-                bTry.Location = new Point(Width - bTry.Width - Dpi.S(20), Dpi.S(16));
-                bTry.BringToFront();
-            }
-            int cw = ColumnWidth();
-            int x0 = (Width - cw) / 2;
-            int cols = cw >= Dpi.S(560) ? 2 : 1;
-            int gap = Dpi.S(12);
-            int colW = (cw - gap * (cols - 1)) / cols;
-            int headH = head.Measure(cw);
-            int barH0 = versionBar != null && versionBar.Wanted ? versionBar.Measure(cw) : 0;
-            int vcH = barH0 > 0 ? barH0 + Dpi.S(16) : 0;
-            WelcomeCard[] wc = { cOpen, cBrowse, cFollow, cLook };
-            int cardsH = 0;
-            int[] heights = new int[wc.Length];
-            for (int i = 0; i < wc.Length; i += cols)
-            {
-                int h = 0;
-                for (int k = i; k < i + cols && k < wc.Length; k++) h = Math.Max(h, wc[k].Measure(colW));
-                for (int k = i; k < i + cols && k < wc.Length; k++) heights[k] = h;
-                cardsH += h + gap;
-            }
-            cardsH -= gap;
-            int resumeH = hasResume ? ResumeButton.Height + Dpi.S(16) : 0;
-            int itemH = Dpi.S(38);
-            int labelH = Fonts.SmallSemibold.Height;
-            int recentHead = Math.Max(search.Height, labelH) + Dpi.S(8);
-            int recentBody = rows.Count > 0 ? rows.Count * itemH : Fonts.Ui.Height + Dpi.S(8);
-            int cardRows = (cards.Count + cols - 1) / cols;
-            int cardH = Dpi.S(62);
-            int locBody = cards.Count > 0 ? cardRows * (cardH + gap) - gap : Fonts.Ui.Height + Dpi.S(8);
-            int footH = Draw.WrapHeight(Foot, Fonts.Small, cw);
-            int usageH = usage != null ? usage.Measure(cw) : 0;
-            int collectH = bCollect.Height + Dpi.S(14);
-            int viewsH = views.Measure(cw) + Dpi.S(22);
-            int total = headH + Dpi.S(20) + vcH + resumeH + cardsH + collectH + viewsH + (usageH > 0 ? usageH + Dpi.S(20) : 0) + Dpi.S(32) + recentHead + recentBody + Dpi.S(32) + labelH + Dpi.S(8) + locBody + Dpi.S(32) + footH;
-            contentH = total + Dpi.S(56);
-            int max = Math.Max(0, contentH - Height);
-            if (scrollY > max) scrollY = max;
-            int y = Math.Max(Dpi.S(28), (Height - total) / 3) - scrollY;
-            head.SetBounds(x0, y, cw, headH);
-            if (versionChip != null)
-            {
-                Size cs = versionChip.Measure();
-                int cx = x0 + head.TitleRight + Dpi.S(12);
-                versionChip.SetBounds(Math.Min(cx, x0 + cw - cs.Width), y + (Fonts.Title.Height - cs.Height) / 2 + Dpi.S(1), cs.Width, cs.Height);
-                versionChip.BringToFront();
-            }
-            y += headH + Dpi.S(20);
-            if (vcH > 0)
-            {
-                versionBar.SetBounds(x0, y - Dpi.S(4), cw, barH0);
-                y += vcH;
-            }
-            if (hasResume)
-            {
-                ResumeButton.SetBounds(x0, y, Math.Min(ResumeButton.Width, cw), ResumeButton.Height);
-                y += resumeH;
-            }
-            int cy = y;
-            for (int i = 0; i < wc.Length; i++)
-            {
-                int c = i % cols, r = i / cols;
-                int ry = cy;
-                for (int k = 0; k < r * cols; k += cols) ry += heights[k] + gap;
-                wc[i].SetBounds(x0 + c * (colW + gap), ry, colW, heights[i]);
-            }
-            bCollect.AutoWidth();
-            bCollect.SetBounds(x0, cy + cardsH + Dpi.S(14), Math.Min(bCollect.Width, cw), bCollect.Height);
-            views.SetBounds(x0, cy + cardsH + collectH + Dpi.S(14), cw, views.Measure(cw));
-            y += cardsH + collectH + viewsH + Dpi.S(32);
-            if (usageH > 0)
-            {
-                usage.SetBounds(x0, y - Dpi.S(12), cw, usageH);
-                y += usageH + Dpi.S(20);
-            }
-            recentY = y;
-            search.SetBounds(x0 + cw - Math.Min(Dpi.S(260), cw / 2), y - Dpi.S(2), Math.Min(Dpi.S(260), cw / 2), search.Height);
-            y += recentHead;
-            emptyY = y;
-            foreach (RecentRow r in rows)
-            {
-                r.SetBounds(x0 - Dpi.S(10), y, cw + Dpi.S(20), itemH);
-                y += itemH;
-            }
-            if (rows.Count == 0) y += recentBody;
-            y += Dpi.S(32);
-            locY = y;
-            y += labelH + Dpi.S(8);
-            for (int i = 0; i < cards.Count; i++)
-            {
-                int c = i % cols, r = i / cols;
-                cards[i].SetBounds(x0 + c * (colW + gap), y + r * (cardH + gap), colW, cardH);
-            }
-            y += locBody + Dpi.S(32);
-            footY = y;
-            Invalidate();
-        }
-
-        protected override void OnPaint(PaintEventArgs e)
-        {
-            Graphics g = e.Graphics;
-            g.Clear(theme.Bg);
-            int cw = ColumnWidth();
-            int x0 = (Width - cw) / 2;
-            Draw.Text(g, "Recent", Fonts.SmallSemibold, new Rectangle(x0, recentY, cw / 2, Math.Max(search.Height, Fonts.SmallSemibold.Height) - Dpi.S(4)), theme.Text3, Draw.Line);
-            if (rows.Count == 0)
-            {
-                string none = search.Text.Length > 0 ? "No recent entry matches." : "Nothing opened yet. The logs you open are listed here, and you can pin the ones you come back to.";
-                Draw.Text(g, none, Fonts.Ui, new Rectangle(x0, emptyY, cw, Fonts.Ui.Height + 2), theme.Text2, Draw.Line);
-            }
-            Draw.Text(g, "Found on this computer", Fonts.SmallSemibold, new Rectangle(x0, locY, cw, Fonts.SmallSemibold.Height + 2), theme.Text3, Draw.Line);
-            if (cards.Count == 0)
-                Draw.Text(g, searching ? "Looking for ConfigMgr, Intune and Windows log folders\u2026" : "No known log folders here. Use Browse to look on another computer, or add your own folder in Settings.", Fonts.Ui,
-                    new Rectangle(x0, locY + Fonts.SmallSemibold.Height + Dpi.S(8), cw, Fonts.Ui.Height + 2), theme.Text2, Draw.Line);
-            int footH = Draw.WrapHeight(Foot, Fonts.Small, cw);
-            Draw.Text(g, Foot, Fonts.Small, new Rectangle(x0, footY, cw, footH + 2), theme.Text3, Draw.Wrap);
         }
     }
 }

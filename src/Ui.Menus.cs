@@ -4,9 +4,10 @@ namespace LogVice
     using System.Collections.Generic;
     using System.Diagnostics;
     using System.Drawing;
+    using System.IO;
     using System.Windows.Forms;
 
-    // The header menus (Open, Help and More) and the pages Help opens.
+    // The "..." menu of the top bar, the menu of the files pill, Help and the pages Help opens.
     public sealed partial class MainForm
     {
         static void Check(FlatButton b, bool on)
@@ -29,20 +30,95 @@ namespace LogVice
             d.Font = parent.Font;
         }
 
-        ContextMenuStrip OpenMenu()
+        // A submenu that looks like its parent, and the menu it holds.
+        static ToolStripMenuItem Branch(ContextMenuStrip m, string text)
+        {
+            ToolStripMenuItem sub = Menus.Sub(m, text);
+            StyleSub(sub, m);
+            return sub;
+        }
+
+        // The "..." button.
+        partial void ShowMainMenu(Control anchor, Point at)
+        {
+            Telemetry.Count("menu_open");
+            MainMenu().Show(anchor, at);
+        }
+
+        // The files pill.
+        partial void ShowFilesMenu(Control anchor, Point at)
+        {
+            Telemetry.Count("menu_open");
+            FilesMenu().Show(anchor, at);
+        }
+
+        // The tree of the "..." menu. Every command of the old header is in it or in the search.
+        ContextMenuStrip MainMenu()
         {
             ContextMenuStrip m = Menus.New(theme);
-            Menus.Add(m, "Open files\u2026", "Ctrl+O", delegate { PickFiles(false, null); });
-            Menus.Add(m, "Merge in\u2026", "Ctrl+Shift+O", delegate { PickFiles(true, null); }).Enabled = st.Sources.Count > 0 && !loading;
+            bool has = LogsOpen;
+            bool compare = cmp != null;
+            Menus.Add(m, "Open\u2026", "Ctrl+O", delegate { PickFiles(false, null); });
+            Menus.Add(m, "Merge in\u2026", "Ctrl+Shift+O", delegate { PickFiles(true, null); }).Enabled = has;
             Menus.Add(m, "Open session\u2026", delegate { PickSession(); });
-            Menus.Add(m, "Collect logs\u2026", delegate { ShowCollect(null); });
-            Menus.Add(m, "Compare two logs\u2026", delegate { ShowCompare(null); });
-            ToolStripMenuItem recent = Menus.Sub(m, "Recent files");
-            StyleSub(recent, m);
+            ToolStripMenuItem recent = Branch(m, "Recent");
             FillRecent(recent, m);
+            Menus.Add(m, "Look around", delegate { OpenDemo(); });
             Menus.Separator(m);
-            Menus.Add(m, "Look around with demo logs", delegate { OpenDemo(); });
+            ToolStripMenuItem views = Branch(m, "Views");
+            FillViews(views.DropDown);
+            Menus.Add(m, "Browse this PC\u2026", "Ctrl+B", delegate { OpenBrowse(null); });
+            ToolStripMenuItem tools = Branch(m, "Tools");
+            Menus.Add(tools.DropDown, "Follow an item\u2026", "Ctrl+I", delegate { FollowItemDialog(viewKind == ViewKind.Browse ? browse.Computer : null); });
+            Menus.Add(tools.DropDown, "Compare two logs\u2026", delegate { ShowCompare(null); });
+            Menus.Add(tools.DropDown, "Collect logs for a case\u2026", delegate { ShowCollect(null); });
+            Menus.Add(tools.DropDown, "Error lookup", "Ctrl+L", delegate { ShowLookup(null); });
+            Menus.Add(m, "Watch window", "Ctrl+Shift+W", delegate { ToggleWatchWindow(); });
+            Menus.Separator(m);
+            ToolStripMenuItem save = Branch(m, "Save and export");
+            FillSave(save.DropDown);
+            ToolStripMenuItem go = Branch(m, "Go");
+            FillGo(go.DropDown, has);
+            Menus.Add(m, "Reload", "F5", delegate { Reload(); }).Enabled = has && !compare;
+            Menus.Separator(m);
+            ToolStripMenuItem th = Branch(m, "Theme");
+            FillTheme(th.DropDown);
+            Menus.Add(m, "Settings\u2026", "Ctrl+,", delegate { OpenSettings(null); });
+            ToolStripMenuItem help = Branch(m, "Help");
+            FillHelp(help.DropDown);
+            Menus.Separator(m);
+            Menus.Add(m, "Back", "Alt+Left", delegate { NavGo(false); }).Enabled = history.CanBack && !compare;
+            Menus.Add(m, "Forward", "Alt+Right", delegate { NavGo(true); }).Enabled = history.CanForward && !compare;
+            Menus.Add(m, "Start page", "Alt+Home", delegate { ShowStartPage(); });
             return m;
+        }
+
+        void FillGo(ToolStrip m, bool has)
+        {
+            Menus.Add(m, "Go to line\u2026", "Ctrl+G", delegate { GoToLine(); }).Enabled = has;
+            Menus.Add(m, "Next error", "F8", delegate { ErrStep(1); }).Enabled = has && st.SevCount[3] > 0;
+            Menus.Add(m, "Previous error", "Shift+F8", delegate { ErrStep(-1); }).Enabled = has && st.SevCount[3] > 0;
+            Menus.Separator(m);
+            Menus.Add(m, "Next highlight", "F7", delegate { HlStep(1); }).Enabled = has && markAny > 0;
+            Menus.Add(m, "Previous highlight", "Shift+F7", delegate { HlStep(-1); }).Enabled = has && markAny > 0;
+            Menus.Separator(m);
+            Menus.Add(m, "Next bookmark", "F2", delegate { NextBookmark(1); }).Enabled = has;
+            Menus.Add(m, "Previous bookmark", "Shift+F2", delegate { NextBookmark(-1); }).Enabled = has;
+            Menus.Add(m, "Next match", "F3", delegate { FindStep(1); }).Enabled = has;
+            Menus.Add(m, "Previous match", "Shift+F3", delegate { FindStep(-1); }).Enabled = has;
+        }
+
+        void FillTheme(ToolStrip m)
+        {
+            string now = Theme.SavedName();
+            foreach (string n in Palettes.Choices)
+            {
+                string name = n;
+                ToolStripMenuItem mi = Menus.Add(m, name, delegate { Theme.Override = null; Settings.Set("Theme", name); ApplySettings(); });
+                mi.Checked = string.Equals(name, now, StringComparison.OrdinalIgnoreCase);
+            }
+            ToolStripDropDownMenu dd = m as ToolStripDropDownMenu;
+            if (dd != null) dd.ShowCheckMargin = true;
         }
 
         void FillRecent(ToolStripMenuItem parent, ContextMenuStrip menu)
@@ -70,40 +146,82 @@ namespace LogVice
 
         void RefreshRecent()
         {
-            start.SetRecent(RecentNow());
-            if (newLayout && activePage != null) activePage.RefreshPage();
+            start.SetRecent(Settings.RecentEntries());
         }
 
-        // The buttons that do not fit in the header.
-        ContextMenuStrip MoreMenu()
+        // The menu of the files pill: each log with what can be done to it, then what is done to all of them.
+        ContextMenuStrip FilesMenu()
         {
             ContextMenuStrip m = Menus.New(theme);
-            foreach (FlatButton b in header.Folded)
+            string[] paths = OpenPaths();
+            bool has = LogsOpen;
+            int shown = 0;
+            foreach (string p in paths)
             {
-                FlatButton button = b;
-                string text = string.IsNullOrEmpty(b.Text) ? "Theme" : b.Text;
-                string tip = tips.GetToolTip(b);
-                if (b.Name == HeaderFold.Save)
-                {
-                    ToolStripMenuItem save = Menus.Sub(m, "Save");
-                    StyleSub(save, m);
-                    FillSave(save.DropDown);
-                    continue;
-                }
-                if (b.Name == HeaderFold.Views)
-                {
-                    ToolStripMenuItem vm = Menus.Sub(m, "Views");
-                    StyleSub(vm, m);
-                    FillViews(vm.DropDown);
-                    continue;
-                }
-                ToolStripMenuItem mi = Menus.Add(m, text, delegate { button.PerformClick(); });
-                mi.Checked = b.Checked && (b.Name == HeaderFold.Live || b.Name == HeaderFold.Watch);
-                mi.Enabled = b.Enabled;
-                if (b.Name == HeaderFold.Live || b.Name == HeaderFold.Watch) m.ShowCheckMargin = true;
-                if (!string.IsNullOrEmpty(tip)) mi.ToolTipText = tip;
+                if (++shown > 12) break;
+                string path = p;
+                ToolStripMenuItem sub = Branch(m, LogName(path));
+                sub.ToolTipText = path;
+                bool file = !EventLogs.IsChannel(path) && path.IndexOf('*') < 0;
+                Menus.Add(sub.DropDown, "Open folder", delegate { ShowInFolder(path); }).Enabled = file;
+                Menus.Add(sub.DropDown, "Copy path", delegate { Menus.Copy(path); });
+                Menus.Add(sub.DropDown, "Close this log", delegate { CloseOneLog(path); }).Enabled = has && paths.Length > 0;
+            }
+            if (paths.Length > shown)
+                Menus.Add(m, "and " + (paths.Length - shown) + " more\u2026", null).Enabled = false;
+            if (paths.Length > 0) Menus.Separator(m);
+            Menus.Add(m, "Merge in\u2026", "Ctrl+Shift+O", delegate { PickFiles(true, null); }).Enabled = has;
+            Menus.Add(m, "Reload", "F5", delegate { Reload(); }).Enabled = has && cmp == null;
+            Menus.Add(m, "Save session\u2026", "Ctrl+S", delegate { SaveSession(); }).Enabled = has;
+            Menus.Add(m, "Copy the paths", delegate { Menus.Copy(string.Join("\r\n", paths)); }).Enabled = paths.Length > 0;
+            string pc = ComputerOfOpenLogs();
+            if (!string.IsNullOrEmpty(pc))
+            {
+                Menus.Separator(m);
+                Menus.Add(m, "Browse " + pc, delegate { BrowseComputer(pc); });
             }
             return m;
+        }
+
+        static string LogName(string path)
+        {
+            if (EventLogs.IsChannel(path)) return path;
+            try { return Path.GetFileName(path); }
+            catch (ArgumentException) { return path; }
+        }
+
+        void ShowInFolder(string path)
+        {
+            try { Process.Start("explorer.exe", "/select,\"" + path + "\""); }
+            catch (Exception) { Note("Could not open the folder of " + path); }
+        }
+
+        // Opens the other logs again. The last one closed gives the start page.
+        void CloseOneLog(string path)
+        {
+            List<string> rest = new List<string>();
+            foreach (string p in OpenPaths()) if (!string.Equals(p, path, StringComparison.OrdinalIgnoreCase)) rest.Add(p);
+            if (rest.Count == 0) { ShowStartPage(); return; }
+            OpenAny(rest.ToArray(), false);
+        }
+
+        // The computer the open logs are from, or null: the made-up laptop, another PC, or this one.
+        string ComputerOfOpenLogs()
+        {
+            if (demoMode) return Demo.Computer;
+            if (st.Sources.Count == 0) return null;
+            string pc = Ticket.ComputerFor(OpenPaths(), "");
+            return string.IsNullOrEmpty(pc) ? null : pc;
+        }
+
+        void BrowseComputer(string pc)
+        {
+            if (demoMode || LogLocations.IsLocal(pc)) { OpenBrowse(null); return; }
+            Telemetry.Count("browse");
+            browse.CanMerge = st.Sources.Count > 0 && !loading;
+            browse.IncludeHistory = AutoMerge;
+            ShowView(ViewKind.Browse);
+            browse.ShowFor(pc, localLocations, null);
         }
 
         public const string GitHubUrl = "https://github.com/" + Updates.Repo;
@@ -111,15 +229,17 @@ namespace LogVice
         ContextMenuStrip HelpMenu()
         {
             ContextMenuStrip m = Menus.New(theme);
-            Menus.Add(m, "Welcome", delegate { ShowWelcome(); });
+            FillHelp(m);
+            return m;
+        }
+
+        // Help: the start page, what's new, Search, the keys, the command line, feedback and About.
+        void FillHelp(ToolStrip m)
+        {
+            Menus.Add(m, "Start page", delegate { ShowStartPage(); });
             Menus.Add(m, "What's new", delegate { ShowAllNotes(); });
-            if (LayoutChoice.CanSwitch(layoutPolicy))
-            {
-                if (newLayout) Menus.Add(m, "Use the classic layout", delegate { SetLayoutLater(false, true); });
-                else Menus.Add(m, "Try the new layout", delegate { SetLayoutLater(true, true); });
-            }
             Menus.Separator(m);
-            Menus.Add(m, "Command palette", "Ctrl+K", delegate { TogglePalette(); });
+            Menus.Add(m, "Search", "Ctrl+K", delegate { OpenSearch(true); });
             Menus.Add(m, "Keyboard shortcuts", delegate { ShowAbout(AboutForm.ShortcutsPart); });
             Menus.Add(m, "Command line", delegate { ShowAbout(AboutForm.CommandLinePart); });
             Menus.Separator(m);
@@ -134,21 +254,12 @@ namespace LogVice
             Menus.Separator(m);
             Menus.Add(m, "LogVice on GitHub", delegate { OpenLink(GitHubUrl); });
             Menus.Add(m, "About LogVice", delegate { ShowAbout(AboutForm.AboutPart); });
-            return m;
         }
 
         void OpenLink(string url)
         {
             try { Process.Start(url); }
             catch (Exception) { Note("Could not open " + url); }
-        }
-
-        // Help > Welcome: the start page, also while logs are open.
-        void ShowWelcome()
-        {
-            if (newLayout) { ShowPlace(ShellPlaces.Home, null, true); return; }
-            if (viewKind != ViewKind.Logs) ShowView(ViewKind.Logs);
-            if (st.Sources.Count > 0 && !loading) { homeMode = true; ShowStart(); }
         }
 
         AboutForm MakeAbout(string part)
@@ -163,22 +274,6 @@ namespace LogVice
         void ShowAbout(string part)
         {
             using (AboutForm f = MakeAbout(part)) f.ShowDialog(this);
-        }
-
-        // The text under the title: what is open.
-        void UpdateSubtitle()
-        {
-            if (newLayout && topBar != null) topBar.SetCrumb(Breadcrumb.For(demoMode, Demo.Computer, OpenPaths(), cmp != null ? cmp.NameA : null, cmp != null ? cmp.NameB : null));
-            if (cmp != null) { header.Subtitle = "Comparing " + cmp.NameA + " with " + cmp.NameB; return; }
-            header.Subtitle = HeaderText.Subtitle(demoMode, Demo.Computer, OpenPaths());
-        }
-
-        void SetEntriesChip()
-        {
-            cEntries.Value = viewCount.ToString("N0");
-            cEntries.Label = viewCount == st.Count ? "Entries" : "of " + st.Count.ToString("N0") + " entries";
-            cEntries.Fit();
-            cEntries.Invalidate();
         }
     }
 }
