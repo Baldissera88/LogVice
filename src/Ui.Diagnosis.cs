@@ -137,7 +137,7 @@ namespace LogVice
             // The card.
             if (!logs) card.SetOff("");
             else if (!DiagnosisOn)
-                card.SetOff(viewMode.Fixed ? "Problems and diagnosis are off." : "Problems and diagnosis are off. Turn them on in Settings > Log list.");
+                card.SetOff(viewMode.Fixed ? "" : "Problems and diagnosis are off. Turn them on in Settings > Log list.");
             else if (loading) card.SetBusy("Reading\u2026");
             else if (storyBusy || story == Story.None) card.SetBusy("Working out what happened\u2026");
             else if (story.Verdict == StoryVerdict.Unknown) card.SetUnknown("LogVice has no rules for these logs, so it can't say what happened. The lines are below.");
@@ -367,8 +367,34 @@ namespace LogVice
         }
 
         // A story is there: the list is made again and the chosen problem stays chosen, by its id.
+        // For the picture "main-healthy": the verdict is replaced by a healthy one over the same logs.
+        bool shotHealthy;
+
+        void MakeHealthyForShot()
+        {
+            Story h = new Story();
+            h.Verdict = StoryVerdict.Healthy;
+            h.Logs = story.Logs;
+            h.Entries = story.Entries;
+            h.From = story.From;
+            h.To = story.To;
+            h.MultiDay = story.MultiDay;
+            h.Version = story.Version + 1;
+            Problem good = new Problem();
+            good.Id = "good";
+            good.Kind = "good";
+            good.Status = ProblemStatus.Good;
+            good.Severity = FactSeverity.Good;
+            good.Title = "14 apps installed \u00B7 3 Windows updates installed \u00B7 2 policies applied";
+            good.Sub = "nothing failed";
+            good.Sentence = good.Title;
+            h.Good = good;
+            story = h;
+        }
+
         void ApplyStory(bool engine)
         {
+            if (shotHealthy && engine && story != Story.None && story.Verdict != StoryVerdict.Unknown) { shotHealthy = false; MakeHealthyForShot(); }
             Problem keep = null;
             if (selProblemId != null) keep = story.Find(selProblemId) ?? (story.Good != null && story.Good.Id == selProblemId ? story.Good : null);
             bool firstChoice = selProblemId == null;
@@ -730,7 +756,7 @@ namespace LogVice
                 case Pane.Problems: return probCol.Visible ? (Control)plist : psel.Visible ? psel : null;
                 case Pane.Tabs: return lines.Tabs.Visible ? lines.Tabs : null;
                 case Pane.Lines: return grid.Visible ? grid : null;
-                default: return detail != null && detail.Explain.Visible ? detail.Explain : null;
+                default: return detail != null && explainHas ? detail.Explain : null;
             }
         }
 
@@ -824,8 +850,29 @@ namespace LogVice
 
         bool ShotMain(string page)
         {
-            if (page == "timeline" && !timelineOn) SetTimeline(true);
-            if (page == "main-healthy") { }
+            if (page == "timeline")
+            {
+                if (!timelineOn) SetTimeline(true);
+                fs.Tab = TabAll;
+                afterRows = null;
+                SyncTabs();
+                RebuildView(false);
+            }
+            if (page == "main-healthy")
+            {
+                if (story != Story.None && story.Verdict != StoryVerdict.Unknown && !storyBusy)
+                {
+                    MakeHealthyForShot();
+                    selProblem = null;
+                    selProblemId = null;
+                    fs.Tab = TabAll;
+                    fs.ProblemRows = null;
+                    afterRows = null;
+                    ApplyStory(false);
+                    RebuildView(false);
+                }
+                else shotHealthy = true;
+            }
             return true;
         }
     }

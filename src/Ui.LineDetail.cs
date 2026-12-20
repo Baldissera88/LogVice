@@ -142,7 +142,37 @@ namespace LogVice
         // Three lines of text and the line with More.
         public int FoldedHeight(int width)
         {
-            return Math.Min(FullHeight(width), Dpi.S(8) + Fonts.Ui.Height * 3 + Dpi.S(8) + Fonts.Small.Height + Dpi.S(6));
+            int w = Math.Max(Dpi.S(100), width - Dpi.S(28));
+            int h = Dpi.S(8), budget = 3;
+            foreach (ParaLines pl in LinesOf(w))
+            {
+                if (budget <= 0) break;
+                int take = Math.Min(budget, pl.Lines);
+                h += pl.Lines <= budget ? pl.Height + (pl.Kind == "l" ? 0 : Dpi.S(2)) : take * pl.LineHeight;
+                budget -= take;
+            }
+            return Math.Min(FullHeight(width), h + Dpi.S(8) + Fonts.Small.Height + Dpi.S(6));
+        }
+
+        struct ParaLines
+        {
+            public int Lines, Height, LineHeight;
+            public string Kind;
+        }
+
+        List<ParaLines> LinesOf(int w)
+        {
+            List<ParaLines> l = new List<ParaLines>();
+            foreach (ExplainPara p in paras)
+            {
+                ParaLines pl = new ParaLines();
+                pl.Kind = p.Kind;
+                pl.Height = ParaH(p, w);
+                pl.LineHeight = FontOf(p).Height;
+                pl.Lines = Math.Max(1, (pl.Height - (p.Kind == "l" ? Dpi.S(1) : Dpi.S(2)) + pl.LineHeight / 2) / Math.Max(1, pl.LineHeight));
+                l.Add(pl);
+            }
+            return l;
         }
 
         // Whether it needs folding at this width: more than three lines.
@@ -489,6 +519,7 @@ namespace LogVice
                 detailEntry = -1;
                 detail.Meta.Set(0, "");
                 detail.Actions.Visible = false;
+                explainHas = false;
                 detail.Explain.Visible = false;
                 links = new List<Codes.Span>();
                 tMsg.Text = loading ? "" : DetailHelp();
@@ -538,6 +569,7 @@ namespace LogVice
         {
             if (cmp != null || !LogsOpen)
             {
+                explainHas = false;
                 detail.Explain.Visible = false;
                 return;
             }
@@ -545,7 +577,8 @@ namespace LogVice
             Problem tie = selProblem;
             List<ExplainPara> paras = ExplainText.Build(x, tie, entry);
             detail.Explain.SetParas(paras);
-            detail.Explain.Visible = paras.Count > 0;
+            explainHas = paras.Count > 0;
+            detail.Explain.Visible = explainHas;
         }
 
         void MarkLinks()
@@ -589,14 +622,16 @@ namespace LogVice
             if (viewKind != ViewKind.Logs || !LogsOpen || cmp != null) { Note("Select a row of an open log, then explain it."); return; }
             if (CurPos() < 0) { Note("Select a row first, then press Ctrl+E to explain it."); return; }
             Telemetry.Count("explain_open");
-            if (!detail.Explain.Visible) ShowDetails();
+            if (!explainHas) ShowDetails();
             detail.Explain.ForceOpen = true;
             FitDetail();
-            if (detail.Explain.Visible) detail.Explain.Focus();
+            if (explainHas) detail.Explain.Focus();
         }
 
-        // The detail pane fits a low window: the explanation folds to three lines when it would push the lines below 8 rows,
-        // and the pane keeps at least two lines of message.
+        bool explainHas;
+
+        // The detail pane fits the window. The lines keep their rows (eight, fewer in a low window). What does not fit goes in
+        // this order: the explanation unfolds no more, it shows three lines, it is left out (Ctrl+E opens it in full anyway).
         void FitDetail()
         {
             if (split == null || detail == null || grid == null || !split.IsHandleCreated || split.Panel2Collapsed) return;
@@ -607,30 +642,37 @@ namespace LogVice
                 foreach (Control c in detail.Actions.Controls) { c.Height = Dpi.S(low ? 26 : 28); }
             }
             int w = Math.Max(Dpi.S(200), detail.Width);
+            int total = split.Height, gap = split.SplitterWidth;
+            ExplainBlock ex = detail.Explain;
+            int rowsMin = total < Dpi.S(360) ? 3 : total < Dpi.S(480) ? 5 : 8;
+            if (ex.ForceOpen && explainHas) rowsMin = 3;
+            int listMin = grid.HeightFor(rowsMin);
+            int room = Math.Max(Dpi.S(110), total - listMin - gap);
             int meta = detail.Meta.Height + (noteCard != null && noteCard.Visible ? noteCard.Height : 0);
             detail.Actions.PerformLayout();
             int act = detail.Actions.Visible ? detail.Actions.PreferredSize.Height : 0;
             int bodyMin = Math.Max(tMsg.Font.Height * 2 + Dpi.S(14), Dpi.S(64));
-            ExplainBlock ex = detail.Explain;
-            int total = split.Height, gap = split.SplitterWidth;
-            int listMin = grid.HeightFor(8);
-            int room = Math.Max(Dpi.S(120), total - listMin - gap);
+            int fixedH = detail.Padding.Vertical + meta + act;
             int exH = 0;
-            if (ex.Visible)
+            if (explainHas)
             {
                 int full = ex.FullHeight(w) + (ex.Foldable(w) ? Fonts.Small.Height + Dpi.S(6) : 0);
-                int fixedH = detail.Padding.Vertical + meta + act + bodyMin;
-                bool fits = fixedH + full <= room;
-                ex.Folded = !(ex.ForceOpen || fits);
-                exH = ex.Folded ? ex.Wanted(w) : full;
-                if (ex.Height != exH) ex.Height = exH;
+                int folded = ex.Foldable(w) ? ex.FoldedHeight(w) : full;
+                if (ex.ForceOpen) { exH = full; ex.Folded = false; }
+                else if (fixedH + bodyMin + full <= room) { exH = full; ex.Folded = false; }
+                else if (fixedH + bodyMin + folded <= room) { exH = folded; ex.Folded = true; }
             }
-            int need = detail.Padding.Vertical + meta + act + exH + bodyMin;
+            bool showEx = explainHas && exH > 0;
+            if (ex.Visible != showEx) ex.Visible = showEx;
+            if (showEx && ex.Height != exH) ex.Height = exH;
+            int body = bodyMin;
+            if (fixedH + exH + body > room) body = Math.Max(tMsg.Font.Height + Dpi.S(10), room - fixedH - exH);
+            int need = fixedH + exH + body;
             int p2 = Math.Min(need, room);
             int p1 = Math.Max(Dpi.S(60), Math.Min(listMin, total - p2 - gap));
             try
             {
-                if (split.Panel2MinSize != Math.Min(p2, total - p1 - gap)) split.Panel2MinSize = Math.Max(Dpi.S(60), Math.Min(p2, total - p1 - gap));
+                split.Panel2MinSize = Math.Max(Dpi.S(60), Math.Min(p2, total - p1 - gap));
                 if (split.Panel1MinSize != p1) split.Panel1MinSize = p1;
                 int want = total - p2 - gap;
                 if (split.Panel2.Height < p2 && want >= p1) split.SplitterDistance = want;

@@ -511,7 +511,7 @@ namespace LogVice
             string computer = Ticket.ComputerFor(paths, demoMode ? Demo.Computer : Environment.MachineName);
             string text = LogsPill.For(demoMode, Demo.Computer, paths, computer, cmp != null ? cmp.NameA : null, cmp != null ? cmp.NameB : null, done, total);
             if (cmp != null) paths = new string[] { "compare" };
-            topBar.SetState(text, LogsPill.Clickable(paths, total), loading, history.CanBack || (viewKind == ViewKind.Browse), bLive.Checked, bWatch != null && bWatch.Checked);
+            topBar.SetState(text, LogsPill.Clickable(paths, total), loading, history.CanBack || (viewKind == ViewKind.Browse), bLive.Checked, watching);
         }
 
         // ---------- the "..." button and the pill ----------
