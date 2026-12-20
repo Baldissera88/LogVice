@@ -1539,7 +1539,7 @@ namespace LogVice
             grid.SetView(view, viewCount);
             suppress = false;
             grid.EmptyTitle = st.Count == 0 ? "No log entries found" : "No entries match the current filters";
-            grid.EmptyText = st.Count == 0 ? "The file is empty or is not a text log." : "Loosen a filter, or select Clear filters to show every entry again.";
+            grid.EmptyText = st.Count == 0 ? "The file is empty or is not a text log." : "Loosen a filter, or select Clear all to show every entry again.";
             if (target >= 0) SelectPos(target, goEnd ? 2 : 1);
             else ShowDetails();
             SyncChips();

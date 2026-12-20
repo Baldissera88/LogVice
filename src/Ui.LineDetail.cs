@@ -30,7 +30,7 @@ namespace LogVice
             {
                 string what = tie.Title.Length > 0 ? tie.Title : tie.Sentence;
                 if (tie.Cause != null && tie.Cause.Entry == entry && tie.Cause.Text.Length > 0)
-                    l.Add(new ExplainPara("h", "This line is the " + (tie.Cause.Certain ? "cause" : "place where it failed") + " of " + what + ": " + tie.Cause.Text));
+                    l.Add(new ExplainPara("h", tie.Cause.Certain ? "This line is the cause of " + what + ": " + tie.Cause.Text : "This line shows where it failed: " + tie.Cause.Text));
                 else if (tie.KeyEntry == entry)
                     l.Add(new ExplainPara("h", "This line is the outcome of " + what + "."));
                 else if (tie.Evidence.Contains(entry))
@@ -197,7 +197,7 @@ namespace LogVice
             rMore = Rectangle.Empty;
             bool fold = Folded && Foldable(Width);
             int x = Dpi.S(14), y = Dpi.S(8), w = W;
-            int limit = fold ? Height - Dpi.S(8) - Fonts.Small.Height - Dpi.S(4) : Height - Dpi.S(6);
+            int limit = fold ? Height - Dpi.S(8) - Fonts.Small.Height - Dpi.S(10) : Height - Dpi.S(6);
             g.SetClip(new Rectangle(0, 0, Width, fold ? limit : Height));
             foreach (ExplainPara p in paras)
             {
@@ -677,9 +677,13 @@ namespace LogVice
                 split.Panel2MinSize = Math.Max(Dpi.S(60), Math.Min(p2, total - p1 - gap));
                 if (split.Panel1MinSize != p1) split.Panel1MinSize = p1;
                 int want = total - p2 - gap;
-                if (split.Panel2.Height < p2 && want >= p1) split.SplitterDistance = want;
+                bool stale = split.Panel2.Top + split.Panel2.Height > split.Height;
+                if ((split.Panel2.Height < p2 || stale) && want >= p1) split.SplitterDistance = want;
             }
             catch (Exception) { }
+            detail.PerformLayout();
+            if (grid.Cur >= 0) grid.EnsureVisible(grid.Cur, 0);
+            grid.Invalidate();
         }
     }
 }

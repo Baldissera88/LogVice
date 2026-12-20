@@ -868,20 +868,22 @@ namespace LogVice
                 default: return false;
             }
             string pk = pick, kd = kind;
-            if (page == "timeline")
-            {
-                if (!timelineOn) SetTimeline(true);
-                fs.Tab = TabAll;
-                afterRows = null;
-                SyncTabs();
-                RebuildView(false);
-            }
+            bool timeline = page == "timeline";
+            if (timeline) { if (!timelineOn) SetTimeline(true); pk = "Contoso Timesheet"; }
             if (pk != null || kd != null)
                 shotQueue.Enqueue(delegate
                 {
                     Problem p = ShotProblem(pk, kd);
                     if (p != null) ChooseProblem(p, true, true);
                     if (page == "main-folded" || page == "card-folded") { card.SetFolded(true); FitCard(); }
+                    if (page == "problem-ts") { card.ShowLastLines(); FitCard(); }
+                    if (timeline)
+                    {
+                        fs.Tab = TabAll;
+                        afterRows = null;
+                        SyncTabs();
+                        RebuildView(false);
+                    }
                     if (page == "line-explained" && p != null) GoToCause(p);
                 });
             return true;

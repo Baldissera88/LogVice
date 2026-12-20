@@ -214,6 +214,15 @@ namespace LogVice
             get { return !folded && (kind == KindProblem || kind == KindHealthy); }
         }
 
+        // For a picture: the last lines of the step are open.
+        public void ShowLastLines()
+        {
+            linesShown = true;
+            Relayout();
+            scroll = Math.Max(0, contentH - bodyH);
+            Invalidate();
+        }
+
         public void Relayout()
         {
             runs.Clear();

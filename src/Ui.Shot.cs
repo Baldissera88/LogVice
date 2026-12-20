@@ -161,6 +161,13 @@ namespace LogVice
                 }
             }
             string page = Program.Options.Page;
+            // The pictures with the demo logs open stand on the failed Timesheet install, the one with an installer log.
+            if (so.Demo && (page == "search" || page == "search-filter" || page == "menu" || page == "files"))
+                shotQueue.Enqueue(delegate
+                {
+                    Problem p = ShotProblem("Contoso Timesheet", null);
+                    if (p != null) ChooseProblem(p, true, true);
+                });
             if (ShotPages.IsDiagnosis(page)) ShotDiagnosis(page);
             else if (page == "search" || page == "palette") ShotSearch();
             else if (page == "search-filter") ShotSearchFilter();
@@ -425,7 +432,7 @@ namespace LogVice
                 foreach (ToolStripItem it in m.Items)
                 {
                     ToolStripMenuItem mi = it as ToolStripMenuItem;
-                    if (mi != null && mi.Text == "Tools") { mi.ShowDropDown(); break; }
+                    if (mi != null && mi.Text == "Tools") { mi.DropDownDirection = ToolStripDropDownDirection.Left; mi.ShowDropDown(); break; }
                 }
                 Application.DoEvents();
             });
