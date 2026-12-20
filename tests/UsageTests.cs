@@ -262,10 +262,7 @@ namespace LogVice.Tests
             bool found = false, ok = true;
             string bad = "";
             HashSet<string> used = new HashSet<string>();
-            // seam: the files of the 3.x shell still count the layout, sidebar and page names. They go with it.
-            string[] legacyShell = { "Ui.Shell.cs", "Ui.ShellHost.cs", "Ui.ShellContract.cs", "Ui.Header.cs", "Ui.V3Home.cs", "Ui.V3Findings.cs", "Ui.V3Recent.cs", "Ui.V3Settings.cs", "Ui.V3Views.cs" };
             foreach (string f in Directory.GetFiles(src, "*.cs"))
-                if (Array.IndexOf(legacyShell, Path.GetFileName(f)) < 0)
                 foreach (Match m in Regex.Matches(File.ReadAllText(f), "Telemetry\\.Count\\(\"([a-z_]+)\"\\)"))
                 {
                     found = true;
@@ -275,7 +272,7 @@ namespace LogVice.Tests
             Check(found && ok, "every name given to Telemetry.Count is in the fixed list " + bad);
             string unused = "";
             foreach (string n in UsageNames.Counters)
-                if (!used.Contains(n) && !n.StartsWith("open_", StringComparison.Ordinal) && n != "starts" && n != "related_found" && n != "problem_select") unused += n + " "; // seam: the diagnosis counts these two; remove the exemption at merge
+                if (!used.Contains(n) && !n.StartsWith("open_", StringComparison.Ordinal) && n != "starts") unused += n + " ";
             Check(unused.Length == 0, "every counter in the list is counted somewhere " + unused);
             Check(UsageNames.FormatCounter("cm") == "open_cmtrace" && UsageNames.FormatCounter("evt") == "open_event" && UsageNames.FormatCounter(JsonLogs.Id) == "open_json" && UsageNames.FormatCounter("") == "open_plain", "log formats map to counters");
             Check(Telemetry.IsRemote(@"\\CONTOSO-LT0417\C$\Windows\CCM\Logs\x.log") && Telemetry.IsRemote(@"evt:\\CONTOSO-LT0417\Application") && !Telemetry.IsRemote(@"C:\Windows\x.log") && !Telemetry.IsRemote("evt:Application"), "logs of another computer are found from the path");

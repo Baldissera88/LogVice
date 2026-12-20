@@ -278,18 +278,33 @@ namespace LogVice
         string searchText = "";
         bool searchCommandsFirst, searchRegex;
 
-        // The top bar may set where the drop-down hangs, in the coordinates of the window. Else it hangs under the box
-        // that has the focus.
+        // The drop-down hangs under the search box of the top bar, in the coordinates of the window.
         partial void SearchAnchor(ref Rectangle bounds);
 
-        // The top bar gives its search box the focus.
+        // The search box of the top bar gets the focus.
         partial void FocusSearchBox();
+
+        partial void SearchAnchor(ref Rectangle bounds)
+        {
+            if (topBar == null || !topBar.Search.Visible) return;
+            try { bounds = RectangleToClient(topBar.Search.RectangleToScreen(topBar.Search.ClientRectangle)); }
+            catch (Exception) { }
+        }
+
+        partial void FocusSearchBox()
+        {
+            if (topBar == null) return;
+            if (viewKind != ViewKind.Logs && viewKind != ViewKind.Browse) ShowView(ViewKind.Logs);
+            topBar.Search.FocusAndSelect();
+        }
 
         // Opens the search as Ctrl+K does: the box gets the focus and the drop-down shows the commands first.
         void OpenSearch(bool commandsFirst)
         {
+            bool had = topBar != null && topBar.Search.HasFocus;
+            focusCommands = commandsFirst;
             FocusSearchBox();
-            SearchOpened("", commandsFirst);
+            if (had) { SearchOpened(topBar.Search.Text, commandsFirst); focusCommands = false; }
         }
 
         void EnsureSearchDrop()
@@ -300,7 +315,7 @@ namespace LogVice
             searchDrop.RegexToggled += delegate
             {
                 searchRegex = searchDrop.Regex;
-                Settings.SetBool("SearchRegex", searchRegex);
+                SetRegexMode(searchRegex);
                 RefillSearch();
             };
             searchDrop.ApplyTheme(theme);
@@ -331,7 +346,7 @@ namespace LogVice
         {
             EnsureSearchDrop();
             Telemetry.Count("search_open");
-            searchRegex = Settings.GetBool("SearchRegex", false);
+            searchRegex = regexMode;
             searchDrop.Regex = searchRegex;
             searchCommandsFirst = commandsFirst;
             searchText = text ?? "";
@@ -446,6 +461,13 @@ namespace LogVice
 
         // The top bar puts the text in its search box and gives it the focus, for --page search.
         partial void ShotSearchText(string text);
+
+        partial void ShotSearchText(string text)
+        {
+            if (topBar == null) return;
+            topBar.Search.SetText(text);
+            topBar.Search.Focus();
+        }
 
         // --page search: the drop-down under the search box, with --select typed in.
         void ShotSearch()

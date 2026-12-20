@@ -296,6 +296,8 @@ namespace LogVice
             start.BrowseRequested += delegate { OpenBrowse(null); };
             start.DemoRequested += delegate { OpenDemo(); };
             start.OpenRecent += delegate (string[] p) { OpenAny(p, false); };
+            start.MergeRecent += delegate (string[] p) { OpenAny(p, true); };
+            start.CompareRecent += delegate (string[] p) { ShowCompare(p); };
             start.PinToggled += delegate (RecentEntry en) { Settings.PinRecent(en.Paths, !en.Pinned); RefreshRecent(); };
             start.RecentRemoved += delegate (RecentEntry en) { Settings.RemoveRecent(en.Paths); RefreshRecent(); };
             start.ResumeRequested += delegate { LeaveHome(); };

@@ -598,7 +598,7 @@ namespace LogVice
 
         // ---------- the search box ----------
 
-        bool regexMode;
+        bool regexMode = Settings.GetBool("SearchRegex", false);
 
         bool RegexMode
         {
@@ -610,6 +610,7 @@ namespace LogVice
         {
             if (regexMode == on) return;
             regexMode = on;
+            Settings.SetBool("SearchRegex", on);
             fs.Regex = on && fs.HasText;
             if (findRx != null) ApplyFindText();
             if (fs.HasText) ApplyFilterText();
@@ -622,8 +623,7 @@ namespace LogVice
         void FocusSearch(bool commands)
         {
             focusCommands = commands;
-            if (viewKind != ViewKind.Logs && viewKind != ViewKind.Browse) ShowView(ViewKind.Logs);
-            topBar.Search.FocusAndSelect();
+            FocusSearchBox();
         }
 
         void SearchEntered()

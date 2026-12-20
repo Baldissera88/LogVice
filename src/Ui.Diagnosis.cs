@@ -75,9 +75,26 @@ namespace LogVice
 
         // The stage after the engine, on a background thread: it looks for the installer logs the problems point at and
         // returns a story with the causes filled in. Returns the story it was given when there is nothing to add.
-        static Story RunRelated(Story s, Store store, Func<bool> cancelled)
+        // Null when it was cancelled: the old story stays. force: the person asked for it with the button, whatever the setting says.
+        static Story RunRelated(Story s, Store store, bool force, Func<bool> cancelled)
         {
-            return s;
+            RelatedOptions o = new RelatedOptions();
+            o.Enabled = RelatedSetting || force;
+            o.PolicyOff = RelatedPolicyOff;
+            return RelatedLogs.Find(s, store, new FileProbe(), o, cancelled);
+        }
+
+        // The problems that got an installer log from the search, which is not open in the window.
+        static int RelatedFoundCount(Story before, Story after)
+        {
+            int n = 0;
+            foreach (Problem p in after.Problems)
+            {
+                if (p.Log == null || p.Log.Open) continue;
+                Problem was = before.Find(p.Id);
+                if (was == null || was.Log == null) n++;
+            }
+            return n;
         }
 
         // ---------- building ----------
@@ -102,7 +119,7 @@ namespace LogVice
             card.ExtraClicked += delegate { relatedOnce = true; StoryRelated(story, storyGen); };
             plist = new ProblemList();
             plist.Dock = DockStyle.Fill;
-            plist.Selected += delegate (Problem p) { ChooseProblem(p, true, false); };
+            plist.Selected += delegate (Problem p) { Telemetry.Count("problem_select"); ChooseProblem(p, true, false); };
             plist.Activated += delegate (Problem p) { ShowTheLines(p); };
             psel = new ProblemSelector();
             psel.Dock = DockStyle.Top;
@@ -348,17 +365,20 @@ namespace LogVice
         {
             if (s == Story.None || s.Problems.Count == 0) return;
             if (RelatedPolicyOff || (!RelatedSetting && !relatedOnce)) return;
+            bool force = relatedOnce;
             relatedOnce = false;
             int rg = ++relatedGen;
             Store store = st;
             Task.Factory.StartNew(delegate
             {
                 Story r = null;
-                try { r = RunRelated(s, store, delegate { return rg != relatedGen || gen != storyGen; }); }
+                try { r = RunRelated(s, store, force, delegate { return rg != relatedGen || gen != storyGen; }); }
                 catch (Exception) { }
                 SafeInvoke(delegate
                 {
                     if (rg != relatedGen || gen != storyGen || r == null || ReferenceEquals(r, s)) return;
+                    int found = RelatedFoundCount(s, r);
+                    for (int i = 0; i < found; i++) Telemetry.Count("related_found");
                     story = r;
                     ApplyStory(false);
                 });
@@ -483,6 +503,7 @@ namespace LogVice
             if (items.Count == 0) return;
             int at = Math.Max(0, items.IndexOf(selProblem));
             int next = ((at + dir) % items.Count + items.Count) % items.Count;
+            Telemetry.Count("problem_select");
             ChooseProblem(items[next], true, true);
         }
 
@@ -492,7 +513,7 @@ namespace LogVice
             foreach (Problem p in ListItems())
             {
                 Problem pick = p;
-                ToolStripMenuItem mi = Menus.Add(m, p.Title, p.Sub, delegate { ChooseProblem(pick, true, true); });
+                ToolStripMenuItem mi = Menus.Add(m, p.Title, p.Sub, delegate { Telemetry.Count("problem_select"); ChooseProblem(pick, true, true); });
                 mi.Checked = p == selProblem;
             }
             m.ShowCheckMargin = true;
@@ -634,6 +655,7 @@ namespace LogVice
             if (story == Story.None || id == null) return;
             Problem p = story.Find(id) ?? (story.Good != null && story.Good.Id == id ? story.Good : null);
             if (p == null) return;
+            Telemetry.Count("problem_select");
             ChooseProblem(p, true, true);
         }
 

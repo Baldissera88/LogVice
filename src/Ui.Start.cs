@@ -237,9 +237,10 @@ namespace LogVice
         {
             ContextMenuStrip m = Menus.New(theme);
             Menus.Add(m, "Open", delegate { if (OpenRecent != null) OpenRecent(en.Paths); });
-            if (MergeRecent != null) Menus.Add(m, "Merge in", delegate { MergeRecent(en.Paths); });
+            bool session = en.Paths.Length == 1 && Session.IsSessionFile(en.Paths[0]);
+            if (MergeRecent != null && !session) Menus.Add(m, "Merge in", delegate { MergeRecent(en.Paths); });
             Menus.Add(m, en.Pinned ? "Unpin" : "Pin to the top", delegate { if (PinToggled != null) PinToggled(en); });
-            if (CompareRecent != null) Menus.Add(m, "Compare with\u2026", delegate { CompareRecent(en.Paths); });
+            if (CompareRecent != null && !session) Menus.Add(m, "Compare with\u2026", delegate { CompareRecent(en.Paths); });
             Menus.Add(m, "Copy the paths", delegate { Menus.Copy(string.Join("\r\n", en.Paths)); });
             Menus.Separator(m);
             Menus.Add(m, "Remove from the list", delegate { if (RecentRemoved != null) RecentRemoved(en); });
