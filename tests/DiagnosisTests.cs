@@ -511,7 +511,7 @@ namespace LogVice.Tests
             {
                 int sec = i % 86000;
                 string t = (sec / 3600).ToString("00", CultureInfo.InvariantCulture) + ":" + (sec / 60 % 60).ToString("00", CultureInfo.InvariantCulture) + ":" + (sec % 60).ToString("00", CultureInfo.InvariantCulture);
-                rows.Add("Other.log|cm|Agent|" + t + "|" + (i % 500 == 0 ? "e" : "i") + "|Heartbeat " + i.ToString(CultureInfo.InvariantCulture) + " to host.contoso.example ok");
+                rows.Add((i % 2 == 0 ? "AppEnforce.log|cm|AppEnforce|" : "IntuneManagementExtension.log|cm|IntuneManagementExtension|") + t + "|" + (i % 500 == 0 ? "e" : "i") + "|[Win32App] Heartbeat " + i.ToString(CultureInfo.InvariantCulture) + " to host.contoso.example ok, error 0x80072EE7 not seen, exit code 0");
             }
             rows.AddRange(DxTry("09:00:00", "09:01:00", "Contoso Timesheet 4.2", "aa11", 1603, cmd));
             Store st = StoryStore(rows.ToArray());
