@@ -187,7 +187,7 @@ namespace LogVice.Tests
             {
                 string[] all = Demo.Write(dir, new DateTime(2026, 11, 24));
                 string[] look = Demo.LookAround(all);
-                Check(look.Length == 10 && Path.GetFileName(look[8]) == "CBS.log" && Path.GetFileName(look[9]) == "contoso-agent.jsonl" && Path.GetFileName(look[0]) == "AppEnforce.log", "Look around opens the 8 CMTrace logs, the servicing log and the JSON Lines log");
+                Check(look.Length == 9 && Path.GetFileName(look[8]) == "contoso-agent.jsonl" && Path.GetFileName(look[0]) == "AppEnforce.log", "Look around opens the 8 CMTrace logs and the JSON Lines log");
                 Store m = Load(look);
                 bool sorted = true;
                 for (int o = 1; o < m.Count; o++) if (m.Key[m.Order[o]] < m.Key[m.Order[o - 1]]) sorted = false;
@@ -198,7 +198,7 @@ namespace LogVice.Tests
                     if (isJson) jsonRows++;
                     if (isJson && o < 400) jsonInFirst++;
                 }
-                Check(m.Sources[9].Format == "json" && jsonRows > 300 && jsonInFirst > 20 && sorted, "the JSON Lines log merges by time with the CMTrace logs (" + jsonRows + " JSON rows, " + jsonInFirst + " of them in the first 400)");
+                Check(m.Sources[8].Format == "json" && jsonRows > 400 && jsonInFirst > 20 && sorted, "the JSON Lines log merges by time with the CMTrace logs (" + jsonRows + " JSON rows, " + jsonInFirst + " of them in the first 400)");
                 Check(m.SevCount[3] >= 17, "the merged demo has errors from the JSON Lines log too (" + m.SevCount[3] + ")");
             }
             finally { try { Directory.Delete(dir, true); } catch (Exception) { } }
@@ -454,6 +454,9 @@ namespace LogVice.Tests
 
         static void HeaderWithSave()
         {
+            string[] names = HeaderFold.Order;
+            Check(Array.IndexOf(names, "Watch") == Array.IndexOf(names, "Live") + 1 && Array.IndexOf(names, "Save") == Array.IndexOf(names, "Watch") + 1, "Watch sits after Live and Save after Watch in the header");
+            Check(Array.IndexOf(HeaderFold.FoldOrder, "Save") > Array.IndexOf(HeaderFold.FoldOrder, "Follow") && Array.IndexOf(HeaderFold.FoldOrder, "Save") < Array.IndexOf(HeaderFold.FoldOrder, "Browse"), "Save folds into More after Follow and before Browse");
             Check(Fmt.Display("a\nb") == "a  \u21b5", "a message with several lines shows its first line and a mark");
         }
 

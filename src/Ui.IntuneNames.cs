@@ -607,10 +607,10 @@ namespace LogVice
             namesDrawn = v;
             grid.Invalidate();
             ShowIdNames(idEntryMsg);
-            if (fs.Text.Length > 0)
+            if (tFilter.Text.Length > 0)
             {
                 bool bad;
-                Regex rx = MakeRx(fs.Text, fs.Regex, out bad);
+                Regex rx = MakeRx(tFilter.Text, out bad);
                 if (!bad && rx != null && (filterRx == null || filterRx.ToString() != rx.ToString())) ApplyFilterText();
             }
         }
@@ -638,13 +638,16 @@ namespace LogVice
             LayoutSide();
         }
 
-        // The list of IDs takes the right side of the message.
+        // The list of IDs and the list of codes share the right side of the message.
         void LayoutSide()
         {
             if (idPanel == null || body == null) return;
             int avail = body.Width;
-            int idW = Math.Max(Dpi.S(220), Math.Min(Dpi.S(340), avail * 40 / 100));
+            bool both = idPanel.Visible && codes.Visible;
+            int idW = Math.Max(Dpi.S(220), Math.Min(Dpi.S(340), avail * (both ? 36 : 40) / 100));
+            int codeW = both ? Math.Max(Dpi.S(200), Math.Min(Dpi.S(340), avail * 28 / 100)) : Dpi.S(340);
             if (idPanel.Width != idW) idPanel.Width = idW;
+            if (codes.Width != codeW) codes.Width = codeW;
         }
 
         // The button in the detail pane: sign in if needed, then look the IDs up.

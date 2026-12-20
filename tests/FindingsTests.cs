@@ -296,7 +296,7 @@ namespace LogVice.Tests
                 paths.Add(Path.Combine(dir, "CBS.log"));
                 Store st = Load(paths.ToArray());
                 FindingsResult r = FindingScanner.Scan(st);
-                string[] want = { "msi-1603", "content-download", "access-denied", "ime-detect", "ime-download", "script-failed", "ts-failed", "wu-0x800f0922" };
+                string[] want = { "msi-1603", "detect-after-install", "content-download", "access-denied", "ime-detect", "ime-download", "script-failed", "ts-failed", "wu-0x800f0922" };
                 string missing = "";
                 foreach (string id in want) if (r.Find(id) == null) missing += id + " ";
                 Check(missing.Length == 0 && r.Items.Count >= 8, "the demo logs trigger several rules (" + r.Items.Count + " findings, missing " + missing + ")");

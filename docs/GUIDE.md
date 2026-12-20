@@ -7,18 +7,18 @@ All logs, names and computers in the pictures are made up.
 **Contents**
 
 - [The window](#the-window)
+- [The new layout](#the-new-layout)
 - [Opening logs](#opening-logs)
 - [Browse logs](#browse-logs)
 - [Collect logs](#collect-logs)
 - [Event logs and ETL traces](#event-logs-and-etl-traces)
-- [Search](#search)
-- [Problems and diagnosis](#problems-and-diagnosis)
-- [Look for related logs](#look-for-related-logs)
+- [Finding and filtering](#finding-and-filtering)
 - [Error timeline](#error-timeline)
 - [Error codes](#error-codes)
 - [Bookmarks and notes](#bookmarks-and-notes)
 - [Compare two logs](#compare-two-logs)
 - [Follow an item](#follow-an-item)
+- [Findings](#findings)
 - [Saved views](#saved-views)
 - [Names for Intune IDs](#names-for-intune-ids)
 - [Watch window](#watch-window)
@@ -30,79 +30,82 @@ All logs, names and computers in the pictures are made up.
 - [Open LogVice from scripts, TrackVice or PolicyVice](#open-logvice-from-scripts-trackvice-or-policyvice)
 - [Keyboard shortcuts](#keyboard-shortcuts)
 - [Updates, policies and deployment](#updates-policies-and-deployment)
-- [Policies](#policies)
 - [Privacy](#privacy)
 - [Troubleshooting](#troubleshooting)
-- [What's new in 4.0](#whats-new-in-40)
 
 ## The window
 
-LogVice 4.0 has one window. It puts the answer first and the lines second: what failed, why, and what to check, then the rows that show it. Everything that used to be a button is in the search box (Ctrl+K) or the **...** menu.
-
-![LogVice with a problem selected: the card, the problems and the lines](images/main-vice.png)
+![The LogVice window](images/main-vice.png)
 
 | Part | What it does |
 |---|---|
-| Top bar | The LogVice mark (select it for the start page), a chip with the version, the **files pill**, the **search box**, **Live**, the Watch indicator and the **...** menu. A small back arrow shows at the left of the pill when there is something to go back to |
-| Files pill | "9 logs · CONTOSO-LT0417": how many logs are open and from which computer. While LogVice reads it says "Reading 3 of 9 logs... Stop". Select it for the files menu (below): each log (Open folder, Copy path, Close this log), Merge in, Reload, Save session, Copy the paths and Browse the computer |
-| Search box | Ctrl+K, Ctrl+P or Ctrl+F. See [Search](#search) |
-| **...** menu | Open, Merge in, Open session, Recent, Look around, Views, Browse this PC, Tools (Follow an item, Compare two logs, Collect logs for a case, Error lookup), Watch window, Save and export, Go, Reload, Theme, Settings, Help, Back, Forward and Start page |
-| Card | What failed, the most likely cause and what to check. At most 40% of the window, and it folds to one line. See [Problems and diagnosis](#problems-and-diagnosis) |
-| Problems | The list at the left, 300 pixels wide at 100% (drag its edge, 240 to 420). It scrolls |
-| Tabs | **This problem N**, **Errors N** and **All N**, with Alt+1, Alt+2 and Alt+3. Chips for the filters you set, each with an X, and **Clear all** when there are two or more |
-| Lines | One row per entry: severity, line number, message, component, date and time, thread and log file. Error rows are red and warning rows are yellow. A bookmark shows as a ribbon and a note as a bubble. The button with the wavy line turns the thin [timeline](#error-timeline) on or off. The button with the lines opens a menu: columns, row spacing, hide rows before or after the selected one, go to line |
-| Explanation | Under the selected line: where it comes from, what it means, the codes in it, and a row of buttons: Copy, Copy for ticket, Only this component, Only this thread, Look up the code and **...** (Hide earlier, Hide later, Bookmark, Add note, Copy message text, Add highlight rule) |
+| Header | The title, and under it what is open. Then the buttons: Back, Forward, Start, Open, Views, Browse, Follow, Live, Watch, Save, Reload, Lookup, the theme button, Settings and Help. In a narrow window the less used buttons move into a **More** menu |
+| Counts | Entries, errors, warnings and information. Select a box to show or hide those rows. **Entries** shows all rows again. A **Bookmarks** box appears when you have bookmarks, and a **Findings** box when LogVice found known problems (see [Findings](#findings)). The find box is on the same row, with buttons for the previous and next match and error |
+| Findings panel | At the right of the list, with F6. It lists the known problems LogVice found in the open logs. See [Findings](#findings) |
+| Error timeline | A thin strip under the counts that shows when the errors and warnings happened. See [Error timeline](#error-timeline) |
+| Filter row | The filter text, **Exclude**, the regex button, components, highlights, thread, any time limits and **Clear filters** |
+| Log list | One row per entry: severity, line number, message, component, date and time, thread and log file. Error rows are red and warning rows are yellow. A bookmark shows as a ribbon and a note as a bubble in the margin. Drag a column edge to change its width |
+| Detail pane | Under the list. It shows the selected row in full, its note, and the error codes in it |
 | Status bar | A message on the left. On the right the number of entries, the files, their size and the LogVice version. When a new version is out, a note with **Install** |
 
-![The files pill menu](images/files-vice.png)
+The **Live** button follows the open logs while they are written. It flashes when new lines arrive. **Reload** (F5) reads the files again.
 
-**Live** follows the open logs while they are written. **Reload** (F5) reads the files again.
+The detail pane shows the time, the time since the previous row, the component, the thread (also in hex), the log file and the highlight rule. Its buttons filter by this thread or component, hide earlier or later rows, copy the row, and copy it for a ticket.
 
-**A narrow window** (under 1100 pixels, counted at your display scale) puts the card on top with only the first step to check ("N more" opens the rest), and a row under it: "Problem 1 of 5: Contoso Timesheet 4.2 · 1603" with arrows and **All problems**. Under 760 pixels the version chip hides and Live becomes an icon.
+![The detail pane with a decoded error code](images/detail-vice.png)
 
-![A narrow window](images/main-narrow-vice.png)
+## The new layout
 
-**Healthy logs.** The card is one calm green line: "No problems found in 4 logs (08:58-10:42). 12 apps installed, 2 Windows updates installed." Unfold it to list what was installed. The **This problem** tab is hidden and **All** is selected. When LogVice has no rules for the logs it says so in one grey line, "LogVice has no rules for these logs, so it can't say what happened. The lines are below.", hides the problem list and gives the lines the whole width.
+LogVice 3.0 has a second layout beside the classic one. It is optional. LogVice starts in the classic layout, which is unchanged, and you only see the new one when you choose it. LogVice remembers your choice.
 
-![Healthy logs](images/main-healthy-vice.png)
+![The new layout](images/new-layout-vice.png)
 
-**Lines only.** Turn off Settings > Log list > **Show problems and the diagnosis**, or start with `--layout classic`, and the window has no card and no problem list, only the tabs **Errors** and **All**. A muted line says "Problems and diagnosis are off. Turn them on in Settings > Log list." An administrator can fix this with the [policy](#policies) `Layout`, and the line then leaves out "turn them on".
+| Part | What it does |
+|---|---|
+| Sidebar | **Home**, **Logs**, **Findings**, **Views**, **Browse** and **Recent**, and **Follow**, **Compare**, **Collect** and **Lookup** under Tools. **Settings** and **Help** are at the bottom. A number shows the errors in Logs and the findings in Findings |
+| Top bar | Back and Forward, **Open**, the open logs as a breadcrumb, one search box that opens the command palette, **Live**, **Watch**, **Save** and the theme button |
+| Logs | The log list with the counts, the error timeline, the filters and the detail pane. These are the same ones as in the classic layout, with the same keys |
+| Home | The installed version and the update check, what is open, the findings at a glance, your recent logs and your views, and the folders found on this PC |
 
-![Lines only](images/lines-only-vice.png)
+![Home in the new layout](images/new-home-vice.png)
 
-**The start page.** Three big actions: **Open logs** (Ctrl+O, or drop files), **Browse this PC** (Ctrl+B) and **Look around** (made-up logs of CONTOSO-LT0417, nothing on your PC is read). Under them the **Recent** list, up to 8 rows. Right-click a row for Open, Merge in, Pin, Compare with, Copy the paths and Remove from the list; **Clear** removes the ones that are not pinned. A chip after the title shows the version and the update state, and a slim bar shows only when a newer version is ready. The question about [anonymous usage data](#anonymous-usage-data) shows once, until you answer.
+**Turn it on.** Select **Try the new UI** on the start page, or Help > **Try the new layout**, or Settings > **Appearance** > **Layout**, or type "layout" in the command palette. **Turn it off.** Select **Classic layout** on Home, or use Settings, Help or the command palette. Switching reads nothing again, and your logs, filters, bookmarks and the selected row stay as they are. For one run only, use `--layout new` or `--layout classic`.
 
-![The start page](images/start-vice.png)
+**Command palette.** Ctrl+K or Ctrl+P opens it in both layouts. Type to find a log in the open logs, an action, a view, a recent file or a setting, move with Up and Down, open with Enter and close with Esc. It shows the keys of the commands.
 
-When LogVice has a newer version ready, the status bar says so, with **Install**:
+![The command palette](images/new-palette-vice.png)
 
-![The start page with a note about a new version](images/start-recent-vice.png)
+**Keys.** Alt+1 to Alt+6 go to Home, Logs, Findings, Views, Browse and Recent, and Alt+Home goes to Home. Ctrl+B folds the sidebar to icons and opens it again. In the classic layout Ctrl+B still opens Browse. All other keys are the same in both layouts, see [Keyboard shortcuts](#keyboard-shortcuts).
 
-**Back and Forward.** Alt+Left and Alt+Right, or the mouse back and forward buttons, step through the logs you had open. They are also in the **...** menu.
+**Narrow windows.** Under about 1000 pixels the sidebar folds to icons by itself, and the top bar keeps the most used buttons. `--fold` starts with the sidebar folded.
 
-**Other windows.** [Browse](#browse-logs), [Compare](#compare-two-logs), [Collect](#collect-logs), [Follow an item](#follow-an-item), Error lookup, Settings and the Watch window open from the **...** menu or from the search, and Esc takes you back.
+![The new layout with the sidebar folded](images/new-folded-vice.png)
 
-**F6 and Shift+F6** move between the parts of the window: top bar, card, problems, tabs, lines and explanation. Every part has a name for screen readers and a visible focus.
+![The new layout in a narrow window](images/new-narrow-vice.png)
+
+**Policy.** Administrators can fix the layout for everyone with the policy **Layout of the LogVice window** (`Layout`, Classic or New). LogVice then uses that layout, ignores `--layout`, and shows no button, menu entry or setting to change it. See [Deploy with Intune or ConfigMgr](#deploy-with-intune-or-configmgr).
 
 ## Opening logs
 
-1. Press Ctrl+O, or choose **...** > **Open**, or **Open logs** on the start page. Pick one or more files.
+1. Press Ctrl+O, or select **Open** and **Open files**. Pick one or more files.
 2. LogVice reads them in the background. A progress line shows in the status bar. A 500 MB log opens without freezing the window.
 3. With more than one file, LogVice merges the rows by time. The **Log file** column says which file each row came from.
 
 Other ways to open logs:
 
 - **Drag and drop.** Drop files on the window. Hold Ctrl while dropping to merge them into what is open. The window offers **Open** or **Merge in** when you drag over it.
-- **Merge in.** Ctrl+Shift+O, or **...** > **Merge in**, adds more files to what is open.
+- **Merge in.** Ctrl+Shift+O, or **Open > Merge in**, adds more files to what is open.
 - **Rolled-over parts.** ConfigMgr and Windows roll logs over into `.lo_` files and dated copies. With **Auto-merge** on (Settings > Reading), LogVice adds those parts by itself: `.lo_`, dated copies, `CbsPersist_*` and `WindowsUpdate.*.etl`.
-- **Recent.** **...** > **Recent** and the **Recent** list on the start page hold the logs and sessions you opened. Pin an entry from its menu to keep it at the top.
-- **Collect and compare.** **...** > **Tools** > **Collect logs for a case** and **Compare two logs** have their own sections below: [Collect logs](#collect-logs) and [Compare two logs](#compare-two-logs).
-- **Look around.** **Look around** on the start page, or in the **...** menu, opens made-up ConfigMgr, Intune and agent logs of the laptop CONTOSO-LT0417. Nothing on your PC is read.
+- **Recent.** **Open > Recent files** and the **Recent** list on the start page hold the logs and sessions you opened. Search the list, and pin an entry from its menu to keep it at the top.
+- **Collect and compare.** **Open > Collect logs** and **Open > Compare two logs** have their own sections below: [Collect logs](#collect-logs) and [Compare two logs](#compare-two-logs).
+- **Look around.** **Open > Look around** opens made-up ConfigMgr, Intune and agent logs of the laptop CONTOSO-LT0417. Nothing on your PC is read.
 - **Wildcards.** From the command line, `LogVice.exe "C:\Windows\CCM\Logs\CcmExec*.lo*"` opens every match.
 
 Files are opened read-only with full sharing, so clients keep writing and rolling them.
 
-A small chip after the title of the start page shows the installed version and a dot for the update check. Point at it for the full line; select it to open Settings > Updates. When a newer version is ready, a slim bar under the title offers **Update** and **What's new**. See [Updates](#updates).
+A small chip after the headline shows the installed version and a dot for the update check. Point at it for the full line; select it to open Settings > Updates. When a newer version is ready, a slim bar under the headline offers **Update** and **What's new**. See [Updates](#updates).
+
+![The start page](images/start-vice.png)
 
 ## Browse logs
 
@@ -182,66 +185,43 @@ Live view follows channels on this computer. Reading another computer's event lo
 
 **Windows Update ETL logs** (`WindowsUpdate.*.etl` in `C:\Windows\Logs\WindowsUpdate`) are decoded with the event information Windows has on this computer. Open several parts together to get the whole history. On Windows Server 2016 and Windows 10 1607 and earlier, run `Get-WindowsUpdateLog` instead, because those traces need Microsoft symbol files.
 
-## Search
-
-The search box in the top bar is the one place to find text, filter rows, look up a code and start a command. Press **Ctrl+K** (or Ctrl+P) anywhere, or select the box. Ctrl+F does the same and puts the find first.
-
-![The search with 1603 typed](images/search-vice.png)
-
-Type, and a drop-down lists what the text can do. Up and Down move, **Enter** does the selected line, **Ctrl+Enter** filters the rows to the text, and **Esc** closes it. The best match is selected, and the keys of each command show beside it.
-
-| Group | What it offers |
-|---|---|
-| Find | **Find "text" in the logs** (the first line, Enter), and **Look up 1603** when the text is an error code (a number, `0x` and hex digits, or eight hex digits from 8). F3 and Shift+F3 go to the next and previous match; the up and down arrows in the box do the same while a find is on |
-| Filter | **Filter rows to "text"** (Ctrl+Enter), **Hide rows with "text"**, **Only rows from AppEnforce** when the text is a component of the open logs, **Only highlight "Downloads"** when it matches a highlight rule, and the fixed ones: Show only errors, Show only warnings, Hide information rows, Show only bookmarked rows, Only highlighted rows, Clear filters, Show all times again |
-| Actions, Open | Every command: Reload, Live, Watch window, Save session, Copy for ticket, Copy the diagnosis, Go to line, Next error, Bookmarks, Add a note, Back, Forward, Start page, Open files, Merge in, Browse this PC, Follow an item, Compare two logs, Collect logs, Error lookup, Look around and more |
-| Views, Recent | Every saved view (the first nine have Ctrl+1 to Ctrl+9) and your recent logs |
-| LogVice | Theme: each theme, Settings, What's new, Keyboard shortcuts, Command line, About, Report a problem, Suggest a feature |
-| Settings | Settings found by their words, such as "related logs" or "timeline". Enter opens Settings at that setting |
-
-**Prefixes.** `comp:AppEnforce` shows only the rows of that component (the logs' components complete as you type), `thread:5096` only that thread, and `level:error`, `level:warning` or `level:info` only those rows. A prefix replaces the find, and does nothing while no logs are open.
-
-**Regular expression.** The toggle in the footer of the drop-down makes **Filter rows to** and **Hide rows with** use the text as a regular expression. LogVice remembers the choice.
-
-**Ctrl+K puts the command first.** Type `reload` after Ctrl+K and **Reload** is selected; type it after clicking the box and the find is. Both keep the other lines. The letters of the first words work too: `cft` finds Copy for ticket.
-
-**Chips.** A filter shows as a chip above the lines: "contains: timesheet", "not: retry", "comp: AppEnforce", "thread: 5096", "warnings only", "bookmarked", "from 09:40", "to 10:00". Select the X on a chip to remove it, or **Clear all** when there are two or more. Esc ends a time limit. Chips combine with every tab.
-
-![Filter chips above the lines](images/search-filter-vice.png)
+## Finding and filtering
 
 | To do this | Do this |
 |---|---|
-| Find text | Type it and press Enter. The match is marked in the rows. F3 goes to the next match, Shift+F3 to the previous one |
-| Jump between errors | F8 and Shift+F8, or the **Errors** tab |
-| Show only rows with some text | Type it and press Ctrl+Enter |
-| Hide rows with some text | Type it and choose **Hide rows with** |
-| Show or hide a severity | `level:error`, or the fixed lines Show only warnings and Hide information rows |
-| Show one component or thread | `comp:` and `thread:`, or **Only this component** and **Only this thread** under the selected line |
-| Limit by time | **...** (under the selected line) > **Hide earlier** or **Hide later**, or drag over the [timeline](#error-timeline). A time limit shows as a chip |
+| Find text | Ctrl+F, type. The match is marked in the rows. F3 or Enter goes to the next match, Shift+F3 to the previous one |
+| Jump between errors | F8 and Shift+F8 |
+| Show only rows with some text | Type in the filter box |
+| Hide rows with some text | Type the text, then select **Exclude** |
+| Use a regular expression | Select the `.*` button, then type the pattern |
+| Show or hide a severity | Select the Errors, Warnings or Info box at the top. **Entries** shows all again |
+| Show one component | Pick it in **All components**, or select **Only this component** in the detail pane |
+| Show one thread | **Only this thread** in the detail pane, or type a thread number in the **Thread** box of the filter row |
+| Limit by time | Select a row, then **Hide earlier** or **Hide later** in the detail pane. A time limit shows in the filter row. Select it to remove it |
 | Go to a line | Ctrl+G |
-| Remove every filter | **Clear all**, or search for "Clear filters" |
+| Remove every filter | **Clear filters** |
 
-**Highlights** colour rows with your own rules. A rule has a label, a match (contains, or a regular expression) and a colour, for example *Detection*, *Download* or *Exit code*. Rows that match get the colour. Search for **Only highlight "Downloads"** to show only a rule's rows, or **Only highlighted rows**. F7 and Shift+F7 jump between highlighted rows. Add, edit, order and remove rules under Settings > Highlights.
+**Highlights** colour rows with your own rules. A rule has a label, a match (contains, or a regular expression) and a colour, for example *Detection*, *Download* or *Exit code*. Rows that match get the colour. The **Highlights** button in the filter row lists the rules: pick one to show only its rows. F7 and Shift+F7 jump between highlighted rows. Add, edit, order and remove rules under Settings > Highlights.
 
 ![Highlight rules in Settings](images/settings-highlights-vice.png)
 
 ## Error timeline
 
-The thin strip above the lines shows when the errors and warnings are in the rows you see now. It is off until you turn it on with the timeline button above the lines or under Settings > Log list > **Show the error timeline**. Each bar is a slice of time. Red is errors and yellow is warnings, stacked, and the busiest slice is the full height. The first and last time are at the edges.
+The strip under the counts shows when the errors and warnings are in the rows you see now. Each bar is a slice of time. Red is errors and yellow is warnings, stacked, and the busiest slice is the full height. The first and last time are at the edges.
 
-![The error timeline above the lines](images/timeline-vice.png)
+![The error timeline, with a time range chosen](images/timeline-vice.png)
 
 | To do this | Do this |
 |---|---|
 | See what is in a slice | Point at a bar. The tip shows the time range and the counts |
 | Jump to it | Click a bar. LogVice selects its first error, or its first warning, or its first row |
-| Show only that time | Drag over the bars. A time limit shows as a chip, and the list holds only those rows |
-| Show all times again | Press Esc, or select **Clear all**, or select the X on the time chip |
+| Show only that time | Drag over the bars. A time limit shows in the filter row, and the list holds only those rows |
+| Show all times again | Press Esc, or select **Clear filters**, or select the time limit in the filter row |
 | See where the selected row is | The line in the strip marks the time of the selected row |
 
-The strip follows your filters, so filter to one component and it shows only that component's errors. It is hidden for logs that have no times, such as plain text without timestamps.
+The strip follows your filters, so filter to one component and it shows only that component's errors. It is hidden for logs that have no times, such as plain text without timestamps. Turn it off under Settings > Log list > **Show the error timeline**.
 
-When the open logs cover more than one day, the chips of a time limit show the date as well as the time.
+When the open logs cover more than one day, the **From** and **Until** buttons of a time limit show the date as well as the time.
 
 ## Error codes
 
@@ -273,7 +253,7 @@ A bookmark shows as a ribbon in the margin of the list, and a row with a note as
 
 Bookmarks and notes belong to the logs you have open. They are kept in memory and saved in a [session](#saved-sessions-and-back-and-forward), so save a session to keep them. The note box says so: *Saved with the session.* They are lost when you open other logs, unless you saved them. Older sessions still open.
 
-[Copy for ticket](#copy-for-ticket) and the [HTML report](#export) put each note under its row. **...** > **Save and export** > **Copy bookmarked rows for ticket** copies only the bookmarked rows, with their notes.
+[Copy for ticket](#copy-for-ticket) and the [HTML report](#export) put each note under its row. **Save > Copy bookmarked rows for ticket** copies only the bookmarked rows, with their notes.
 
 ## Compare two logs
 
@@ -295,7 +275,7 @@ The list that opens has one row for each step of the comparison, in order, and a
 | Only in B | Red | The row is in the log that fails and not in the one that works. This is usually what you look for |
 | Both | None | The same row is in both logs |
 
-The buttons above the list choose what shows: **All**, **Only differences**, **Only in A** and **Only in B**. LogVice opens on the first difference.
+The boxes above the list choose what shows: **All**, **Only differences**, **Only in A** and **Only in B**. LogVice opens on the first difference.
 
 - **How rows are lined up.** By their message and severity, after taking out what always differs between two runs: times, dates, GUIDs, addresses, process and thread numbers, numbers of four digits or more, and temp file names. Exit codes and error numbers stay, so `exitcode: 0` and `exitcode: 1603` are different rows. The same text as an error in one log and as information in the other is a difference too.
 - **Select a row** to see its lines in the detail pane. For a row that is in both logs you get both original lines, with their line numbers. For any other row you see its own line.
@@ -308,7 +288,7 @@ The buttons above the list choose what shows: **All**, **Only differences**, **O
 
 Follow an item shows every log line about one app, update or package, from every client log, in one timeline.
 
-Press **Ctrl+I**, or choose **...** > **Tools** > **Follow an item**, **Follow an item** on the start page or in Browse logs.
+Press **Ctrl+I**, or select **Follow** in the header, **Follow an item** on the start page or in Browse logs.
 
 1. LogVice lists what it can follow:
     - from the ConfigMgr client's WMI: applications, software updates, packages and programs, and configuration baselines
@@ -333,61 +313,23 @@ Intune does not write the names of remediations and platform scripts to the devi
 
 ![Follow an item](images/follow-vice.png)
 
-## Problems and diagnosis
+## Findings
 
-LogVice reads the logs you opened and says what went wrong before it shows the lines. It is a set of rules built into LogVice. They run on this PC, nothing is sent anywhere and the logs are not changed. A line that is wrong is worse than none, so LogVice names a cause only when a rule matches evidence in the logs, and it names the line. When it is not sure, it says so.
+LogVice knows a number of common problems in ConfigMgr, Intune and Windows logs. After a log is read, it looks through every row for them and lists what it found. A finding says what the problem is, what it usually means and what to check next, so you do not have to know that `0x87D1041C` is a detection problem or that `1603` hides its cause in another log.
 
-![The card for Contoso Timesheet 4.2](images/main-vice.png)
+![The Findings panel next to the log list](images/findings-vice.png)
 
-**A problem** is one thing that went wrong: an app that failed to install, an app that was installed but not detected, a download that failed, a task sequence step, a Windows update, a script, or an error that repeats. Each has a status (failed, not detected, still there, retrying, recovered, restart needed, warning, note) and one row in the list at the left, for example "Contoso Timesheet 4.2 · 1603 · 2 attempts · 09:46". The worst come first. The same app across ConfigMgr and Intune logs, and across attempts, is one problem.
+1. Open one or more logs. The **Findings** box in the counts row shows how many problems LogVice found. It is not there when it found none.
+2. Press F6, or select the **Findings** box, to open the panel at the right of the list. Press F6 again, or select the cross, to close it. Drag its left edge to change its width.
+3. Read a card. It has the severity, how many times it happened, the first and last time, **What it means** and **Check next**.
+4. Select **Show rows** to show only the rows of this finding. The filter row says *Finding: ...*. **Clear filters** shows every row again.
+5. Select **Go to first**, or the card itself, to select the first row of the finding in the list.
 
-**The card** shows the selected problem:
+When you select a row that is part of a finding, the detail pane shows a *Finding* line with its title. Select it to open the card. **Copy for ticket** and the HTML report add a Findings section for the findings that touch the rows they hold.
 
-- **The sentence**, such as "Contoso Timesheet 4.2 failed to install.", and under it the facts: "2 attempts, last at 09:46 · exit code 1603 (a fatal error during installation)".
-- **Most likely cause.** One sentence, with the log and the line it comes from, such as "The custom action CheckRuntime failed with 1603 (Error 1722: a program run as part of the setup did not finish as expected). ContosoTimesheet42_C91D.log, line 2,114". Select the line to see it. LogVice shows "Most likely cause" only when a rule matches certain evidence.
-- **Where it failed.** When LogVice is certain where but not why, it says where ("The action CheckRuntime failed (Return value 3) in the MSI log, line 2,114") and what to read next.
-- **What to check.** One to three steps.
-- **Buttons.** **Show the lines** selects the problem's rows in the **This problem** tab and goes to the key line. **Copy for ticket** (Ctrl+Shift+C in the card or the list) copies the problem, the cause with its log and line, the steps to check, the last lines of a task sequence step, and then the evidence rows. **Open the MSI log** opens the installer's log, merged in read-only, and selects the cause line. The fold button (^) folds the card to one line, and LogVice remembers it.
+LogVice looks at all rows, not only the rows shown after a filter. It reads in the background, so the window stays usable, and with Live on it looks at new rows as they come. Rows that follow each other closely (within four lines or two seconds) count as one time. A finding holds at most 5,000 rows. Findings only read the rows. The rules are part of LogVice and cannot be edited. Turn the scan off under Settings > Reading > **Look for known problems**.
 
-When LogVice cannot tell the cause it says "LogVice can't tell the cause from these logs." and what would say more, such as "The installer's own log would say more." or "AgentExecutor.log has the script's output." A code that is not in LogVice's tables is shown as such, with a pointer to Error lookup, and is never explained by guessing.
-
-**What it reads:**
-
-| Problem | What LogVice does |
-|---|---|
-| An MSI install failed (1603 and others) | Reads the installer's own verbose log ([Look for related logs](#look-for-related-logs)) and matches the first error against a table: Error 1920 (a service did not start), a failed custom action, 1722, 1925, 1311, 1335, 2203 and 2755. The failing action comes from the log |
-| A download failed, then the install | A download error inside the app's run (0x80072EE7, 0x80072EFD, 0x80072EE2, 0x80072F8F and the Delivery Optimization and BITS codes) is the cause of the failed install, and the problem is one: "The download failed first." A download error that cannot be tied to the install is shown beside it as "a download error happened 4 min before", not as its cause |
-| Installed, but not detected | The installer ended with 0, the detection rule did not find the app. LogVice names the rule from the logged policy: a file, a registry key, an MSI product code or a script. When the MSI log is found and its product code differs from the rule's, that is the cause |
-| A task sequence failed | "The task sequence failed at step 'Install Contoso Timesheet'." with the time, the code (small codes in decimal and hex), how long it ran, the last step that worked, the command, and the last 10 lines of the step. A step that continues on error is a warning |
-| A Windows update failed | The update, the code from LogVice's tables, the attempts (failures more than 2 minutes apart) and whether a restart is pending |
-| A script or remediation failed | The script, its own exit code, and a button for AgentExecutor.log when it is in the logs folder |
-| Known problems | The rules of earlier versions (the table below) are problems too |
-
-**Careful with failures.** An app is failed only when its last attempt failed. When a later attempt worked, it is shown as recovered, with both times. Exit codes 0, 1707, 3010 and 1641 are never failures (3010 and 1641 say a restart is needed, and an app that is only found after that restart is not called "not detected"). 1618 means another install was running: the client tries again by itself, so it is a retry, not a failure. After an uninstall, "not detected" is the goal.
-
-**The explanation under a line** says in plain words what the selected row means: where the line comes from, the codes in it with their names, which install, step or update it belongs to, what came of it and what to check. It names the problem the line belongs to, such as "This line is the cause of Contoso Timesheet 4.2 failing." Ctrl+E opens it or moves to it, and **Explain this line** in the row menu does the same. When there is little room it folds to three lines with **More**. **Look up 1603** opens Error lookup, and the codes in the message are links.
-
-![A line explained](images/line-explained-vice.png)
-
-**Selection and Live.** The selected problem stays selected when new lines arrive; LogVice recomputes at most every 2 seconds and adds new problems without moving you. The diagnosis of 200,000 rows takes well under a second.
-
-**The tabs.** **This problem** shows the rows of the selected problem: the rows in its time ranges and its evidence, and for an error code every row that has the code. **Errors** shows the error rows. **All** shows every row. Text, component, thread and time filters apply to every tab.
-
-**Turn it off.** Settings > Log list > **Show problems and the diagnosis**, search "Hide problems and the diagnosis", or the policy [`Layout`](#policies). **Copy the diagnosis** (search) puts the whole diagnosis on the clipboard as text. Settings > Reading > **Look for known problems** turns off the scan for the rules below.
-
-![A failed download that led to a failed install](images/problem-download-vice.png)
-
-![An app that installed but was not detected, with the detection rule](images/problem-detect-vice.png)
-
-![A task sequence that failed at a step, with the last lines of the step](images/problem-ts-vice.png)
-
-![A Windows update that failed and needs a restart](images/problem-wu-vice.png)
-
-When LogVice has no rule for the cause, it says so and points to the log that has more, and still gives what to check:
-
-![A problem LogVice cannot name a cause for](images/problem-unknown-vice.png)
-
-**Known problems.** These rules from earlier versions are problems too. A Problem is a failure, a Warning is something that went wrong but is often tried again or can be harmless, and a Hint is not a failure by itself.
+There are three severities. A **Problem** is a failure. A **Warning** is something that went wrong but is often tried again or can be harmless. A **Hint** is not a failure by itself.
 
 | Finding | What it finds | Severity |
 |---|---|---|
@@ -412,29 +354,36 @@ When LogVice has no rule for the cause, it says so and points to the log that ha
 | A certificate problem for the ConfigMgr client | The client could not get, check or use a certificate for the management point | Warning |
 | A WMI error | A WMI query or provider failed, for example 0x80041001 or 0x80041013 | Problem |
 
-A rule is a hint to where to look, not a verdict. A certificate message, for example, is normal on a site that uses HTTP only, which is why that rule is a Warning.
+A finding is a hint to where to look, not a verdict. A certificate message, for example, is normal on a site that uses HTTP only, which is why that finding is a Warning.
 
-## Look for related logs
+## What happened and Explain this line
 
-![Settings > Reading with Look for related logs](images/settings-reading-vice.png)
+LogVice reads the logs you opened and says what happened in a few lines, above the log list. It is a set of rules built into LogVice. They run on this PC and nothing is sent anywhere. A line that is wrong is worse than none, so LogVice names a code only when it is in its own tables, and says "unknown" when it is not.
 
-An MSI that fails with 1603 hides its cause in its own log. With **Look for related logs** on (Settings > Reading, on by default), LogVice looks for that log on this PC after a failed install, reads it and names the cause on the card. It works only on this PC, only reads, and sends nothing anywhere.
+![What happened above the log list](images/main-vice.png)
 
-**Where it looks.**
+- **The headline** has a dot (green for healthy, yellow for warnings, red for problems) and one sentence, for example "2 of 7 apps failed: Contoso Timesheet 4.2 (1603), Woodgrove Printer Driver 2.5 (not detected)."
+- **The facts** below it are ordered problems first, then warnings, then good news, at most 8. Each has a time and a line of text, and a hint of what to check when LogVice has one. Select a fact to go to its row. "and N more" opens Findings.
+- **What it reads:** app installs and what the detection said afterwards (ConfigMgr AppEnforce and Intune), task sequence steps, Windows Update and CBS, scripts and remediations, MDM commands, client health, Office click-to-run and MSI logs, errors that repeat, the first error with the three lines before it, long gaps and restarts, and Findings.
+- **What counts as a failure:** an app is failed only when its last attempt failed; when an app failed and a later attempt worked, it is a warning with both times. Exit codes 0, 1707, 3010 and 1641 are never failures (3010 and 1641 say a restart is needed, and an app that is only found after that restart is not called "not detected"). 1618 means another install was running: the client tries again by itself, so it is a warning, not a failure. After an uninstall, "not detected" is the goal; still detected is the problem.
+- **Copy** puts the story on the clipboard. **Findings** opens the Findings panel. The arrow folds the panel, and LogVice remembers it. It starts open when there are problems or warnings, and folded when all is healthy.
+- **Settings > Log list > Show What happened above the log list** turns it off. The palette (Ctrl+K) has "Show/Hide What happened" and "Copy what happened".
 
-1. The log that the failed install command names with `/l*v`, `/log` or `/lv` and a full local path to a `.log` or `.txt` file (also `/l*vx` and `/l*v!`, in any case). A relative path, a path with `..` or a network path is never read.
-2. Open plain logs whose first lines say "Verbose logging started".
-3. The folders of the logs you opened, and their subfolders two levels down, for `*.log`: your own case folder. Never the root of a drive, and never a folder of Windows, ProgramData or Program Files unless the open logs are this PC's live logs.
-4. Only when the open logs are this PC's live logs (under `%windir%\CCM\Logs`, the Intune Management Extension logs, `%windir%\Logs` or `%windir%\Temp`, or a local event log): also `%windir%\Temp`, `%TEMP%`, the ConfigMgr logs folder and the Intune Management Extension logs folder.
-5. Never a network share (UNC) or an administrative share.
+![The panel folded to one line](images/story-collapsed-vice.png)
 
-**When a file counts.** It is the install's log when its full path is the one on the command line (in a case folder, the same file name), or when the product line in the log names the MSI of the command line and the logging started within 2 minutes of the install, or when the product name matches the app and the time fits. A log with a different product, a time outside the window, or a date that cannot be read is not used, so LogVice never shows the cause of another install. When no log is found, the card says what would say more, with **Look for the MSI log** (when the setting is off; it runs once) or **Open the MSI log** (found, not yet open).
+It works the same in the new layout.
 
-**Which line is the cause.** LogVice takes the error nearest to the first "Return value 3" (an error that the install got past earlier is not the cause). A custom action that is a program ends with its own exit code; LogVice gives no Windows meaning for it. With Live on, what was found stays with a problem until a new attempt comes in, and an installer log opened from the card keeps its cause on the card.
+![What happened in the new layout](images/new-layout-vice.png)
 
-**Limits.** At most 300 files, 8 KB read from each to check it, 64 MB for the matched file, and 2 seconds in all. It runs in the background after the diagnosis, and you can keep working. LogVice reads UTF-16 and UTF-8 logs.
+### Explain this line
 
-**Off.** Turn off the setting, or an administrator sets the policy [`DisableRelatedLogs`](#policies), and the setting then shows as fixed. The diagnosis still says what the open logs show.
+Right-click a row and choose **Explain this line**, or select it and press Ctrl+E, or use **Explain** in the detail pane or the palette.
+
+![The Explain this line window](images/explain-vice.png)
+
+The window shows where the line comes from, what it means, the codes in it with their names, which install, step or update it belongs to and what came of it, and what to check. **Look up** opens the code in Lookup, and **Go to that line** selects the row that matters. When LogVice has nothing specific to say, it says so.
+
+The story reads only the rows of the open logs, in the background. Copy for ticket and the HTML report start with the same section.
 
 ## Saved views
 
@@ -444,7 +393,7 @@ A view is a set of logs with a filter, a time limit and a Live setting, saved un
 
 **Open a view**
 
-1. Choose **...** > **Views**, or one of the buttons in the Views row of the start page.
+1. Select **Views** in the header, or one of the buttons in the Views row of the start page.
 2. Choose a view. LogVice looks for its logs on this PC, opens the ones it finds and sets its filter. A log that is not there is skipped, and the status bar says which.
 
 Looking for the logs happens in the background, with a progress bar in the status bar, so a slow computer does not freeze the window. Ctrl+1 to Ctrl+9 open the first nine views in the order of the menu: the built-in views first, then yours.
@@ -488,9 +437,9 @@ Your views are stored in the registry value `Views` under `HKEY_CURRENT_USER\Sof
 
 Intune logs refer to apps, scripts, policies and groups by ID, such as `d1e2f3a4-b5c6-4d7e-8f90-a1b2c3d4e5f6`. LogVice shows the name next to the ID, so you can tell which app a line is about without looking the ID up in the Intune admin center.
 
-![The name of an app next to its ID in the detail pane](images/problem-download-vice.png)
+![An ID with its name in the log list and the detail pane](images/names-vice.png)
 
-The detail pane has an **IDs in this entry** list with each full ID, its name and where the name came from. Find and Filter match the names too, so you can type the name of an app and see every row about it.
+In the log list an ID shows as its first eight characters, three dots and the name: `d1e2f3a4... · Woodgrove VPN Client 5.2`. The detail pane has an **IDs in this entry** list with each full ID, its name and where the name came from. Find and Filter match the names too, so you can type the name of an app and see every row about it.
 
 **Where names come from.** LogVice tries these in order:
 
@@ -552,7 +501,7 @@ The Watch window is a small window that stays on top of your other windows and f
 ![The Watch window](images/watch-vice.png)
 
 1. Open the logs you want to follow.
-2. Choose **...** > **Watch window**, or press Ctrl+Shift+W. LogVice turns Live on and opens the window. An icon appears in the notification area of the taskbar.
+2. Select **Watch** in the header, or press Ctrl+Shift+W. LogVice turns Live on and opens the window. An icon appears in the notification area of the taskbar.
 3. Read the window. It shows the names of the logs, the number of errors and warnings since it opened, the last hour as bars, and the newest rows (red for errors, yellow for warnings).
 4. When something happens while you work elsewhere, LogVice shows a Windows notification. Select it to open LogVice at that row.
 5. Select **Stop watching** when you are done.
@@ -566,7 +515,7 @@ In the window, the pin keeps it on top (select it again to let other windows cov
 | Setting | What it does | Default |
 |---|---|---|
 | Alert on errors | A notification when a new error row arrives | On |
-| Alert on findings | A notification when [Problems and diagnosis](#problems-and-diagnosis) finds a new problem. Needs **Look for known problems** | On |
+| Alert on findings | A notification when [Findings](#findings) finds a new problem. Needs **Look for known problems** | On |
 | Alert on warnings | A notification for a new warning row too | Off |
 | Alert on highlight matches | A notification when a new row matches a highlight rule | Off |
 | Play a sound with an alert | The Windows notification sound | Off |
@@ -588,7 +537,7 @@ Click the tray icon, or **Show LogVice**, to bring the window back.
 
 A session is a `.logvice` file with the logs you have open, the filters, the search and the selected row.
 
-1. Press Ctrl+S, or choose **...** > **Save and export** > **Save session**. Choose a name.
+1. Press Ctrl+S, or select **Save** and **Save session**. Choose a name.
 2. To open it later, use **Open > Open session**, the **Recent** list, or double-click the file (the MSI makes `.logvice` files open with LogVice). You can also drop it on the window, or give it on the command line.
 
 Logs that are missing are named in the status bar, and the rest open. Paths are saved as they are. A session holds no secrets, only the paths and the words you searched for. It is plain JSON, so a script can write one too.
@@ -600,7 +549,7 @@ Logs that are missing are named in the status bar, and the rest open. Paths are 
 Copy for ticket puts the rows you need on the clipboard as plain text, with the error codes explained.
 
 1. Select one or more rows.
-2. Press Ctrl+Shift+C, or use **Copy for ticket** in the row menu, in the detail pane or in **...** > **Save and export**.
+2. Press Ctrl+Shift+C, or use **Copy for ticket** in the row menu, in the detail pane or in the **Save** menu.
 3. Paste it into the ticket or e-mail.
 
 With one row selected, you also get the 5 rows before and after it, and the selected row is marked with `>`. At most 200 rows are copied. The text starts with the LogVice version, the computer, the logs and the filter, and ends with the error codes in the rows. A note on a row is printed under it. For a JSON Lines row the line has the message only. **Save > Preview the text for a ticket** shows the text before you copy it. **Save > Copy bookmarked rows for ticket** copies the bookmarked rows of the list instead of a selection. In a [comparison](#compare-two-logs) each row starts with its side: `A`, `B` or `A+B`.
@@ -622,9 +571,9 @@ Error codes in these lines
 
 ## Export
 
-**...** > **Save and export** > **Export rows as CSV** and **Export rows as HTML report** write the rows you see now: the rows that pass the filters, with all columns. Use them to hand over a list, or to open it in Excel.
+**Save > Export rows as CSV** and **Save > Export rows as HTML report** write the rows you see now: the rows that pass the filters, with all columns. Use them to hand over a list, or to open it in Excel.
 
-![The ... menu](images/menu-vice.png)
+![The Save menu with the export commands](images/export-vice.png)
 
 | | CSV | HTML report |
 |---|---|---|
@@ -659,7 +608,7 @@ LogVice reads logs with one JSON object per line (JSON Lines, also called NDJSON
 
 ## Themes and Settings
 
-There are six themes: **Light**, **Dark**, **Vice** (the default for new installs), **Terminal** (green on black), **Amber** and **Synthwave**. **System** follows the Windows app mode. If you used LogVice before 2.0, you keep the Light or Dark look you had. **...** > **Theme** and the search box ("Theme: ...") change it. With `--theme <name>` a theme is used for one run only.
+There are six themes: **Light**, **Dark**, **Vice** (the default for new installs), **Terminal** (green on black), **Amber** and **Synthwave**. **System** follows the Windows app mode. If you used LogVice before 2.0, you keep the Light or Dark look you had. The theme button in the header cycles through the themes. With `--theme <name>` a theme is used for one run only.
 
 ![The Light theme](images/main-light.png)
 
@@ -670,8 +619,9 @@ There are six themes: **Light**, **Dark**, **Vice** (the default for new install
 | Subject | What it holds |
 |---|---|
 | General | Theme, reopen the last logs at start, start with Live on |
-| Log list | Log text size, row spacing, tinted error and warning rows, line numbers, **Show problems and the diagnosis** (fixed when the policy `Layout` sets it), the error timeline (off until you turn it on) |
-| Reading | Auto-merge of spanned logs, **Look for known problems**, **Look for related logs** ([Look for related logs](#look-for-related-logs)). Fixed when a policy sets them, administrator rights (restart as administrator), default app for `.log` files |
+| Appearance | The layout of the window: classic or new. Hidden when the policy `Layout` fixes it |
+| Log list | Log text size, row spacing, tinted error and warning rows, line numbers, the error timeline |
+| Reading | Auto-merge of spanned logs, **Look for known problems** ([Findings](#findings)), administrator rights (restart as administrator), default app for `.log` files |
 | Highlights | The highlight rules: add, examples, on or off, order, edit, delete |
 | Folders | The folders found on this computer, and your own folders |
 | Intune names | Show names next to IDs, sign in and out, the tenant, refresh and clear the saved names, the client ID. See [Names for Intune IDs](#names-for-intune-ids) |
@@ -721,8 +671,9 @@ LogVice.exe C:\Temp\CONTOSO-LT0417.logvice
 | `--view "<name>"` | Opens a saved view: its logs, filter, time limit and Live setting. File names after it replace the logs of the view. See [Saved views](#saved-views) |
 | `--watch` | Opens the logs, turns Live on and starts watching with the LogVice window minimised. See [Watch window](#watch-window) |
 | `--theme <name>` | Uses this theme for this run only: Light, Dark, Vice, Terminal, Amber, Synthwave or System |
-| `--layout classic\|new` | Uses lines only (`classic`) or problems and diagnosis (`new`) for this run only. A policy `Layout` wins over it. See [The window](#the-window) |
+| `--layout new\|classic` | Uses this layout for this run only. A policy that fixes the layout wins over it. See [The new layout](#the-new-layout) |
 | `--update <state>` | For pictures with `--shot`: the state of the version chip and bar, one of `uptodate`, `ready` (or `available`), `noinstall`, `checking`, `offline` (or `failed`), `off`, `managed`, `waiting` or `untrusted`. Nothing is asked from GitHub |
+| `--fold` | With the new layout: starts with the sidebar folded |
 | `--demo` | Opens made-up ConfigMgr, Intune and agent logs of CONTOSO-LT0417, merged by time. Nothing on this PC is read |
 | `--timing` | Writes how long each step of the start took to `%TEMP%\LogVice-start.txt`, to find out why LogVice starts slowly |
 
@@ -732,34 +683,32 @@ The options work with files, event logs and sessions, alone or together. LogVice
 LogVice.exe "C:\ProgramData\Microsoft\IntuneManagementExtension\Logs\AppWorkload.log" --time "2026-11-24 21:21:57" --find "Contoso Timesheet" --theme vice
 ```
 
-For screenshots, `--shot <file.png>` with `--size WxH` saves a picture of the window and exits, and `--page <name>` shows a page instead. The names are `main`, `main-healthy`, `main-folded`, `main-narrow`, `lines-only`, `problem-download`, `problem-detect`, `problem-ts`, `problem-wp`, `problem-unknown`, `line-explained`, `search`, `search-filter`, `menu`, `files`, `start`, `start-recent`, and the pages `welcome`, `browse`, `follow`, `lookup`, `settings`, `about`, `update`, `feedback`, `ticket`, `usage`, `collect`, `compare`, `bookmarks`, `timeline-range`, `views`, `views-manage`, `views-edit`, `watch`, `signin`, `settings-names`, `updating` and `updating-failed`. A run with `--shot` saves no settings, makes no update check and sends no usage data.
+For screenshots, `--shot <file.png>` with `--size WxH` saves a picture of the window and exits, and `--page <name>` shows a page instead, such as `welcome`, `browse`, `follow`, `lookup`, `settings`, `about`, `update`, `feedback`, `ticket`, `usage`, `collect`, `compare`, `bookmarks`, `timeline-range`, `findings`, `findings-rows`, `views`, `views-manage`, `views-edit`, `watch`, `signin` or `settings-names`, `update`, `updating` and `updating-failed`. With `--layout new` the pages are `home`, `logs`, `findings`, `views`, `browse`, `recent`, `settings` and `palette`. A run with `--shot` saves no settings, makes no update check and sends no usage data.
 
 ## Keyboard shortcuts
 
 | Keys | Action |
 |---|---|
-| Ctrl+K or Ctrl+P | The search box: find text, filter rows, look up a code, open a log, a view or a setting, start a command. See [Search](#search) |
-| Ctrl+F | The search box, ready to find text |
-| Enter / Ctrl+Enter | In the search box: run the first choice / filter the rows to the text |
-| Up / Down, Tab | In the search box: move through the choices |
-| Esc | Close the search box, show all times again after a time range was chosen in the error timeline, leave the start page, or go back from Settings or Browse logs |
-| F6 / Shift+F6 | Move between the parts of the window: top bar, card, problems, tabs, lines and explanation |
-| Alt+1 / Alt+2 / Alt+3 | The tabs **This problem**, **Errors** and **All lines** |
-| Alt+Home | Start page |
+| Alt+Home | Start page (Home in the new layout) |
+| Alt+1 to Alt+6 | New layout: go to Home, Logs, Findings, Views, Browse and Recent |
+| Ctrl+K or Ctrl+P | The command palette, in both layouts: find a log, an action, a view, a recent file or a setting by typing |
 | Ctrl+O | Open log files |
 | Ctrl+Shift+O | Merge in more log files, interleaved by time |
 | Alt+Left / Alt+Right | Back and Forward through the logs you had open. The mouse back and forward buttons do the same |
 | Ctrl+S | Save the open logs and filters as a session (`.logvice` file) |
 | Ctrl+Shift+C | Copy the selected rows for a ticket |
-| Ctrl+B | Browse logs on this computer or another one. Press it again to go back |
+| Ctrl+B | Browse logs on this computer or another one. Press it again to go back. In the new layout: fold or unfold the sidebar |
 | Ctrl+I | Follow an item through every client log |
 | Ctrl+1 to Ctrl+9 | Open the first nine saved views: the built-in views first, then yours |
 | F5 | Read the open files again |
 | Ctrl+L | Error lookup |
 | Ctrl+E | Explain this line |
+| Ctrl+F | Find |
+| Enter / Shift+Enter | In the find box: next / previous match |
 | F3 / Shift+F3 | Next / previous match |
 | F8 / Shift+F8 | Next / previous error |
 | F7 / Shift+F7 | Next / previous highlighted row |
+| F6 | Show or hide the Findings panel |
 | Ctrl+G | Go to a line of the log file |
 | Ctrl+F2 | Bookmark the selected rows, or remove their bookmarks |
 | F2 / Shift+F2 | Next / previous bookmark |
@@ -770,12 +719,13 @@ For screenshots, `--shot <file.png>` with `--size WxH` saves a picture of the wi
 | Ctrl+A | Select all rows |
 | Ctrl+, | Settings |
 | F1 | The Help menu |
+| Esc | Clear the find box, show all times again after a time range was chosen in the error timeline, leave the start page, or go back from Settings or Browse logs |
 
 ## Updates, policies and deployment
 
 ### Updates
 
-Right after the window is shown (also when an earlier check was recent), and then every 6 hours while it stays open, LogVice asks GitHub (`api.github.com`) for its latest release, one check at a time. The chip after the title of the start page shows the installed version with a dot: green when up to date, grey when the check could not be made, pulsing while it checks, and no dot when the check is off or not made here. Its tooltip has the answer: "Checking for updates…", "Up to date, checked at 08:41", "3.3.0 is ready", "GitHub could not be reached", "Update check is off" or "Updates are managed by your organization". Select the chip, or press Enter or Space on it, to open Settings > Updates, which has **Check now**, the installed version ("Installed: 3.2.0 (MSI), 18 December 2026"), **Last checked** and **Last tried**. When a newer version is ready, a slim bar under the title says "LogVice 3.3.0 is ready" with **What's new**, **Update** and an X; the X hides the bar until an even newer version comes out. **Update** looks at the release again before it installs, so a release whose files were attached after it was published still installs. When a newer one is out, the status bar also says so with **Install**. **Install** waits while **Collect logs** runs, and pre-releases are not offered. When a check fails, the tooltip of the chip says why; see [Troubleshooting](#troubleshooting).
+Right after the window is shown (also when an earlier check was recent), and then every 6 hours while it stays open, LogVice asks GitHub (`api.github.com`) for its latest release, one check at a time. The chip after the title of the start page, in both layouts, shows the installed version with a dot: green when up to date, grey when the check could not be made, pulsing while it checks, and no dot when the check is off or not made here. Its tooltip has the answer: "Checking for updates…", "Up to date, checked at 08:41", "3.3.0 is ready", "GitHub could not be reached", "Update check is off" or "Updates are managed by your organization". Select the chip, or press Enter or Space on it, to open Settings > Updates, which has **Check now**, the installed version ("Installed: 3.2.0 (MSI), 18 December 2026"), **Last checked** and **Last tried**. When a newer version is ready, a slim bar under the title says "LogVice 3.3.0 is ready" with **What's new**, **Update** and an X; the X hides the bar until an even newer version comes out. **Update** looks at the release again before it installs, so a release whose files were attached after it was published still installs. When a newer one is out, the status bar also says so with **Install**. **Install** waits while **Collect logs** runs, and pre-releases are not offered. When a check fails, the tooltip of the chip says why; see [Troubleshooting](#troubleshooting).
 
 ![The update note in the status bar](images/update-note-vice.png)
 
@@ -824,24 +774,15 @@ On managed devices, users without administrator rights cannot install the MSI fr
 |---|---|---|---|
 | `HKLM\SOFTWARE\Policies\LogVice` | `DisableUpdateCheck` | DWORD | `1` |
 
-The template has five more policies, listed under [Policies](#policies).
+The template (revision 1.1) has four more policies: **Turn off usage data** for [anonymous usage data](#anonymous-usage-data), **Turn off names from Intune** and **Client ID for the sign-in to Intune** for [Names for Intune IDs](#names-for-intune-ids), and **Layout of the LogVice window**, which fixes the layout:
+
+| Key | Value | Type | Data |
+|---|---|---|---|
+| `HKLM\SOFTWARE\Policies\LogVice` | `Layout` | String | `Classic` or `New` |
+
+With the policy set, LogVice uses that layout, the choice in Settings > Appearance is fixed, and the buttons that switch layouts are not shown. Import the new `LogVice.admx` and `LogVice.adml` again to get it.
 
 To check a download, see [Download and install](../README.md#download-and-install) in the README.
-
-## Policies
-
-The administrative template in [`policy/`](../policy) (`LogVice.admx` and `en-US/LogVice.adml`, revision 1.2) has six policies. Each one sets a value under `HKLM\SOFTWARE\Policies\LogVice`. A setting fixed by a policy shows a shield in Settings and cannot be changed there.
-
-| Policy | Value | Type | Data | Effect |
-|---|---|---|---|---|
-| Turn off the update check | `DisableUpdateCheck` | DWORD | `1` | No update check, no update note |
-| Turn off usage data | `DisableUsageData` | DWORD | `1` | Nothing is sent. See [Anonymous usage data](#anonymous-usage-data) |
-| Turn off names from Intune | `DisableGraphSignIn` | DWORD | `1` | No sign-in to Graph. See [Names for Intune IDs](#names-for-intune-ids) |
-| Client ID for the sign-in to Intune | `GraphClientId` | String | A client ID | The sign-in uses your own app registration |
-| Layout of the LogVice window | `Layout` | String | `Classic` or `Lines`, `New` or `Answer` | `Classic` and `Lines` show lines only. `New` and `Answer` always show problems and the diagnosis. The setting **Show problems and the diagnosis** is fixed |
-| Turn off related logs | `DisableRelatedLogs` | DWORD | `1` | LogVice never looks for related logs. See [Look for related logs](#look-for-related-logs) |
-
-Policies that were set for LogVice 3.x keep their effect. `Classic` and `New` are still valid values, and the 4.0 template adds `Lines` and `Answer` as other names for them. Import the new `LogVice.admx` and `LogVice.adml` again to get **Turn off related logs** and the new wording.
 
 ## Privacy
 
@@ -849,7 +790,6 @@ LogVice reads your logs on your computer. Files are opened read-only, so nothing
 
 | What | When | Where to | Turn it off |
 |---|---|---|---|
-| Diagnosis and related logs | While logs are open. The diagnosis is rules built into LogVice. The search for related logs reads files on this PC only, such as the MSI log of a failed install, only reads them and sends nothing | Nowhere. Everything stays on this PC | Settings > Log list and Settings > Reading, or the policies `Layout` and `DisableRelatedLogs` |
 | Update check | Right after the window is shown, and every 6 hours while it is open | `api.github.com`, which version is the latest. When you select **Install**, the download comes from `github.com` | Settings > Updates, or the policy `DisableUpdateCheck` |
 | Anonymous usage data | Once a day, only after you turned it on | The author of LogVice, over HTTPS | Settings > Data and privacy, or the policy `DisableUsageData` |
 | Names for Intune IDs | Only after you sign in under Settings > Intune names, and when names are looked up | `login.microsoftonline.com` and `graph.microsoft.com`. Only the IDs of Intune items go to Graph, never log text. The names are saved on this PC for 7 days in `%LOCALAPPDATA%\LogVice\names.json` | Do not sign in, or the policy `DisableGraphSignIn`. **Clear the cache** removes the saved names. See [Names for Intune IDs](#names-for-intune-ids) |
@@ -874,7 +814,7 @@ LogVice asks once, on the start page: **Turn on**, **No thanks** or **What is se
 | Version | The LogVice version, the day, and whether it was installed with the MSI or is the exe |
 | Windows | The build and version of Windows, such as `26100` and `24H2`, and the .NET Framework release number |
 | Look | The theme and the language of the user interface, such as `Vice` and `en-US` |
-| Counts for the day | How many times you started LogVice, opened logs of each format (CMTrace, SMS trace, CBS, ETL, event log, JSON, plain text), opened several logs merged or logs of another computer, used Browse, Follow, saved or opened a session, went Back or Forward, copied for a ticket, looked up an error, searched, filtered, edited a highlight rule, turned Live on, opened Settings, installed an update, looked around with the demo logs, exported to CSV or HTML, bookmarked a row, added a note, clicked or dragged in the timeline, collected logs, compared two logs, selected a problem, searched, opened a menu, found related logs, opened, saved, imported or exported a view, signed in for names or looked names up, and opened the Watch window or an alert. Only numbers, nothing about what was in the logs |
+| Counts for the day | How many times you started LogVice, opened logs of each format (CMTrace, SMS trace, CBS, ETL, event log, JSON, plain text), opened several logs merged or logs of another computer, used Browse, Follow, saved or opened a session, went Back or Forward, copied for a ticket, looked up an error, searched, filtered, edited a highlight rule, turned Live on, opened Settings, installed an update, looked around with the demo logs, exported to CSV or HTML, bookmarked a row, added a note, clicked or dragged in the timeline, collected logs, compared two logs, opened the Findings panel or its rows, opened, saved, imported or exported a view, signed in for names or looked names up, and opened the Watch window or an alert. Only numbers, nothing about what was in the logs |
 | A crash | The next time LogVice starts after it crashed: the type of the exception, such as `System.NullReferenceException`, and the names of up to 8 LogVice methods in the stack, such as `LogVice.MainForm.ShowDetails` |
 | Other fields | `ai.location.ip` is always `0.0.0.0`, and the computer name field is `LogVice`, so no address and no computer name is stored |
 
@@ -934,18 +874,3 @@ A build of LogVice that was made without a destination for the data has no usage
 - An `.evtx` file from another computer is shown with the event texts installed on this computer. Events from a provider that is not installed here show their values instead of the full text.
 - Merging sorts by the local time in each log, so logs from different time zones can interleave out of order.
 - Logs are held in memory, about two to three times their size on disk.
-
-## What's new in 4.0
-
-LogVice 4.0 opens on the answer. When logs have a problem, the first thing you see is one card that says what went wrong, where, and what to do about it.
-
-- **One window.** The sidebar, the classic and new layouts and the Findings panel are gone. There is a top bar with the search box, a card, a list of problems, the tabs **This problem**, **Errors** and **All lines**, and the lines. See [The window](#the-window).
-- **Problems and diagnosis.** The card and the problem list come from rules built into LogVice. It reads the logs on your computer and sends nothing. See [Problems and diagnosis](#problems-and-diagnosis).
-- **One search box.** Ctrl+K finds text, filters rows, looks up a code, opens a log or a view and starts any command, with a **Regular expression** toggle. See [Search](#search).
-- **Look for related logs.** When a problem needs another log, LogVice finds it next to the one you have. See [Look for related logs](#look-for-related-logs).
-- **A new start page and menus.** The **...** menu holds the main commands, and the **Files** pill lists the open logs. See [The window](#the-window).
-- **Settings.** The Appearance page is gone. **Show problems and the diagnosis** and **Look for related logs** are new, and the error timeline is off until you turn it on.
-- **Policies.** Template revision 1.2 adds **Turn off related logs**, and renames the two values of **Layout**. See [Policies](#policies).
-- **Usage data.** New counters: `related_found`, `problem_select`, `search_open`, `search_run` and `menu_open`. The counters for layouts, the sidebar, the palette and pages are removed. See [Anonymous usage data](#anonymous-usage-data).
-
-Alt+1, Alt+2 and Alt+3 now open the three tabs, and Ctrl+B only opens Browse logs.

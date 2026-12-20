@@ -21,9 +21,6 @@ namespace LogVice
         public readonly List<string> Names = new List<string>();
         // Which install, step or update the line belongs to, or "".
         public string Belongs = "";
-        // How the line relates to a problem: "This line is the cause of ...", or "". ProblemId is the id of that problem.
-        public string ProblemLine = "";
-        public string ProblemId = "";
         // What happened next for the same item, and the entry that says it, or -1.
         public string Next = "";
         public int NextEntry = -1;
@@ -36,7 +33,6 @@ namespace LogVice
         {
             StringBuilder sb = new StringBuilder();
             sb.Append(Title).Append("\r\n").Append(Origin).Append("\r\n");
-            if (ProblemLine.Length > 0) sb.Append(ProblemLine).Append("\r\n");
             foreach (string m in Means) sb.Append(m).Append("\r\n");
             if (Codes.Count > 0) { sb.Append("\r\nCodes\r\n"); foreach (string c in Codes) sb.Append("- ").Append(c).Append("\r\n"); }
             if (Names.Count > 0) { sb.Append("\r\nNames\r\n"); foreach (string c in Names) sb.Append("- ").Append(c).Append("\r\n"); }
@@ -44,22 +40,6 @@ namespace LogVice
             if (Next.Length > 0) sb.Append(Next).Append("\r\n");
             if (Check.Count > 0) { sb.Append("\r\nWhat to check\r\n"); foreach (string c in Check) sb.Append("- ").Append(c).Append("\r\n"); }
             return sb.ToString();
-        }
-
-        // The most important sentences, at most max, for the explanation under the selected line: the problem first, then where the
-        // line belongs, what it says, what happened next and the first thing to check.
-        public List<string> Compact(int max)
-        {
-            List<string> r = new List<string>();
-            if (ProblemLine.Length > 0) r.Add(ProblemLine);
-            if (Belongs.Length > 0) r.Add(Belongs);
-            if (Means.Count > 0) r.Add(Means[0]);
-            if (Next.Length > 0) r.Add(Next);
-            if (Check.Count > 0) r.Add("Check: " + Check[0]);
-            if (Codes.Count > 0 && r.Count < max) r.Add(Codes[0]);
-            if (r.Count > max) r.RemoveRange(max, r.Count - max);
-            if (r.Count == 0) r.Add(Origin);
-            return r;
         }
     }
 
@@ -223,30 +203,6 @@ namespace LogVice
                 }
             }
 
-            // The problem that the line is the cause, the outcome or part of the evidence of.
-            if (story != null)
-            {
-                Problem hit = null;
-                string how = "";
-                foreach (Problem p in story.Problems)
-                {
-                    if (p.Cause != null && p.Cause.Entry == entry && entry >= 0) { hit = p; how = p.Cause.Certain ? "This line is the cause of: " : "This line shows where it failed: "; break; }
-                }
-                if (hit == null)
-                    foreach (Problem p in story.Problems)
-                        if (p.KeyEntry == entry) { hit = p; how = "This line is the outcome of: "; break; }
-                if (hit == null)
-                    foreach (Problem p in story.Problems)
-                        if (p.Evidence.Contains(entry)) { hit = p; how = "This line is part of: "; break; }
-                if (hit != null)
-                {
-                    x.ProblemLine = how + (hit.Sentence.Length > 0 ? hit.Sentence : hit.Title);
-                    x.ProblemId = hit.Id;
-                    if (hit.Cause != null && hit.Cause.Entry == entry && hit.Cause.Text.Length > 0 && !x.Means.Contains(hit.Cause.Text)) x.Means.Insert(0, hit.Cause.Text);
-                    foreach (string c in hit.Checks) if (x.Check.Count < 3 && !x.Check.Contains(c)) x.Check.Add(c);
-                }
-            }
-
             // What to check.
             if (findings != null)
             {
@@ -270,7 +226,7 @@ namespace LogVice
                 foreach (uint u in seen)
                     if (!StoryText.Known(u)) { x.Check.Add("Search the code " + StoryText.Label(u) + " with Lookup and in the vendor's documentation. LogVice has no meaning for it."); break; }
             }
-            x.Specific = x.Means.Count > 0 || x.Codes.Count > 0 || x.Names.Count > 0 || x.Belongs.Length > 0 || x.Check.Count > 0 || x.ProblemLine.Length > 0;
+            x.Specific = x.Means.Count > 0 || x.Codes.Count > 0 || x.Names.Count > 0 || x.Belongs.Length > 0 || x.Check.Count > 0;
             if (!x.Specific) x.Means.Add("LogVice has nothing specific to say about this line. It is " + (sev >= 3 ? "an error" : sev == 2 ? "a warning" : "an information line") + " and its text is the best guide.");
             return x;
         }

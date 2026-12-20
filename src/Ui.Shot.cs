@@ -7,49 +7,6 @@ namespace LogVice
     using System.IO;
     using System.Windows.Forms;
 
-    // The names --page takes with --shot, and which of them the window of the diagnosis draws itself.
-    public static class ShotPages
-    {
-        // Drawn by ShotDiagnosis: the window with logs open, in the state the name says.
-        public static readonly string[] Diagnosis =
-        {
-            "main", "main-folded", "main-healthy", "main-narrow", "problem-download", "problem-detect", "problem-ts", "problem-wu",
-            "problem-unknown", "line-explained", "lines-only", "timeline"
-        };
-
-        // The other pages: the start page, the search and the menus, and the windows that open from them.
-        public static readonly string[] Others =
-        {
-            "start", "start-recent", "start-usage", "search", "search-filter", "menu", "files", "about", "shortcuts", "commandline",
-            "browse", "compare", "compare-form", "collect", "collect-done", "bookmarks", "timeline-drag", "timeline-range", "views",
-            "views-manage", "views-edit", "watch", "signin", "lookup", "follow", "ticket", "history", "whatsnew", "update", "updating",
-            "updating-failed", "update-note", "feedback", "feature", "usage", "export-html", "export-csv", "settings"
-        };
-
-        // For --page in the command line table.
-        public static string Text
-        {
-            get
-            {
-                List<string> all = new List<string>(Diagnosis);
-                foreach (string o in Others) if (o != "settings" && !all.Contains(o)) all.Add(o);
-                return string.Join(", ", all.ToArray()) + " or settings-<subject>, such as settings-reading";
-            }
-        }
-
-        public static bool IsDiagnosis(string page)
-        {
-            return page != null && Array.IndexOf(Diagnosis, page) >= 0;
-        }
-
-        // Every page name, including the Settings subjects such as settings-reading.
-        public static bool Known(string page)
-        {
-            if (page == null) return false;
-            return IsDiagnosis(page) || Array.IndexOf(Others, page) >= 0 || page == "palette" || page == "welcome" || page == "welcome-usage" || page.StartsWith("settings-", StringComparison.Ordinal);
-        }
-    }
-
     // --demo and --shot: open the made-up logs, and draw the window into a PNG for the documents.
     public sealed partial class MainForm
     {
@@ -62,27 +19,10 @@ namespace LogVice
         readonly Queue<Action> shotQueue = new Queue<Action>();
 
         // Writes the demo logs and opens the ConfigMgr and Intune ones, merged by time.
-        // The made-up logs of the page: a task sequence or a healthy PC for two pages, else the demo set.
-        string[] ShotDemoPaths()
-        {
-            string page = Program.Options.Shot != null ? Program.Options.Page : null;
-            if (page == "problem-ts")
-            {
-                string f = Path.Combine(Path.GetTempPath(), "LogVice-demo-ts");
-                return new string[] { Demo.WriteTs(f) };
-            }
-            if (page == "main-healthy")
-            {
-                string f = Path.Combine(Path.GetTempPath(), "LogVice-demo-ok");
-                return Demo.Healthy(f, DateTime.Today);
-            }
-            return Demo.LookAround(Demo.Write());
-        }
-
         void OpenDemo()
         {
             string[] paths;
-            try { paths = ShotDemoPaths(); }
+            try { paths = Demo.LookAround(Demo.Write()); }
             catch (Exception ex)
             {
                 landing = null;
@@ -114,7 +54,7 @@ namespace LogVice
         void ShotTick()
         {
             shotWaited += shotTimer.Interval;
-            bool busy = loading || filtering || loadTok != null || fdBusy > 0 || storyBusy || shotRelatedBusy;
+            bool busy = loading || filtering || loadTok != null || fdBusy > 0 || storyBusy;
             if (!shotReady)
             {
                 if (busy && shotWaited < 90000) return;
@@ -147,8 +87,7 @@ namespace LogVice
             // A demo screenshot opens on the failed install, so the detail pane shows something worth reading.
             StartOptions so = Program.Options;
             bool placed = so.Line > 0 || so.Time != Store.NoTime || so.Find != null || so.SessionPath != null;
-            bool typedSelect = so.Page == "search" || so.Page == "palette" || so.Page == "search-filter";
-            if ((sel == null || typedSelect) && so.Demo && !placed && !ShotPages.IsDiagnosis(so.Page)) sel = "Unmatched exit code (1603)";
+            if ((sel == null || so.Page == "palette") && so.Demo && !placed) sel = "Unmatched exit code (1603)";
             if (!string.IsNullOrEmpty(sel) && viewKind == ViewKind.Logs)
             {
                 for (int p = 0; p < viewCount; p++)
@@ -161,24 +100,9 @@ namespace LogVice
                 }
             }
             string page = Program.Options.Page;
-            // The pictures with the demo logs open stand on the failed Timesheet install, the one with an installer log.
-            if (so.Demo && (page == "search" || page == "search-filter" || page == "menu" || page == "files"))
-                shotQueue.Enqueue(delegate
-                {
-                    Problem p = ShotProblem("Contoso Timesheet", null);
-                    if (p != null) ChooseProblem(p, true, true);
-                });
-            if (ShotPages.IsDiagnosis(page)) ShotDiagnosis(page);
-            else if (page == "search" || page == "palette") ShotSearch();
-            else if (page == "search-filter") ShotSearchFilter();
-            else if (page == "menu") ShotMenu();
-            else if (page == "files") ShotFiles();
-            else if (page == "start" || page == "welcome" || page == "start-recent" || page == "start-usage" || page == "welcome-usage")
-            {
-                ShotWelcomeData();
-                ShowStartPage();
-                if (page == "start-recent") ShotUpdate("update-note");
-            }
+            if (newLayout && ShellPlaces.Is(page)) { ShotShell(); return; }
+            if (page == "palette") ShotPalette();
+            else if (page == "welcome") { ShotWelcomeData(); ShowWelcome(); }
             else if (page == AboutForm.AboutPart || page == AboutForm.ShortcutsPart || page == AboutForm.CommandLinePart)
                 ShowShotPage(MakeAbout(page), true);
             else if (SettingsDialog.IsShotPage(page))
@@ -189,6 +113,7 @@ namespace LogVice
                 ShowShotPage(f, Program.Options.Select != "narrow");
             }
             else if (page == "browse") OpenBrowse(ShotBrowseData());
+            else if (page == "welcome-usage") { ShotWelcomeData(); ShowWelcome(); }
             else if (page == "usage") ShowShotPage(ShotUsage(), true);
             else if (page == "compare") ShotCompare();
             else if (page == "compare-form")
@@ -209,9 +134,14 @@ namespace LogVice
                 if (timeline.RangeForShot(0.30, 0.46, out from, out to)) LimitTime(from, to);
             }
             else if (page == "bookmarks") ShotBookmarks();
+            else if (page == "findings" || page == "findings-rows") ShotFindings(page == "findings-rows");
+            else if (page == "story-collapsed") { stPanel.SetCollapsed(true); FitStory(); }
+            else if (page == "story") { stPanel.SetCollapsed(false); FitStory(); }
+            else if (page == "explain") ShowShotPage(ShotExplain(), true);
             else if (page != null && page.StartsWith("views")) ShotViews(page);
             else if (page == "watch") ShotWatch();
             else if (page == "signin") ShowShotPage(new SignInForm(theme, null, true), true);
+            else if (page == "save-menu") SaveMenu().Show(bSave, new Point(0, bSave.Height));
             else if (page == "export-html" || page == "export-csv")
             {
                 bool html = page == "export-html";
@@ -394,6 +324,8 @@ namespace LogVice
                 start.SetRecent(list);
             }
             catch (Exception) { }
+            List<LogLocation> locs = DemoLocations();
+            start.SetLocations(locs);
         }
 
         // The first folder is the folder of the made-up logs, so its list has files.
@@ -410,42 +342,31 @@ namespace LogVice
             return localLocations[0];
         }
 
-        // The search with a component and a text filter on, so the chips show.
-        void ShotSearchFilter()
+        // Made-up recent entries, for the Home and Recent pages of the new layout.
+        void ShotRecentData()
         {
-            shotQueue.Enqueue(delegate
+            try
             {
-                string comp = null;
-                foreach (string n in st.CompNames) if (n.IndexOf("AppEnforce", StringComparison.OrdinalIgnoreCase) >= 0) { comp = n; break; }
-                if (comp != null) ApplyComponentFilter(comp);
-                ApplyTextFilter(Program.Options.Select ?? "1603", false, false);
-            });
-        }
-
-        // The "..." menu with Tools open. It hangs under the right end of the top bar.
-        void ShotMenu()
-        {
-            shotQueue.Enqueue(delegate
-            {
-                ContextMenuStrip m = MainMenu();
-                m.Show(this, new Point(Math.Max(0, ClientSize.Width - Dpi.S(250)), Dpi.S(50)));
-                foreach (ToolStripItem it in m.Items)
-                {
-                    ToolStripMenuItem mi = it as ToolStripMenuItem;
-                    if (mi != null && mi.Text == "Tools") { mi.DropDownDirection = ToolStripDropDownDirection.Left; mi.ShowDropDown(); break; }
-                }
-                Application.DoEvents();
-            });
-        }
-
-        // The menu of the files pill.
-        void ShotFiles()
-        {
-            shotQueue.Enqueue(delegate
-            {
-                FilesMenu().Show(this, new Point(Dpi.S(190), Dpi.S(50)));
-                Application.DoEvents();
-            });
+                string[] all = Demo.Write();
+                string[] cm = Demo.CmPaths(all);
+                List<RecentEntry> list = new List<RecentEntry>();
+                RecentEntry merged = new RecentEntry();
+                merged.Paths = cm;
+                merged.Pinned = true;
+                RecentEntry cbs = new RecentEntry();
+                cbs.Paths = new string[] { Array.Find(all, delegate (string p) { return Path.GetFileName(p) == "CBS.log"; }) };
+                RecentEntry app = new RecentEntry();
+                app.Paths = new string[] { "evt:Application" };
+                RecentEntry one = new RecentEntry();
+                one.Paths = new string[] { cm[0] };
+                list.Add(one);
+                list.Add(merged);
+                list.Add(cbs);
+                list.Add(app);
+                shotRecent = list;
+            }
+            catch (Exception) { shotRecent = new List<RecentEntry>(); }
+            localLocations = DemoLocations();
         }
 
         void ShotSave()

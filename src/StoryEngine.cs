@@ -8,7 +8,7 @@ namespace LogVice
 
     // Reads the rows of the open logs once and says what happened: installs, task sequence steps, updates, scripts, repeated
     // errors, the first error and gaps. Every extractor only reads. The meaning of a code comes from LogVice's own tables.
-    public static partial class StoryEngine
+    public static class StoryEngine
     {
         public const int MaxFacts = 8;
 
@@ -31,7 +31,7 @@ namespace LogVice
         [Flags]
         enum K
         {
-            None = 0, Enforce = 1, Ime = 2, Agent = 4, Smsts = 8, Cbs = 16, Health = 32, Evt = 64, C2r = 128, Msi = 256, Known = 512, Disc = 1024, Cas = 2048
+            None = 0, Enforce = 1, Ime = 2, Agent = 4, Smsts = 8, Cbs = 16, Health = 32, Evt = 64, C2r = 128, Msi = 256, Known = 512
         }
 
         const int Outcome_Unknown = 0, Outcome_Installed = 1, Outcome_Restart = 2, Outcome_Failed = 3, Outcome_NotDetected = 4, Outcome_Removed = 5,
@@ -42,7 +42,7 @@ namespace LogVice
             // Intune found the app with its detection rule without running the installer (it is there now).
             Outcome_Present = 8;
 
-        sealed partial class AppRun
+        sealed class AppRun
         {
             public string Key = "", Name = "", Verb = "install", Cmd = "";
             public string Where = "";
@@ -67,7 +67,7 @@ namespace LogVice
             public readonly List<int> Samples = new List<int>();
         }
 
-        sealed partial class TsFail
+        sealed class TsFail
         {
             public string Step = "";
             public uint Code;
@@ -76,7 +76,7 @@ namespace LogVice
             public long Time;
         }
 
-        sealed partial class TsState
+        sealed class TsState
         {
             public string Step;
             public int StepRank, StepEntry = -1;
@@ -93,7 +93,7 @@ namespace LogVice
             public bool Seen;
         }
 
-        sealed partial class KbState
+        sealed class KbState
         {
             public string Kb = "";
             public int Fails, FailEntry = -1, OkEntry = -1;
@@ -103,7 +103,7 @@ namespace LogVice
             public int Rank0, Rank1, Src = -1;
         }
 
-        sealed partial class ScriptRun
+        sealed class ScriptRun
         {
             public string Name = "";
             public long Code;
@@ -114,7 +114,7 @@ namespace LogVice
             public int Src = -1;
         }
 
-        sealed partial class MsiState
+        sealed class MsiState
         {
             public string Product;
             public int Outcome; // 1 ok, 2 failed
@@ -131,7 +131,7 @@ namespace LogVice
             public int FromEntry, ToEntry;
         }
 
-        sealed partial class Run
+        sealed class Run
         {
             readonly Store st;
             readonly int count;
@@ -229,8 +229,6 @@ namespace LogVice
                 if (f == "plain" || f == "" ) k |= K.Msi;
                 if (k != K.None && k != K.Msi) k |= K.Known;
                 if (f == "cm" || f == "cbs" || f == "evt" || f == "c2r" || f == "json" || f == "etl" || f == "sms") k |= K.Known;
-                if (Name(n, "AppDiscovery")) k |= K.Disc;
-                if (Name(n, "CAS.log", "ContentTransferManager", "DataTransferService", "ContentAccess")) k |= K.Cas;
                 return k;
             }
 
@@ -304,9 +302,7 @@ namespace LogVice
                     if ((k & K.Health) != 0) Health(m, i, o, t, src, sv);
                     if ((k & K.Evt) != 0) Event(m, i, o, t, sv);
                     if ((k & K.C2r) != 0) C2r(m, i, o, t, src);
-                    if ((k & K.Msi) != 0 && m.Length > 20 && (m.IndexOf("Product: ", StringComparison.Ordinal) >= 0 || m.IndexOf("Return value", StringComparison.Ordinal) >= 0 || m.IndexOf("MainEngineThread", StringComparison.Ordinal) >= 0 || m.IndexOf("Verbose logging started", StringComparison.Ordinal) >= 0)) Msi(m, i, o, t, src);
-                    if ((k & K.Disc) != 0) Disc(m, i, o, t, src);
-                    if ((k & K.Cas) != 0) CasLine(m, i, o, t, src);
+                    if ((k & K.Msi) != 0 && m.Length > 20 && (m.IndexOf("Product: ", StringComparison.Ordinal) >= 0 || m.IndexOf("Return value", StringComparison.Ordinal) >= 0 || m.IndexOf("MainEngineThread", StringComparison.Ordinal) >= 0)) Msi(m, i, o, t, src);
                 }
                 for (int s = 0; s < nsrc; s++)
                 {
@@ -372,15 +368,12 @@ namespace LogVice
                     r.Start = t; r.StartEntry = i; r.StartRank = o; r.EndRank = o; r.EndEntry = i;
                     r.Where = Label(i);
                     curRun[src] = r;
-                    Ev(r, i);
                     return;
                 }
                 if (r == null) return;
                 r.EndRank = o;
-                if (m.IndexOf("Content_", StringComparison.Ordinal) >= 0) ContentSeen(r, m);
                 if (m.IndexOf("App enforcement completed", StringComparison.Ordinal) >= 0 || m.IndexOf("enforcement completed", StringComparison.Ordinal) >= 0)
                 {
-                    Ev(r, i);
                     int p = m.IndexOf("completed (", StringComparison.Ordinal);
                     long secs;
                     if (p >= 0 && StoryScan.Number(m, p + 10, out secs) && secs >= 0 && secs < 1000000) r.Secs = (int)secs;
@@ -399,13 +392,13 @@ namespace LogVice
                         int nl = cmd.IndexOfAny(new char[] { '\r', '\n' });
                         if (nl >= 0) cmd = cmd.Substring(0, nl);
                         cmd = cmd.Trim();
-                        if (cmd.Length > 0) { r.Cmd = cmd; r.CmdEntry = i; Ev(r, i); }
+                        if (cmd.Length > 0) r.Cmd = cmd;
                     }
                 }
                 if (m.IndexOf("terminated with", StringComparison.Ordinal) >= 0)
                 {
                     long code;
-                    if (StoryScan.Exit(m, out code)) { r.HasExit = true; r.Exit = code; r.ExitEntry = i; r.Finish = t; r.EndEntry = i; Ev(r, i); }
+                    if (StoryScan.Exit(m, out code)) { r.HasExit = true; r.Exit = code; r.ExitEntry = i; r.Finish = t; r.EndEntry = i; }
                     return;
                 }
                 if (!r.HasExit) return;
@@ -420,15 +413,15 @@ namespace LogVice
                     }
                     return;
                 }
-                if (m.IndexOf("Unmatched exit code", StringComparison.Ordinal) >= 0) { r.Unmatched = true; Ev(r, i); return; }
+                if (m.IndexOf("Unmatched exit code", StringComparison.Ordinal) >= 0) { r.Unmatched = true; return; }
                 if (m.IndexOf("not discovered", StringComparison.OrdinalIgnoreCase) >= 0 || m.IndexOf("not detected", StringComparison.OrdinalIgnoreCase) >= 0)
                 {
-                    r.Detect = 2; r.DetectEntry = i; Ev(r, i);
+                    r.Detect = 2; r.DetectEntry = i;
                     if (r.Finish == Store.NoTime || t > r.Finish) r.Finish = t;
                 }
                 else if (m.IndexOf("Discovered application", StringComparison.Ordinal) >= 0 || m.IndexOf("Application discovered", StringComparison.Ordinal) >= 0)
                 {
-                    r.Detect = 1; r.DetectEntry = i; Ev(r, i);
+                    r.Detect = 1; r.DetectEntry = i;
                 }
             }
 
@@ -438,10 +431,8 @@ namespace LogVice
             {
                 if (m.Length < 20) return;
                 if (m.IndexOf("\"Name\":\"", StringComparison.Ordinal) > 0 && m.Length > 60) LogNames.Find(m, learned);
-                if (m.Length > 80 && m.IndexOf("DetectionRule", StringComparison.Ordinal) > 0) Detection.FromPolicyLine(m, rules);
                 if (m.IndexOf("Win32App", StringComparison.Ordinal) < 0 && m.IndexOf("StatusService", StringComparison.Ordinal) < 0) return;
                 AppRun r = curRun[src];
-                if (m.IndexOf("ownload", StringComparison.Ordinal) >= 0 || m.IndexOf("CTM job", StringComparison.Ordinal) >= 0) DlLine(m, i, o, t, src, r);
                 int at;
                 string id = null;
                 int p = m.IndexOf("Processing app ", StringComparison.Ordinal);
@@ -461,24 +452,22 @@ namespace LogVice
                         r.Src = src;
                         r.Verb = m.IndexOf("intent=4", StringComparison.Ordinal) >= 0 || m.IndexOf("intent Uninstall", StringComparison.OrdinalIgnoreCase) >= 0 ? "remove" : "install";
                         string parsed = targeted ? Between(m, "name='", "'") : StoryScan.Paren(m, at + 36);
-                        if (parsed == null && !targeted) parsed = NameAfter(m);
                         if (parsed != null && !learned.ContainsKey(id)) learned[id] = parsed;
                         r.Name = AppName(id, parsed);
                         r.Start = t; r.StartEntry = i; r.StartRank = o; r.EndRank = o; r.EndEntry = i;
                         r.Where = Label(i);
                         curRun[src] = r;
-                        Ev(r, i);
                         return;
                     }
                 }
                 if (r == null) return;
                 r.EndRank = o;
                 p = m.IndexOf("Running:", StringComparison.Ordinal);
-                if (p >= 0 && r.Cmd.Length == 0) { r.Cmd = m.Substring(p + 8).Trim(); r.CmdEntry = i; Ev(r, i); return; }
+                if (p >= 0 && r.Cmd.Length == 0) { r.Cmd = m.Substring(p + 8).Trim(); return; }
                 long code;
                 if ((m.IndexOf("exit", StringComparison.Ordinal) >= 0 || m.IndexOf("Exit", StringComparison.Ordinal) >= 0) && !r.HasExit && StoryScan.Exit(m, out code))
                 {
-                    r.HasExit = true; r.Exit = code; r.ExitEntry = i; r.Finish = t; r.EndEntry = i; Ev(r, i);
+                    r.HasExit = true; r.Exit = code; r.ExitEntry = i; r.Finish = t; r.EndEntry = i;
                     return;
                 }
                 if (m.IndexOf("Detection", StringComparison.Ordinal) >= 0 || m.IndexOf("detected", StringComparison.Ordinal) >= 0 || m.IndexOf("Detected", StringComparison.Ordinal) >= 0)
@@ -490,7 +479,7 @@ namespace LogVice
                     if (not || yes)
                     {
                         // A detection before the installer ran only says whether there is something to do.
-                        if (r.HasExit) { r.Detect = not ? 2 : 1; r.DetectEntry = i; Ev(r, i); }
+                        if (r.HasExit) { r.Detect = not ? 2 : 1; r.DetectEntry = i; }
                         else if (yes) { r.PreDetected = true; r.DetectEntry = i; r.Finish = t; r.EndEntry = i; }
                         if (not)
                         {
@@ -511,7 +500,7 @@ namespace LogVice
                     r.Reported = f >= 0 && (w < 0 || f < w) ? 2 : 1;
                     uint hr;
                     if (r.Reported == 2 && StoryScan.Hresult(m, out hr)) r.ReportCode = hr;
-                    r.EndEntry = i; r.Finish = t; Ev(r, i);
+                    r.EndEntry = i; r.Finish = t;
                     if (m.IndexOf("StatusService", StringComparison.Ordinal) < 0)
                     {
                         // The report by the app's own line ends the run.
@@ -718,9 +707,7 @@ namespace LogVice
                 if (!s.Seen) { s.Seen = true; s.Rank0 = o; s.First = t; }
                 s.Rank1 = o;
                 if (t != Store.NoTime) s.Last = t;
-                s.RingE[s.RingN % 10] = i; s.RingR[s.RingN % 10] = o; s.RingN++;
                 if (m.Length < 24) return;
-                if (TsInstruction(s, m, i, o, t)) return;
                 int a = m.IndexOf("the action", StringComparison.Ordinal);
                 if (a >= 0)
                 {
@@ -737,7 +724,6 @@ namespace LogVice
                             if (n > 0) { f.Code = v; f.HasCode = true; }
                         }
                         f.Continued = m.IndexOf("ontinu", StringComparison.Ordinal) >= 0 && m.IndexOf("on error", StringComparison.Ordinal) >= 0;
-                        TsFailExtra(s, f, o);
                         if (s.Fails.Count < 50) s.Fails.Add(f);
                         AddStepItem(s, src, f.Step, o, false, i, t, f.HasCode ? "failed with " + StoryText.HresultText(f.Code) : "failed");
                         s.Step = null;
@@ -754,7 +740,7 @@ namespace LogVice
                     if (m.IndexOf("tart executing the action", StringComparison.Ordinal) >= 0 || m.IndexOf("Executing the action", StringComparison.Ordinal) >= 0)
                     {
                         s.Step = ActionName(m, a + 10);
-                        s.StepRank = o; s.StepEntry = i; s.StepStart = t; s.StepCmd = "";
+                        s.StepRank = o; s.StepEntry = i; s.StepStart = t;
                         return;
                     }
                 }
@@ -854,7 +840,6 @@ namespace LogVice
                     k.Fails++;
                     if (k.FailEntry < 0) { k.FailEntry = i; k.FailCode = code; k.FailTime = t; k.Rank0 = o; }
                     k.LastFailTime = t; k.LastOk = false; k.Rank1 = o;
-                    if (k.FailTimes.Count < 200) { k.FailTimes.Add(t); k.FailEntries.Add(i); }
                     usedCodes.Add(code);
                     return;
                 }
@@ -988,7 +973,6 @@ namespace LogVice
             {
                 MsiState s = msi[src];
                 if (s == null) { s = new MsiState(); msi[src] = s; }
-                if (m.IndexOf("Verbose logging started", StringComparison.Ordinal) >= 0 || m.IndexOf("******* Product:", StringComparison.Ordinal) >= 0) msiLog.Add(src);
                 int p = m.IndexOf("Product: ", StringComparison.Ordinal);
                 if (p >= 0)
                 {
@@ -1095,13 +1079,6 @@ namespace LogVice
                     story.Headline = "No problems found in " + logs + (range.Length > 0 ? " (" + range + ")" : "") + ".";
                 else if (story.Verdict != StoryVerdict.Unknown)
                     story.Headline = Headline(facts, tsHeadline, appsTotal, appsBad, appsHeadline, story.Verdict, logs, range);
-                BuildProblems(story, facts);
-                if (story.Verdict == StoryVerdict.Problems && story.Top != null)
-                {
-                    int others = 0;
-                    for (int k = 1; k < story.Problems.Count; k++) if (story.Problems[k].Severity == FactSeverity.Problem) others++;
-                    story.Headline = story.Top.Sentence + (others > 0 ? " " + StoryText.Plural(others, "other problem", "other problems") + "." : "");
-                }
                 return story;
             }
 
@@ -1160,7 +1137,6 @@ namespace LogVice
                     if (!groups.TryGetValue(k, out l)) { l = new List<AppRun>(); groups[k] = l; keys.Add(k); }
                     l.Add(r);
                 }
-                MergeSameName(keys, groups);
                 List<string> installed = new List<string>();
                 int installedFirst = -1;
                 List<string> badNames = new List<string>();
@@ -1174,7 +1150,6 @@ namespace LogVice
                     {
                         // A later check found the app without installing it again: the failure is not where it stands now.
                         AppFoundLaterFact(facts, l, fin, found);
-                        TagLast(facts, new AppTag(l, fin, "found"));
                         continue;
                     }
                     bool isBad = Bad(fin.Outcome);
@@ -1184,13 +1159,12 @@ namespace LogVice
                     {
                         bad++;
                         AppFailedFact(facts, l, fin);
-                        TagLast(facts, new AppTag(l, fin, "failed"));
                         string code = fin.Outcome == Outcome_NotDetected ? "not detected" : fin.Outcome == Outcome_StillThere ? "still detected" : fin.HasExit && !GoodExit(fin.Exit) ? StoryText.CodeLabel(fin.Exit) : fin.ReportCode != 0 ? "0x" + fin.ReportCode.ToString("X8", CultureInfo.InvariantCulture) : "failed";
                         badNames.Add(fin.Name + " (" + code + ")");
                     }
-                    else if (fin.Outcome == Outcome_Retry) { AppRetryFact(facts, l, fin); TagLast(facts, new AppTag(l, fin, "retry")); }
-                    else if (firstBad != null) { AppRecoveredFact(facts, l, firstBad, fin); TagLast(facts, new AppTag(l, fin, "recovered")); }
-                    else if (fin.Outcome == Outcome_Restart) { AppRestartFact(facts, fin); TagLast(facts, new AppTag(l, fin, "restart")); }
+                    else if (fin.Outcome == Outcome_Retry) AppRetryFact(facts, l, fin);
+                    else if (firstBad != null) AppRecoveredFact(facts, l, firstBad, fin);
+                    else if (fin.Outcome == Outcome_Restart) AppRestartFact(facts, fin);
                     else
                     {
                         installed.Add(fin.Name + (fin.Outcome == Outcome_Removed ? " (removed)" : ""));
@@ -1206,8 +1180,6 @@ namespace LogVice
                         g.Text = StoryText.Plural(installed.Count, "app", "apps") + " installed: " + NameList(installed, 4) + ".";
                     g.Time = Store.NoTime;
                     facts.Add(g);
-                    bool anyRemoved = installed.Exists(delegate (string x) { return x.EndsWith(" (removed)", StringComparison.Ordinal); });
-                    TagLast(facts, new GoodTag(StoryText.Plural(installed.Count, "app", "apps") + (anyRemoved ? " installed or removed" : " installed")));
                 }
                 if (bad > 0)
                 {
@@ -1383,7 +1355,6 @@ namespace LogVice
                         w.Covers = new int[] { f.Entry };
                         if (f.HasCode) usedCodes.Add(f.Code);
                         facts.Add(w);
-                        TagLast(facts, new TsTag(x, f, s, true));
                     }
                     if (failedEnd)
                     {
@@ -1403,7 +1374,6 @@ namespace LogVice
                         p.Covers = new int[] { p.Entry, x.EndEntry };
                         if (known) usedCodes.Add(code);
                         facts.Add(p);
-                        TagLast(facts, new TsTag(x, stop, s, false));
                         if (headline == null) headline = p.Short + ".";
                         StoryItem it = new StoryItem();
                         it.Kind = "ts"; it.Src = s; it.Name = "Task sequence"; it.FromRank = x.Rank0; it.ToRank = x.Rank1; it.OutcomeEntry = p.Entry; it.Severity = FactSeverity.Problem;
@@ -1416,7 +1386,6 @@ namespace LogVice
                         g.Severity = FactSeverity.Good; g.Kind = "good"; g.Weight = 4; g.Time = x.EndTime; g.Entry = x.EndEntry;
                         g.Text = "The task sequence finished" + total + (x.Steps > 0 ? ", " + StoryText.Plural(x.Steps, "step", "steps") + " completed" : "") + ".";
                         facts.Add(g);
-                        TagLast(facts, new GoodTag("task sequence finished"));
                     }
                 }
                 return headline;
@@ -1442,7 +1411,6 @@ namespace LogVice
                             f.Covers = new int[] { k.FailEntry };
                             AddUpdateItem(k, f);
                             facts.Add(f);
-                            TagLast(facts, new KbTag(k, false));
                         }
                         else if (k.Fails > 0 && k.LastOk)
                         {
@@ -1454,7 +1422,6 @@ namespace LogVice
                             f.Covers = new int[] { k.FailEntry, k.OkEntry };
                             AddUpdateItem(k, f);
                             facts.Add(f);
-                            TagLast(facts, new KbTag(k, true));
                         }
                         else if (k.LastOk)
                         {
@@ -1470,7 +1437,6 @@ namespace LogVice
                     g.Severity = FactSeverity.Good; g.Kind = "good"; g.Weight = 2; g.Time = Store.NoTime; g.Entry = okEntry;
                     g.Text = okNames.Count == 1 ? "Windows update " + okNames[0] + " installed." : StoryText.Plural(okNames.Count, "Windows update", "Windows updates") + " installed: " + NameList(okNames, 4) + ".";
                     facts.Add(g);
-                    TagLast(facts, new GoodTag(StoryText.Plural(okNames.Count, "Windows update", "Windows updates") + " installed"));
                 }
                 if (rebootAsked >= 0 && (lastBoot == Store.NoTime || rebootAskedTime == Store.NoTime || lastBoot < rebootAskedTime))
                 {
@@ -1479,7 +1445,6 @@ namespace LogVice
                     f.Text = "A restart is needed to finish " + (rebootKb != null ? "the update " + rebootKb : "a Windows update") + ".";
                     f.Why = "Restart the device. Servicing finishes the update during the restart.";
                     facts.Add(f);
-                    TagLast(facts, new RestartTag(rebootKb));
                 }
             }
 
@@ -1517,7 +1482,6 @@ namespace LogVice
                     f.Why = rule != null ? rule.Next[0] : "";
                     f.Covers = new int[] { s.Entry };
                     facts.Add(f);
-                    TagLast(facts, new ScriptTag(s));
                 }
                 if (ok > 0)
                 {
@@ -1525,7 +1489,6 @@ namespace LogVice
                     g.Severity = FactSeverity.Good; g.Kind = "good"; g.Weight = 1; g.Entry = okEntry;
                     g.Text = StoryText.Plural(ok, "script", "scripts") + " ran with exit code 0.";
                     facts.Add(g);
-                    TagLast(facts, new GoodTag(StoryText.Plural(ok, "script", "scripts") + " ran with exit code 0"));
                 }
             }
 
@@ -1578,7 +1541,6 @@ namespace LogVice
                         f.Covers = new int[] { x.OutcomeEntry, x.ActionEntry, x.ExitEntry };
                         it.Severity = FactSeverity.Problem; it.Outcome = "failed" + (x.Code >= 0 ? " with " + StoryText.ExitText(x.Code) : "");
                         facts.Add(f);
-                        TagLast(facts, new MsiTag(s, x));
                     }
                     else
                     {
@@ -1595,7 +1557,6 @@ namespace LogVice
                             f.Severity = FactSeverity.Good;
                             f.Text = "The Windows Installer log " + src + " says " + x.Product + (x.Removal ? " was removed." : " installed.");
                             facts.Add(f);
-                            TagLast(facts, new GoodTag(x.Product + (x.Removal ? " removed" : " installed")));
                         }
                     }
                     items.Add(it);
@@ -1632,7 +1593,6 @@ namespace LogVice
                     f.Why = !string.IsNullOrEmpty(next) ? next : StoryText.CodeMeaning(kv.Key) == null ? "LogVice does not know this code. Search it with Lookup and in the vendor's documentation." : "";
                     f.Covers = c.Samples.ToArray();
                     facts.Add(f);
-                    TagLast(facts, new ClusterTag(kv.Key, c));
                 }
             }
 
@@ -1650,7 +1610,6 @@ namespace LogVice
                     f.Why = fd.Rule.Next.Length > 0 ? fd.Rule.Next[0] : "";
                     if (fd.Rows.Length > 0) f.Covers = new int[] { fd.Rows[0] };
                     facts.Add(f);
-                    TagLast(facts, new FindingTag(fd.Rule.Id));
                 }
             }
 

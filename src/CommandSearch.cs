@@ -3,10 +3,10 @@ namespace LogVice
     using System;
     using System.Collections.Generic;
 
-    // The groups of the search drop-down, in the order they are shown. GoTo is only here for old callers: 4.0 has no places.
+    // The groups of the command palette, in the order they are shown.
     public static class CommandGroups
     {
-        public const string Find = "Find", Filter = "Filter", GoTo = "Go to", Actions = "Actions", Open = "Open", Views = "Views", Recent = "Recent",
+        public const string Find = "Find", GoTo = "Go to", Actions = "Actions", Open = "Open", Views = "Views", Recent = "Recent",
             LogVice = "LogVice", Settings = "Settings";
 
         public static int Order(string group)
@@ -14,7 +14,6 @@ namespace LogVice
             switch (group)
             {
                 case Find: return 0;
-                case Filter: return 1;
                 case GoTo: return 1;
                 case Actions: return 2;
                 case Open: return 3;
@@ -41,20 +40,9 @@ namespace LogVice
         }
     }
 
-    // What choosing a line of the search does. Command lines carry their action in Tag; the others are done by the window
-    // from Kind and Arg, so SearchModel can be tested without a window.
-    public enum SearchKind { Command = 0, FindText, FilterText, ExcludeText, Component, Thread, Level, Highlight, Code }
-
-    // One line of the search drop-down: a find, a filter, a code, a command, a view, a recent log or a setting.
+    // One line of the command palette: a place, an action, a view, a recent log or a setting.
     public sealed class CommandEntry
     {
-        public SearchKind Kind = SearchKind.Command;
-        // The text, component name, code or level the line works on.
-        public string Arg = "";
-        // The number of a thread, a set of levels, or the k-th highlight rule that is on (1-based).
-        public int Number;
-        // More than 0: shown whatever the query, before the others, the smaller first.
-        public int Top;
         public string Group = "", Title = "", Detail = "", Keywords = "", Hint = "";
         // The heading of the group when it is not just the name of the group, such as "Actions on AppEnforce.log".
         public string GroupLabel;
@@ -137,12 +125,6 @@ namespace LogVice
         // (what is typed, as a search in the logs) always come first.
         public static List<CommandEntry> Search(string query, IList<CommandEntry> all, int max)
         {
-            return Search(query, all, max, false);
-        }
-
-        // commandsFirst (Ctrl+K): the best of the other entries comes before the ones of Top, such as Find.
-        public static List<CommandEntry> Search(string query, IList<CommandEntry> all, int max, bool commandsFirst)
-        {
             List<CommandEntry> shown = new List<CommandEntry>();
             if (all == null || max <= 0) return shown;
             if (Words(query).Length == 0) return FirstOfEach(all, max);
@@ -153,8 +135,7 @@ namespace LogVice
                 CommandEntry e = all[i];
                 if (!e.Enabled) continue;
                 int s;
-                if (e.Top > 0) s = 1000000 - e.Top;
-                else if (e.Group == CommandGroups.Find) s = 1000000;
+                if (e.Group == CommandGroups.Find) s = 1000000;
                 else
                 {
                     s = Score(query, e);
@@ -175,16 +156,6 @@ namespace LogVice
             });
             int take = Math.Min(max, scored.Count);
             for (int i = 0; i < take; i++) shown.Add(all[scored[i][2]]);
-            if (commandsFirst)
-            {
-                int first = shown.FindIndex(delegate (CommandEntry e) { return e.Top == 0 && e.Group != CommandGroups.Find; });
-                if (first > 0)
-                {
-                    CommandEntry top = shown[first];
-                    shown.RemoveAt(first);
-                    shown.Insert(0, top);
-                }
-            }
             return ByGroup(shown);
         }
 

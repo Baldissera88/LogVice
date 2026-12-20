@@ -551,6 +551,14 @@ namespace LogVice
     public sealed partial class MainForm
     {
         readonly ViewStore viewStore = new ViewStore(new PrefsSettingStore());
+        FlatButton bViews;
+
+        void BuildViewsButton()
+        {
+            bViews = Flat(HeaderFold.Views, Glyph.Rows, "Views", "Open a saved view: logs and a filter together. Ctrl+1 to Ctrl+9 open the first nine", delegate { ViewsMenu().Show(bViews, new Point(0, bViews.Height)); });
+            bViews.Trailing = Glyph.Chevron;
+        }
+
         ContextMenuStrip ViewsMenu()
         {
             ContextMenuStrip m = Menus.New(theme);
@@ -682,7 +690,8 @@ namespace LogVice
             if (v == null || v.LastMinutes <= 0) return;
             long from = ViewTime.From(ViewTime.Newest(st), v.LastMinutes);
             if (from == Store.NoTime) return;
-            fs.From = from;
+            SetTimeLimit(true, from);
+            filterBar.PerformLayout();
             RebuildView(false);
         }
 
@@ -699,7 +708,7 @@ namespace LogVice
                 if (!v.Logs.Contains(c)) v.Logs.Add(c);
             }
             v.Filter = SavedView.CloneFilter(s.Filter);
-            if (fs.To == long.MaxValue) v.LastMinutes = ViewTime.Minutes(ViewTime.Newest(st), fs.From);
+            if (toK == long.MaxValue) v.LastMinutes = ViewTime.Minutes(ViewTime.Newest(st), fromK);
             v.Live = bLive.Checked;
             return v;
         }
@@ -719,6 +728,7 @@ namespace LogVice
 
         void ManageViews()
         {
+            if (newLayout) { ShowPlace(ShellPlaces.Views, null, true); return; }
             Telemetry.Count("view_manage");
             using (ViewsForm f = new ViewsForm(theme, viewStore)) f.ShowDialog(this);
         }
@@ -740,7 +750,7 @@ namespace LogVice
 
         void ShotViews(string page)
         {
-            if (page == "views") ViewsMenu().Show(this, new Point(Width - Dpi.S(320), Dpi.S(56)));
+            if (page == "views") ViewsMenu().Show(bViews, new Point(0, bViews.Height));
             else if (page == "views-manage")
             {
                 if (viewStore.User.Count == 0)

@@ -38,7 +38,7 @@ namespace LogVice
         {
             TabStop = false;
             SetStyle(ControlStyles.Selectable, false);
-            Height = Dpi.S(24);
+            Height = Dpi.S(28);
             Cursor = Cursors.Hand;
         }
 

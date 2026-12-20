@@ -385,25 +385,6 @@ namespace LogVice
             catch (Exception) { }
         }
 
-        // Version 4.0 has one layout. Once: the layout choice and the sidebar fold go, the fold of the story card becomes
-        // the fold of the diagnosis card, and the new settings start at their defaults.
-        public static void Migrate400()
-        {
-            if (ReadOnly) return;
-            Migrate400(new PrefsSettingStore());
-        }
-
-        public static void Migrate400(ISettingStore store)
-        {
-            if (store.Get("Migrated400") != null) return;
-            string fold = store.Get("StoryFolded");
-            if (fold != null && store.Get("DiagFolded") == null) store.Set("DiagFolded", fold);
-            store.Set("StoryFolded", null);
-            store.Set("Layout", null);
-            store.Set("SidebarFolded", null);
-            store.Set("Migrated400", "1");
-        }
-
         public static string Get(string name)
         {
             try

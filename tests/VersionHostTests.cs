@@ -119,7 +119,7 @@ namespace LogVice.Tests
         static void VersionHostWired()
         {
             Check(VSrc("Ui.MainForm.cs").Contains("start.SetVersion(NewVersionChip(), NewVersionBar());"), "chip and bar on the classic start page");
-            Check(VSrc("Ui.MainForm.cs").Contains("topBar.SetChip(NewVersionChip());"), "the chip is in the top bar");
+            Check(VSrc("Ui.V3Home.cs").Contains("p.SetVersion(NewVersionChip(), NewVersionBar());"), "chip and bar on Home");
             Check(VSrc("Ui.VersionHost.cs").Contains("OpenSettings(SettingsCatalog.Updates)"), "the chip opens Settings > Updates");
             string up = VSrc("Ui.Update.cs");
             Check(up.Contains("OpenVersionCard();") && !up.Contains("FirstCheckAfter.TotalMilliseconds"), "the check at open is the driver's, with no delay");

@@ -5,18 +5,6 @@ namespace LogVice
     using System.Drawing;
     using System.Windows.Forms;
 
-    // A control that scrolls what is in it, so the mouse wheel over a child of it can scroll it.
-    public interface IScrollHost
-    {
-        void ScrollBy(int delta);
-    }
-
-    // What a screenshot asks of a page.
-    public sealed class ShotRequest
-    {
-        public string Select;
-    }
-
     // Catches exceptions from event handlers and reports them in the status bar instead of failing.
     public static class Safe
     {

@@ -336,7 +336,7 @@ namespace LogVice
             CollectResult r = new CollectResult();
             r.Files = 109;
             r.Bytes = 133 * 1024 * 1024;
-            r.ZipPath = @"C:\Users\Admin\Documents\CONTOSO-LT0417-logs-20261220-1032.zip";
+            r.ZipPath = @"C:\Users\mwhite\Documents\CONTOSO-LT0417-logs-20261205-1032.zip";
             r.Denied = true;
             r.Skipped.Add(new CollectSkip("Setup and upgrade logs", @"C:\Windows\Panther\UnattendGC", "Needs administrator rights."));
             r.Skipped.Add(new CollectSkip("Windows event logs", "AAD/Operational", "The event log is not on the computer."));

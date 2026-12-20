@@ -1,12 +1,12 @@
 # Roadmap
 
-What is planned after LogVice 4.0. Everything released so far is in [CHANGELOG.md](CHANGELOG.md).
+What is planned after LogVice 3.3.0. Everything released so far is in [CHANGELOG.md](CHANGELOG.md).
 
 ## Next
 
-### 0. More in the diagnosis
+### 0. More in What happened
 
-The diagnosis (4.0) reads the logs it knows today, with rules built into LogVice. Next: more of the Office configuration logs, more MDM and Autopilot steps, a longer list of code meanings, and more logs that **Look for related logs** can find. Send a log with a problem LogVice should name (names changed is fine): Help > Suggest a feature.
+What happened (3.3.0) reads the logs it knows today. Next: more of the Office configuration logs, more MDM and Autopilot steps, and a longer list of code meanings. Send a log with a story LogVice should tell (names changed) through Help > Suggest a feature.
 
 ### 1. Code signing
 

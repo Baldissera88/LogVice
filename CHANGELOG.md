@@ -6,8 +6,7 @@ All versions of LogVice, newest first. LogVice was called Trace Lens up to versi
 
 | Version | Highlights | Upgrade |
 |---|---|---|
-| **4.0.0** (latest) | One simple window that answers first: what went wrong, the most likely cause and what to check, with the lines second. One search box, related logs and rules built into LogVice | Run the MSI, or select Install in the status bar or on the bar when LogVice says a new version is out. It replaces Trace Lens and any earlier version |
-| 3.3.1 | The update waits for another installation to finish, and tries again, instead of stopping with "Another installation is running" | |
+| **3.3.1** (latest) | The update waits for another installation to finish, and tries again, instead of stopping with "Another installation is running" | Run the MSI, or select Install in the status bar or on the bar when LogVice says a new version is out. It replaces Trace Lens and any earlier version |
 | 3.3.0 | What happened: a short story of the open logs above the log list, and Explain this line | |
 | 3.2.0 | The version card is now a small chip after the page title, and a slim bar that shows only when a new version is ready | |
 | 3.1.1 | The update check says why it failed, uses far fewer calls to GitHub, and works around a rate limit | |
@@ -35,59 +34,6 @@ All versions of LogVice, newest first. LogVice was called Trace Lens up to versi
 | 1.1.0 | Windows 11 style with light and dark themes | |
 
 ![LogVice in the Vice theme](docs/images/main-vice.png)
-
-## LogVice 4.0.0
-
-20 December 2026.
-
-| | |
-|---|---|
-| Product code | `{93A761AD-E4CD-4A2F-8A52-DA8255DE0FBD}` |
-| Upgrade code | `{2A8DF866-E6D4-4A44-ABAC-C64CA0D367B3}` (unchanged) |
-| Files | `LogVice.msi`, `LogVice.exe`, `SHA256SUMS.txt` |
-
-LogVice 4.0 has one simple window that answers first: what went wrong, the most likely cause and what to check, with the log lines second.
-
-All diagnosis is rules built into LogVice. It runs on this PC, the logs are only read, and nothing is sent anywhere. The update to 4.0.0 is run by the version you have. After it, LogVice opens in the new window; the Layout policy value Classic now shows the lines only.
-
-### New window
-
-- **One window** replaces the classic layout and the 3.0 sidebar layout: a top bar with the files pill, one search box, Live, Watch and a **...** menu, a card, a list of problems, the tabs **This problem**, **Errors** and **All**, and the lines. Healthy logs get one calm line. A narrow window shows the card on top with a "Problem 1 of 5" row.
-- **One search box** (Ctrl+K, Ctrl+P or Ctrl+F) finds text, filters rows, hides rows, looks up an error code, picks a component, a thread or a highlight rule, opens a log, a view or a recent file, changes a setting and starts any command. A **Regular expression** toggle sits in the footer of the drop-down.
-- **The ... menu and the files pill.** The main commands are in one menu, and the open logs in a list with Open folder, Copy path and Close this log.
-- **A new start page** with **Open logs**, **Browse this PC** and **Look around**, and a recent list you can pin, remove, merge and compare from.
-- **Explanation under the selected line** says where it comes from, what it means and what to check, with the buttons for the line.
-- **Shortcuts.** F6 and Shift+F6 move between the parts of the window. Alt+1, Alt+2 and Alt+3 open the three tabs.
-
-### Smarter diagnosis
-
-- **Problems and diagnosis.** The card says what failed, where it happened, the most likely cause with the line that shows it, and what to check. The list at the left holds every problem, and **Show the lines** goes to the rows behind it.
-- **Look for related logs.** When an install failed and the cause is in another log, LogVice finds that log next to the one you have, such as the MSI log of an app install, and names the cause. It reads on this PC only and only reads. New setting **Look for related logs**, and the policy `DisableRelatedLogs`.
-- **More careful causes.** The cause is the line nearest the failure, and a detection rule or a product code is named only when the logs say it.
-- **New setting** **Show problems and the diagnosis** under Log list. The error timeline is off until you turn it on in Settings > Log list.
-- **Usage data counters** `related_found`, `problem_select`, `search_open`, `search_run` and `menu_open` (only when usage data is on).
-
-### For administrators
-
-- **Layout.** The policy `Layout` uses the same registry value as in 3.x. `Classic` or `Lines` shows lines only, with no card and no problem list. `New` or `Answer` always shows problems and the diagnosis, and the setting **Show problems and the diagnosis** is fixed in Settings. Policies you set for 3.x keep their effect.
-- **Turn off related logs** (`DisableRelatedLogs`, DWORD `1`) stops LogVice from looking for other logs at all.
-- **Template revision 1.2.** Import the new `LogVice.admx` and `LogVice.adml` again. They add `DisableRelatedLogs` and the new wording of **Layout**.
-- **Settings removed or migrated.** The saved layout and sidebar choices are removed. The saved state of the What happened panel becomes the state of the card. Settings > Appearance is gone, and the theme is in the **...** menu and in Settings.
-- **Usage data counters removed:** `layout_*`, `palette_*`, `sidebar_fold`, `page_*`, and the Findings counters.
-
-### Changed
-
-- Ctrl+B only opens Browse logs.
-- The start page, Settings and Help were redone for the new window.
-- `--page` has new names for the pictures of the window. See [the guide](docs/GUIDE.md#open-logvice-from-scripts-trackvice-or-policyvice).
-- The What happened panel and the Findings panel are replaced by the card and the problem list. Explain this line is now the explanation under the selected line, and Ctrl+E goes to it.
-
-### Removed
-
-- **The classic header** (the buttons for Open, Home, Browse, Views, Save and the rest) moved to the **...** menu and the search box.
-- **The 3.0 sidebar layout**, the sidebar, the top bar of 3.0 and Settings > Appearance. The places on Alt+1 to Alt+6 are gone, so Alt+1 to Alt+3 open the tabs instead. The command palette is now the search box. `--layout` still works and `--fold` is ignored.
-- **The stat tiles** (Entries, Errors, Warnings, Information) became the tabs **Errors** and **All** with their counts, and the totals in the status bar. Warnings and information are filters in the search box ("Show only warnings", "Hide information rows").
-- **The filter row** (find, filter text, exclude, component, thread, time) became the search box and chips under the tabs, each with an X and a **Clear all**.
 
 ## LogVice 3.3.1
 
@@ -731,14 +677,13 @@ LogVice needs Windows 10, Windows 11 or Windows Server 2016 or later. It runs on
 
 | Package | How to upgrade from an earlier version |
 | --- | --- |
-| LogVice.msi | Run the 4.0.0 MSI. It replaces Trace Lens or an earlier LogVice in place, with no uninstall needed |
+| LogVice.msi | Run the 3.3.1 MSI. It replaces Trace Lens or an earlier LogVice in place, with no uninstall needed |
 | LogVice.exe (portable) | Delete TraceLens.exe and use LogVice.exe. Your settings are copied on first start |
 
 | MSI setting | Value |
 | --- | --- |
 | Install command | `msiexec /i LogVice.msi /qn` |
-| Uninstall command | `msiexec /x {93A761AD-E4CD-4A2F-8A52-DA8255DE0FBD} /qn` |
-| Product code (4.0.0) | `{93A761AD-E4CD-4A2F-8A52-DA8255DE0FBD}` |
+| Uninstall command | `msiexec /x {21260890-8AF3-4B90-9E11-E0B87E6DADCE} /qn` |
 | Product code (3.3.1) | `{21260890-8AF3-4B90-9E11-E0B87E6DADCE}` |
 | Product code (3.3.0) | `{DC3FC846-A8D0-4A07-BEBD-07CF500A54A4}` |
 | Product code (3.2.0) | `{BAA57409-6014-4D59-97E9-1DFCBD0174BE}` |
@@ -772,7 +717,7 @@ LogVice needs Windows 10, Windows 11 or Windows Server 2016 or later. It runs on
 | Install context | System, per machine |
 | Restart | Not needed |
 
-In Intune or ConfigMgr, add 4.0.0 as a new app that supersedes the earlier version and detects the new product code. Devices then upgrade without an uninstall step.
+In Intune or ConfigMgr, add 3.3.1 as a new app that supersedes the earlier version and detects the new product code. Devices then upgrade without an uninstall step.
 
 ## Known limitations
 

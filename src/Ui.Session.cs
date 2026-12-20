@@ -73,6 +73,8 @@ namespace LogVice
         Action afterView;
         Landing landing;
         string sessionRecent, sessionLoad;
+        FlatButton bSave;
+        FluentButton aTicket;
         XButtonFilter xbuttons;
 
         void InitSessions()
@@ -87,9 +89,17 @@ namespace LogVice
         Session Snapshot()
         {
             Session s = Session.ForPaths(OpenPaths());
-            SessionFilter f = fs.ToSession();
-            s.Filter = f;
-            s.Find = fs.Find;
+            SessionFilter f = s.Filter;
+            f.Text = tFilter.Text;
+            f.Regex = bRegex.Checked;
+            f.Exclude = bExcl.Checked;
+            f.Severities = types;
+            f.Component = compName;
+            f.Thread = threadF >= 0 ? tThread.Text.Trim() : null;
+            f.From = fromK;
+            f.To = toK;
+            f.Highlight = hlFilter < 0 ? null : hlFilter == 0 ? "*" : hlFilter - 1 < markRules.Length ? markRules[hlFilter - 1].Name : null;
+            s.Find = tFind.Text;
             SnapshotMarks(s);
             int p = CurPos();
             if (p >= 0 && !loading)
@@ -110,14 +120,61 @@ namespace LogVice
             suppress = true;
             try
             {
-                fs.FromSession(f, errorsOnly);
-                if (filterText != null) { fs.Text = filterText; fs.Regex = false; fs.Exclude = false; }
+                bRegex.Checked = f.Regex;
+                bExcl.Checked = f.Exclude;
+                tFilter.Text = filterText ?? f.Text ?? "";
+                if (filterText != null) { bRegex.Checked = false; bExcl.Checked = false; }
                 bool bad;
-                filterRx = MakeRx(fs.Text, fs.Regex, out bad);
-                if (bad) { filterRx = null; fs.Text = ""; }
+                filterRx = MakeRx(tFilter.Text, out bad);
+                tFilter.Invalid = bad;
+                tFilter.Badge = "";
+                if (bad) filterRx = null;
+                types = errorsOnly ? 6 : (f.Severities & 7) == 0 ? 7 : f.Severities & 7;
+                SyncChips();
+                compName = f.Component;
+                tThread.Text = f.Thread ?? "";
+                tThread.Invalid = false;
+                threadF = -1;
+                if (!string.IsNullOrEmpty(f.Thread))
+                {
+                    string t = f.Thread.Trim();
+                    int v;
+                    if (t.StartsWith("0x", StringComparison.OrdinalIgnoreCase) ? int.TryParse(t.Substring(2), NumberStyles.HexNumber, CultureInfo.InvariantCulture, out v) : int.TryParse(t, NumberStyles.None, CultureInfo.InvariantCulture, out v)) threadF = v;
+                }
+                SetTimeLimit(true, f.From);
+                SetTimeLimit(false, f.To);
+                hlFilter = -1;
+                if (!string.IsNullOrEmpty(f.Highlight))
+                {
+                    if (f.Highlight == "*") hlFilter = 0;
+                    else
+                    {
+                        int k = 0;
+                        foreach (HighlightRule r in rules)
+                        {
+                            if (!r.On || r.Rx == null) continue;
+                            k++;
+                            if (string.Equals(r.Name, f.Highlight, StringComparison.OrdinalIgnoreCase)) { hlFilter = k; break; }
+                        }
+                    }
+                }
             }
             finally { suppress = false; }
-            SyncChips();
+            UpdateCompButton();
+            UpdateHlButton();
+            filterBar.PerformLayout();
+        }
+
+        // A time limit of the filter: the From and Until buttons of the filter row.
+        void SetTimeLimit(bool from, long ticks)
+        {
+            bool none = ticks == (from ? long.MinValue : long.MaxValue);
+            if (from) fromK = ticks; else toK = ticks;
+            FluentButton b = from ? bFrom : bTo;
+            b.Visible = !none;
+            if (none) return;
+            b.Text = (from ? "From " : "Until ") + LimitLabel(ticks);
+            b.Checked = false;
         }
 
         // The time of a limit: with its date when the logs cover more than one day, else the time alone.
@@ -137,6 +194,14 @@ namespace LogVice
             spanCount = s.Count;
             spanDays = Fmt.SpansDays(s.Time, s.Count);
             return spanDays;
+        }
+
+        // The limit buttons follow the rows: they show dates when the logs now open cover more than one day.
+        void RefreshLimitLabels()
+        {
+            if (fromK != long.MinValue) SetTimeLimit(true, fromK);
+            if (toK != long.MaxValue) SetTimeLimit(false, toK);
+            filterBar.PerformLayout();
         }
 
         // ---------- open, save ----------
@@ -251,11 +316,17 @@ namespace LogVice
 
         void UpdateNav()
         {
-            SyncTopBar();
+            if (bBack == null) return;
+            bBack.Enabled = history.CanBack;
+            bForward.Enabled = history.CanForward;
+            bBack.Invalidate();
+            bForward.Invalidate();
+            SyncShell();
         }
 
         void NavGo(bool forward)
         {
+            if (newLayout) { ShellNavGo(forward); return; }
             if (viewKind != ViewKind.Logs) ShowView(ViewKind.Logs);
             Session now = st.Sources.Count > 0 ? Snapshot() : null;
             Session target = forward ? history.Forward(now) : history.Back(now);
@@ -294,10 +365,9 @@ namespace LogVice
             string find = l.Find ?? (l.State != null ? l.State.Find : null);
             if (!string.IsNullOrEmpty(find))
             {
-                fs.Find = find;
-                topBarSilent = true;
-                topBar.Search.SetText(find);
-                topBarSilent = false;
+                suppress = true;
+                tFind.Text = find;
+                suppress = false;
                 ApplyFindText();
                 // A search that comes from a saved session stays where the session was.
                 if (l.Find == null) jumpOnFind = false;

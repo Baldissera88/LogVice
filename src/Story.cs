@@ -65,9 +65,6 @@ namespace LogVice
         public long From = Store.NoTime, To = Store.NoTime;
         public bool MultiDay;
         public readonly List<StoryItem> Items = new List<StoryItem>();
-        // The facts as problems, ordered Problem, Warning, Note; and one row for what went well, or null.
-        public readonly List<Problem> Problems = new List<Problem>();
-        public Problem Good;
         public int Version;
         // How many rows were read, and how long it took.
         public int Scanned;
@@ -97,124 +94,38 @@ namespace LogVice
             return best;
         }
 
-        // The first problem, or null.
-        public Problem Top
-        {
-            get { return Problems.Count > 0 ? Problems[0] : null; }
-        }
-
-        // The problem with this id, or null. The good row is found by "good".
-        public Problem Find(string id)
-        {
-            if (id == null) return null;
-            foreach (Problem p in Problems) if (p.Id == id) return p;
-            if (Good != null && Good.Id == id) return Good;
-            return null;
-        }
-
         public string Time(long t)
         {
             return StoryText.Clock(t, MultiDay);
         }
 
-        // A copy to change: the problems are copies too. The facts and items are shared, they are never changed.
-        public Story Copy()
-        {
-            Story c = new Story();
-            c.Verdict = Verdict; c.Headline = Headline; c.More = More; c.Logs = Logs; c.Entries = Entries; c.From = From; c.To = To;
-            c.MultiDay = MultiDay; c.Version = Version; c.Scanned = Scanned; c.Milliseconds = Milliseconds;
-            c.Facts.AddRange(Facts);
-            c.Items.AddRange(Items);
-            foreach (Problem p in Problems) c.Problems.Add(p.Clone());
-            c.Good = Good == null ? null : Good.Clone();
-            return c;
-        }
-
-        // The problems that are not the good row: every one is listed, up to the limit.
-        const int TextLimit = 8;
-
-        // The story as plain text, for Copy and for the ticket: the problems first, with their causes.
+        // The story as plain text, for Copy and for the ticket.
         public string ToText()
         {
             StringBuilder sb = new StringBuilder();
             sb.Append(Headline).Append("\r\n");
-            if (Problems.Count > 0 || Good != null)
-            {
-                int shown = 0;
-                foreach (Problem p in Problems)
-                {
-                    if (shown >= TextLimit) break;
-                    shown++;
-                    string tm = p.Last == Store.NoTime ? "" : Time(p.Last);
-                    sb.Append("- ").Append(tm.Length > 0 ? tm + "  " : "").Append(p.Sentence.Length > 0 ? p.Sentence : p.Title).Append("\r\n");
-                    if (p.Meta.Length > 0 && p.Meta != p.Sentence) sb.Append("    ").Append(p.Meta).Append("\r\n");
-                    if (p.Cause != null && p.Cause.Text.Length > 0)
-                    {
-                        sb.Append("    ").Append(p.Cause.Certain ? "Most likely cause: " : "Where it failed: ").Append(p.Cause.Text);
-                        if (!string.IsNullOrEmpty(p.Cause.LogPath) && p.Cause.LogLine > 0) sb.Append(" (").Append(MsiMatch.Leaf(p.Cause.LogPath)).Append(", line ").Append(p.Cause.LogLine.ToString("N0", CultureInfo.InvariantCulture)).Append(")");
-                        sb.Append("\r\n");
-                    }
-                    else if (p.Fallback.Length > 0) sb.Append("    ").Append(p.Fallback).Append("\r\n");
-                    if (p.Also.Length > 0) sb.Append("    ").Append(p.Also).Append("\r\n");
-                    if (p.Rule.Length > 0) sb.Append("    ").Append(p.Rule).Append("\r\n");
-                    foreach (string c in p.Checks) sb.Append("    Check: ").Append(c).Append("\r\n");
-                }
-                int rest = Problems.Count - shown;
-                if (rest > 0) sb.Append("- and ").Append(rest.ToString(CultureInfo.InvariantCulture)).Append(" more\r\n");
-                if (Good != null) sb.Append("- ").Append(Good.Sentence.Length > 0 ? Good.Sentence : Good.Title).Append("\r\n");
-                return sb.ToString();
-            }
             foreach (StoryFact f in Facts)
             {
                 string tm = f.Time == Store.NoTime ? "" : Time(f.Time);
                 sb.Append("- ").Append(tm.Length > 0 ? tm + "  " : "").Append(f.Text).Append("\r\n");
                 if (f.Why.Length > 0) sb.Append("    Check: ").Append(f.Why).Append("\r\n");
             }
-            if (More > 0) sb.Append("- and ").Append(More.ToString(CultureInfo.InvariantCulture)).Append(" more").Append("\r\n");
+            if (More > 0) sb.Append("- and ").Append(More.ToString(CultureInfo.InvariantCulture)).Append(More == 1 ? " more" : " more").Append("\r\n");
             return sb.ToString();
         }
 
         // For the ticket: a block with a title.
         public string ForTicket()
         {
-            if (Verdict == StoryVerdict.Unknown && Facts.Count == 0 && Problems.Count == 0) return "";
+            if (Verdict == StoryVerdict.Unknown && Facts.Count == 0) return "";
             return "What happened\r\n" + ToText();
         }
 
         public string ToHtml()
         {
-            if (Verdict == StoryVerdict.Unknown && Facts.Count == 0 && Problems.Count == 0) return "";
+            if (Verdict == StoryVerdict.Unknown && Facts.Count == 0) return "";
             StringBuilder sb = new StringBuilder();
             sb.Append("<h2>What happened</h2>\r\n<p><b>").Append(Exporter.Escape(Headline)).Append("</b></p>\r\n");
-            if (Problems.Count > 0 || Good != null)
-            {
-                sb.Append("<ul>\r\n");
-                int shown = 0;
-                foreach (Problem p in Problems)
-                {
-                    if (shown >= TextLimit) break;
-                    shown++;
-                    sb.Append("<li>");
-                    if (p.Last != Store.NoTime) sb.Append("<b>").Append(Exporter.Escape(Time(p.Last))).Append("</b> ");
-                    sb.Append(Exporter.Escape(p.Sentence.Length > 0 ? p.Sentence : p.Title));
-                    if (p.Meta.Length > 0 && p.Meta != p.Sentence) sb.Append("<br>").Append(Exporter.Escape(p.Meta));
-                    if (p.Cause != null && p.Cause.Text.Length > 0)
-                    {
-                        sb.Append("<br>").Append(p.Cause.Certain ? "Most likely cause: " : "Where it failed: ").Append(Exporter.Escape(p.Cause.Text));
-                        if (!string.IsNullOrEmpty(p.Cause.LogPath) && p.Cause.LogLine > 0) sb.Append(" (").Append(Exporter.Escape(MsiMatch.Leaf(p.Cause.LogPath))).Append(", line ").Append(p.Cause.LogLine.ToString("N0", CultureInfo.InvariantCulture)).Append(")");
-                    }
-                    else if (p.Fallback.Length > 0) sb.Append("<br>").Append(Exporter.Escape(p.Fallback));
-                    if (p.Also.Length > 0) sb.Append("<br>").Append(Exporter.Escape(p.Also));
-                    if (p.Rule.Length > 0) sb.Append("<br>").Append(Exporter.Escape(p.Rule));
-                    foreach (string c in p.Checks) sb.Append(" <i>Check: ").Append(Exporter.Escape(c)).Append("</i>");
-                    sb.Append("</li>\r\n");
-                }
-                int rest = Problems.Count - shown;
-                if (rest > 0) sb.Append("<li>and ").Append(rest.ToString(CultureInfo.InvariantCulture)).Append(" more</li>\r\n");
-                if (Good != null) sb.Append("<li>").Append(Exporter.Escape(Good.Sentence.Length > 0 ? Good.Sentence : Good.Title)).Append("</li>\r\n");
-                sb.Append("</ul>\r\n");
-                return sb.ToString();
-            }
             if (Facts.Count > 0)
             {
                 sb.Append("<ul>\r\n");

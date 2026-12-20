@@ -68,6 +68,7 @@ namespace LogVice.Tests
             DemoPathDisplay();
             HeaderFoldOrder();
             RecentPins();
+            HeaderSubtitles();
             SettingsCatalogTests();
             SettingsSearch();
             SettingsReset();
@@ -129,10 +130,6 @@ namespace LogVice.Tests
             FindingsNoFalseAlarms();
             FindingsTextSearch();
             StoryTests();
-            ProblemTests();
-            DiagnosisTests();
-            RelatedLogsTests();
-            Review40Tests();
             BrowserListenerRules();
             IntuneIdScanMatchesPattern();
             ViewSkippedNamedOnce();
@@ -148,8 +145,7 @@ namespace LogVice.Tests
             NamesSettingsCatalog();
             WatchAlertClasses();
             WatchFindingAlerts();
-            LayoutTests();
-            SearchTestsAll();
+            ShellTestsAll();
             MergedSettingsSearch();
             WatchThrottle();
             WatchRowsAndHour();
@@ -548,6 +544,24 @@ namespace LogVice.Tests
 
         static void HeaderFoldOrder()
         {
+            string[] names = HeaderFold.Order;
+            int[] widths = new int[names.Length];
+            for (int i = 0; i < widths.Length; i++) widths[i] = 100;
+            int total = widths.Length * 100;
+            Check(HeaderFold.Folded(names, widths, 90, total).Count == 0, "the header folds nothing when every button fits");
+            // The More button takes room too, so one button is not enough here.
+            List<string> one = HeaderFold.Folded(names, widths, 90, total - 100);
+            Check(one.Count == 2 && one[0] == "Reload" && one[1] == "Lookup", "the header folds Reload first, then Lookup");
+            List<string> two = HeaderFold.Folded(names, widths, 90, total - 210);
+            Check(two.Count == 3 && two[0] == "Reload" && two[1] == "Lookup" && two[2] == "Follow", "the header folds Reload, Lookup and Follow in that order (" + string.Join(",", two.ToArray()) + ")");
+            List<string> all = HeaderFold.Folded(names, widths, 90, 0);
+            string[] stay = { "Back", "Forward", "Start", "Open", "Settings", "Help", "Stop" };
+            bool kept = true;
+            foreach (string n in stay) if (all.Contains(n)) kept = false;
+            Check(kept && all.Count == HeaderFold.FoldOrder.Length && all[0] == "Reload" && all[1] == "Lookup" && all[2] == "Follow" && all[3] == "Save" && all[4] == "Browse" && all[5] == "Watch" && all[6] == "Live", "Back, Forward, Start, Open, Stop, Settings and Help never fold; Save, Browse, Watch and Live fold last");
+            string[] few = { "Back", "Reload", "Help" };
+            List<string> fewFolded = HeaderFold.Folded(few, new int[] { 50, 50, 50 }, 40, 100);
+            Check(fewFolded.Count == 1 && fewFolded[0] == "Reload", "buttons that are not in the row are skipped when folding");
             bool[] none = NarrowFit.Hidden(new int[] { 10, 10 }, new int[] { 0 }, 5, 100);
             Check(!none[0] && !none[1], "NarrowFit hides nothing when the room is enough");
             Check(NarrowFit.Capped(900, 700) == 700 && NarrowFit.Capped(500, 700) == 500 && NarrowFit.Inside(900, 300, 0, 1000) == 700 && NarrowFit.Inside(-5, 300, 0, 1000) == 0, "dialog sizes and places are kept inside the screen");
@@ -578,6 +592,20 @@ namespace LogVice.Tests
             foreach (RecentEntry e in many) if (e.Pinned) pinned++;
             Check(many.Count == RecentList.MaxUnpinned + 1 && pinned == 1 && many[0].Paths[0] == @"C:\Logs\f99.log", "the recent list keeps ten entries and the pinned ones");
             Check(RecentList.Remove(list, new string[] { "evt:Application" }).Count == 3 && RecentList.SetPinned(list, new string[] { @"C:\Logs\new.log" }, true)[0].Pinned, "a recent entry can be removed or pinned");
+        }
+
+        static void HeaderSubtitles()
+        {
+            Check(HeaderText.Subtitle(false, "X", new string[0]) == "No logs open", "the subtitle says that no logs are open");
+            Check(HeaderText.Subtitle(true, "CONTOSO-LT0417", new string[] { @"C:\T\AppEnforce.log", @"C:\T\CAS.log" }) == "Demo logs \u00b7 CONTOSO-LT0417", "the subtitle names the demo logs and the made-up computer");
+            string dir = Path.Combine(Path.GetTempPath(), "Logs");
+            string first = Path.Combine(dir, "AppEnforce.log");
+            string one = HeaderText.Subtitle(false, "X", new string[] { first });
+            Check(one == "AppEnforce.log \u00b7 " + dir, "the subtitle of one log is its name and folder");
+            string many = HeaderText.Subtitle(false, "X", new string[] { first, "b.log", "c.log", "d.log" });
+            Check(many == "AppEnforce.log + 3 more \u00b7 merged by time \u00b7 " + dir, "the subtitle of several logs says how many more, that they are merged by time, and the folder");
+            Check(HeaderText.Subtitle(false, "X", new string[] { "evt:Application" }) == "Event log: Application", "the subtitle of an event log names the channel");
+            Check(HeaderText.Subtitle(false, "X", new string[] { "evt:Application", "evt:System" }) == "Event logs: Application + 1 more \u00b7 merged by time", "the subtitle of several event logs says how many more");
         }
 
         static void DemoPathDisplay()
@@ -630,11 +658,11 @@ namespace LogVice.Tests
                 {
                     string m = st.Msg[i];
                     if (m.Contains("Unmatched exit code (1603)")) found1603 = true;
-                    if (m.Contains("0x87D1041C")) found324 = true;
+                    if (m.Contains("0x87D00324")) found324 = true;
                     if (m.Contains("will be retried")) retry = true;
                     if (m.Contains("CONTOSO-LT0417")) device = true;
                 }
-                Check(found1603 && found324 && retry && device, "the demo story has an MSI 1603, a 0x87D1041C, a download retry and the made-up device");
+                Check(found1603 && found324 && retry && device, "the demo story has an MSI 1603, a 0x87D00324, a download retry and the made-up device");
 
                 string again = File.ReadAllText(cm[0]);
                 Demo.Write(dir, day);

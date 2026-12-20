@@ -61,12 +61,10 @@ namespace LogVice
             return list.ToArray();
         }
 
-        // What Look around and --demo open: the CMTrace logs, the servicing log and the JSON Lines log of the agent, merged by time.
+        // What Look around and --demo open: the CMTrace logs and the JSON Lines log of the agent, merged by time.
         public static string[] LookAround(string[] all)
         {
             List<string> list = new List<string>(CmPaths(all));
-            foreach (string p in all)
-                if (string.Equals(Path.GetFileName(p), CbsFile, StringComparison.OrdinalIgnoreCase)) list.Add(p);
             foreach (string p in all)
                 if (string.Equals(Path.GetFileName(p), JsonFile, StringComparison.OrdinalIgnoreCase)) list.Add(p);
             return list.ToArray();
@@ -157,166 +155,6 @@ namespace LogVice
             foreach (string f in CmFiles) paths.Add(m.SaveCm(folder, f));
             paths.Add(m.SaveCbs(folder));
             paths.Add(m.SaveJson(folder));
-            WriteMsi(folder, day);
-            return paths.ToArray();
-        }
-
-        public const string MsiLogFile = "ContosoTimesheet42_C91D.log";
-
-        // The verbose Windows Installer log of the failed Contoso Timesheet install, as Windows writes it: UTF-16 with a byte order mark.
-        // It is not one of the paths that Write returns: Look around does not open it, the diagnosis finds it by its name next to the other logs.
-        public static string WriteMsi(string folder, DateTime day)
-        {
-            Directory.CreateDirectory(folder);
-            DateTime d = day.Date;
-            string date = d.Month.ToString(CultureInfo.InvariantCulture) + "/" + d.Day.ToString(CultureInfo.InvariantCulture) + "/" + d.Year.ToString(CultureInfo.InvariantCulture);
-            string pc = "{5C1E9D0A-2B3C-4D5E-8F90-A1B2C3D4E5F6}";
-            List<string> lines = new List<string>();
-            lines.Add("=== Verbose logging started: " + date + "  9:46:02  Build type: SHIP UNICODE 5.00.10011.00  Calling process: C:\\Windows\\system32\\msiexec.exe ===");
-            lines.Add("******* Product: C:\\Windows\\ccmcache\\4f\\ContosoTimesheet42.msi");
-            lines.Add("Property(S): ProductCode = " + pc);
-            string[] actions = { "AppSearch", "LaunchConditions", "ValidateProductID", "CostInitialize", "FileCost", "CostFinalize", "InstallValidate", "InstallInitialize", "ProcessComponents", "UnpublishFeatures", "RemoveRegistryValues", "RemoveFiles", "RemoveFolders", "CreateFolders", "MoveFiles", "InstallFiles", "PatchFiles", "DuplicateFiles", "WriteRegistryValues" };
-            int n = 0;
-            while (lines.Count < 2112)
-            {
-                string a = actions[n % actions.Length];
-                int sec = 3 + n * 4 / 2112;
-                string tm = "09:46:0" + sec.ToString(CultureInfo.InvariantCulture) + ":" + ((n * 37) % 1000).ToString("000", CultureInfo.InvariantCulture);
-                switch (n % 4)
-                {
-                    case 0: lines.Add("MSI (s) (A8:5C) [" + tm + "]: Doing action: " + a); break;
-                    case 1: lines.Add("Property(S): " + a + "Done = 1"); break;
-                    case 2: lines.Add("Action ended " + tm.Substring(1, 7) + ": " + a + ". Return value 1."); break;
-                    default: lines.Add("MSI (s) (A8:5C) [" + tm + "]: Note: 1: 2205 2:  3: " + a); break;
-                }
-                n++;
-            }
-            lines.Add("Action start 9:46:07: CheckRuntime.");
-            lines.Add("CustomAction CheckRuntime returned actual error code 1603 (note this may not be 100% accurate if translation happened inside sandbox)");
-            lines.Add("MSI (s) (A8:5C) [09:46:08:120]: Product: Contoso Timesheet 4.2 -- Error 1722. There is a problem with this Windows Installer package. A program run as part of the setup did not finish as expected. Contact your support personnel or package vendor.  Action CheckRuntime, location: C:\\Windows\\Installer\\MSI8F2A.tmp, command: /check net8");
-            lines.Add("Action ended 9:46:08: CheckRuntime. Return value 3.");
-            lines.Add("Action ended 9:46:09: INSTALL. Return value 3.");
-            lines.Add("MSI (s) (A8:5C) [09:46:10:003]: Product: Contoso Timesheet 4.2 -- Installation failed.");
-            lines.Add("MSI (s) (A8:5C) [09:46:10:010]: MainEngineThread is returning 1603");
-            lines.Add("=== Verbose logging stopped: " + date + "  9:46:10 ===");
-            StringBuilder sb = new StringBuilder();
-            foreach (string l in lines) sb.Append(l).Append("\r\n");
-            string path = Path.Combine(folder, MsiLogFile);
-            byte[] body = new UnicodeEncoding(false, false).GetBytes(sb.ToString());
-            byte[] all = new byte[body.Length + 2];
-            all[0] = 0xFF; all[1] = 0xFE;
-            Array.Copy(body, 0, all, 2, body.Length);
-            File.WriteAllBytes(path, all);
-            try { File.SetLastWriteTime(path, d.AddHours(9).AddMinutes(46).AddSeconds(12)); } catch (Exception) { }
-            return path;
-        }
-
-        // A task sequence log that fails at the step Install Contoso Timesheet with 1603: smsts.log in the folder. Returns the path.
-        public static string WriteTs(string folder)
-        {
-            return WriteTs(folder, DateTime.Today);
-        }
-
-        public static string WriteTs(string folder, DateTime day)
-        {
-            Directory.CreateDirectory(folder);
-            DateTime start = day.Date.AddHours(9).AddMinutes(53);
-            StringBuilder sb = new StringBuilder();
-            Action<DateTime, int, string> add = delegate (DateTime t, int type, string msg) { sb.Append(CmLine(t, "TSManager", 2916, type, msg)); };
-            add(start, 1, "Executing task sequence \"Contoso Standard Laptop 2026\" (package PS100020, deployment PS120004)");
-            add(start.AddSeconds(1), 1, "Computer name: " + Computer);
-            string[] steps = { "Apply Operating System", "Apply Network Settings" };
-            double[] at = { 60, 960 };
-            for (int i = 0; i < steps.Length; i++)
-            {
-                DateTime t = start.AddSeconds(at[i]);
-                add(t, 1, "Start executing the action \"" + steps[i] + "\" (" + (i + 1) + " of 3)");
-                add(t.AddSeconds(1), 1, "Executing command line: \"C:\\_SMSTaskSequence\\Packages\\PS100020\\Run.exe\" \"" + steps[i] + "\"");
-                for (int k = 0; k < 12; k++) add(t.AddSeconds(5 + k * (i == 0 ? 70 : 4)), 1, "Step progress: " + (k + 1) + " of 12 parts done");
-                add(t.AddSeconds(i == 0 ? 900 : 55), 1, "Successfully completed the action \"" + steps[i] + "\" with the exit code 0");
-            }
-            DateTime s3 = start.AddMinutes(37).AddSeconds(48);
-            add(s3, 1, "Start executing an instruction. Instruction name: Install Contoso Timesheet. Instruction pointer: 42");
-            add(s3.AddSeconds(0.2), 1, "Set a global environment variable _SMSTSCurrentActionName=Install Contoso Timesheet");
-            add(s3.AddSeconds(1), 1, "Executing command line: smsswd.exe /run:PS100113 msiexec /i ContosoTimesheet42.msi /qn /l*v C:\\Windows\\Temp\\CTS42.log with options (0, 4)");
-            add(s3.AddSeconds(2), 1, "Waiting for the program to finish. Content: C:\\_SMSTaskSequence\\Packages\\PS100113");
-            add(s3.AddSeconds(14), 2, "The installer reported progress, then went quiet for 12 seconds");
-            add(s3.AddSeconds(31), 1, "Process completed with exit code 1603");
-            add(s3.AddSeconds(31.2), 3, "Failed to run the action: Install Contoso Timesheet. Fatal error during installation. (Error: 00000643; Source: Windows)");
-            string path = Path.Combine(folder, "smsts.log");
-            File.WriteAllText(path, sb.ToString(), new UTF8Encoding(false));
-            return path;
-        }
-
-        static string CmLine(DateTime t, string comp, int thread, int type, string msg)
-        {
-            return "<![LOG[" + msg + "]LOG]!><time=\"" + t.ToString("HH:mm:ss.fff", CultureInfo.InvariantCulture) + BiasText(t) + "\" date=\"" + t.ToString("MM-dd-yyyy", CultureInfo.InvariantCulture)
-                + "\" component=\"" + comp + "\" context=\"\" type=\"" + type + "\" thread=\"" + thread + "\" file=\"\">\r\n";
-        }
-
-        static string BiasText(DateTime t)
-        {
-            int offset = (int)TimeZoneInfo.Local.GetUtcOffset(t).TotalMinutes;
-            int b = -offset;
-            return (b < 0 ? "-" : "+") + Math.Abs(b).ToString("000", CultureInfo.InvariantCulture);
-        }
-
-        // Four logs in which nothing went wrong, from 08:58 to 10:42: 12 apps installed and 2 Windows updates. Returns the paths.
-        public static string[] Healthy(string folder, DateTime day)
-        {
-            Directory.CreateDirectory(folder);
-            DateTime d = day.Date;
-            string scope = "ScopeId_8B1F6A2C-4D3E-4F50-9A6B-7C8D9E0F1A2B";
-            string[] names =
-            {
-                "Contoso Base Tools 1.0", "Fabrikam PDF Viewer 3.1", "Northwind Reporter 12.0", "Woodgrove Printer Driver 2.5", "Contoso Expenses 2.0",
-                "Fabrikam Font Pack 1.8", "Contoso Edge Settings 4.0", "Woodgrove Badge Reader 3.3", "Northwind Mail Plugin 1.4", "Contoso Teams Add-in 3.1"
-            };
-            StringBuilder enf = new StringBuilder();
-            StringBuilder disc = new StringBuilder();
-            for (int i = 0; i < names.Length; i++)
-            {
-                DateTime t = d.AddHours(8).AddMinutes(58 + i * 9);
-                string id = scope + "/DeploymentType_" + (0x1000 + i).ToString("x", CultureInfo.InvariantCulture) + "a-4b5c-4d6e-8f70-91a2b3c4d5e6";
-                string pid = (3100 + i * 17).ToString(CultureInfo.InvariantCulture);
-                enf.Append(CmLine(t, "AppEnforce", 4128, 1, "+++ Starting Install enforcement for App DT \"" + names[i] + "\" ApplicationDeliveryType - " + id + ", Revision - 3, ContentPath - C:\\Windows\\ccmcache\\" + (20 + i) + ", Execution Context - System"));
-                enf.Append(CmLine(t.AddSeconds(1), "AppEnforce", 4128, 1, "    Command line: msiexec /i \"" + names[i].Replace(" ", "").Replace(".", "") + ".msi\" /qn /norestart"));
-                enf.Append(CmLine(t.AddSeconds(30), "AppEnforce", 4128, 1, "    Process " + pid + " terminated with exitcode: 0"));
-                enf.Append(CmLine(t.AddSeconds(30.2), "AppEnforce", 4128, 1, "    Matched exit code 0 to a Success entry in exit codes table."));
-                enf.Append(CmLine(t.AddSeconds(31), "AppEnforce", 4128, 1, "+++ Discovered application [AppDT Id: " + id + ", Revision: 3]"));
-                enf.Append(CmLine(t.AddSeconds(31.5), "AppEnforce", 4128, 1, "++++++ App enforcement completed (31 seconds) for App DT \"" + names[i] + "\" [" + id + "], Revision: 3, User SID: ] ++++++"));
-                disc.Append(CmLine(t.AddSeconds(31), "AppDiscovery", 4128, 1, "+++ Discovered application [AppDT Id: " + id + ", Revision: 3]"));
-            }
-            StringBuilder ime = new StringBuilder();
-            string[] intune = { "Fabrikam Compliance Agent 2.2", "Woodgrove Camera Driver 7.0" };
-            string[] ids = { "5a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d", "6b2c3d4e-5f60-4b7c-9d8e-0f1a2b3c4d5e" };
-            for (int i = 0; i < intune.Length; i++)
-            {
-                DateTime t = d.AddHours(10).AddMinutes(26 + i * 8);
-                ime.Append(CmLine(t, "IntuneManagementExtension", 7120, 1, "[Win32App][V3Processor] Processing app " + ids[i] + " (" + intune[i] + "), intent Required"));
-                ime.Append(CmLine(t.AddSeconds(4), "IntuneManagementExtension", 7120, 1, "[Win32App][Installer] Running: \"C:\\Windows\\IMECache\\" + ids[i] + "_1\\setup.exe\" /quiet /norestart"));
-                ime.Append(CmLine(t.AddSeconds(25), "IntuneManagementExtension", 7120, 1, "[Win32App][Installer] Process exited with code 0. This code means success."));
-                ime.Append(CmLine(t.AddSeconds(26), "IntuneManagementExtension", 7120, 1, "[Win32App][Detection] Detection after install: the app is detected (file exists: C:\\Program Files\\" + intune[i].Split(' ')[0] + "\\setup.exe)"));
-                ime.Append(CmLine(t.AddSeconds(26.5), "IntuneManagementExtension", 7120, 1, "[Win32App][ReportingManager] Reporting app " + ids[i] + " as Installed"));
-            }
-            ime.Append(CmLine(d.AddHours(10).AddMinutes(42), "IntuneManagementExtension", 7120, 1, "[StatusService] Check-in finished, next check-in in 30 minutes"));
-            StringBuilder cbs = new StringBuilder();
-            string[] kbs = { "KB5098001", "KB5098114" };
-            for (int i = 0; i < kbs.Length; i++)
-            {
-                DateTime t = d.AddHours(9).AddMinutes(30 + i * 40);
-                cbs.Append(t.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture)).Append(", Info                  CBS    Exec: Processing package ").Append(kbs[i]).Append(" (2026-11 Update for Windows 11 24H2).\r\n");
-                cbs.Append(t.AddSeconds(95).ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture)).Append(", Info                  CBS    Exec: The package ").Append(kbs[i]).Append(" is installed. Reboot required: no\r\n");
-            }
-            List<string> paths = new List<string>();
-            string[] files = { "AppEnforce.log", "AppDiscovery.log", "IntuneManagementExtension.log", "CBS.log" };
-            string[] texts = { enf.ToString(), disc.ToString(), ime.ToString(), cbs.ToString() };
-            for (int i = 0; i < files.Length; i++)
-            {
-                string path = Path.Combine(folder, files[i]);
-                File.WriteAllText(path, texts[i], new UTF8Encoding(false));
-                paths.Add(path);
-            }
             return paths.ToArray();
         }
 
@@ -402,15 +240,6 @@ namespace LogVice
                 return new System.Guid(b).ToString();
             }
 
-            // Nothing was logged for 36 minutes: the device was asleep. The stories sit before and after it.
-            void DropGap()
-            {
-                DateTime from = At(2700.5), to = At(4859.5);
-                Predicate<Entry> inside = delegate (Entry e) { return e.T >= from && e.T <= to; };
-                foreach (List<Entry> l in files.Values) l.RemoveAll(inside);
-                jsonEntries.RemoveAll(inside);
-            }
-
             public void Run()
             {
                 TaskSequence();
@@ -424,25 +253,18 @@ namespace LogVice
                 Scripts();
                 Servicing();
                 Agent();
-                DropGap();
             }
 
             // ---------- ConfigMgr client ----------
 
             void Enforce(App a, double s, int exitCode, bool detectFails, string tag)
             {
-                Enforce(a, s, exitCode, detectFails, tag, null);
-            }
-
-            void Enforce(App a, double s, int exitCode, bool detectFails, string tag, string msiLog)
-            {
                 const string f = "AppEnforce.log";
                 const string c = "AppEnforce";
                 int th = 4128;
                 bool exe = a == reporter;
-                string logArg = msiLog == null ? "" : " /l*v \"C:\\Windows\\Temp\\" + msiLog + "\"";
-                string cmd = exe ? "\"" + "setup.exe" + "\" /S /norestart" : "msiexec /i \"" + a.Name.Replace(" ", "").Replace(".", "") + ".msi\" /qn /norestart" + logArg;
-                string full = exe ? "\"C:\\Windows\\ccmcache\\" + a.Pkg.Substring(5) + "\\setup.exe\" /S /norestart" : "\"C:\\Windows\\system32\\msiexec.exe\" /i \"" + a.Name.Replace(" ", "").Replace(".", "") + ".msi\" /qn /norestart" + logArg;
+                string cmd = exe ? "\"" + "setup.exe" + "\" /S /norestart" : "msiexec /i \"" + a.Name.Replace(" ", "").Replace(".", "") + ".msi\" /qn /norestart";
+                string full = exe ? "\"C:\\Windows\\ccmcache\\" + a.Pkg.Substring(5) + "\\setup.exe\" /S /norestart" : "\"C:\\Windows\\system32\\msiexec.exe\" /i \"" + a.Name.Replace(" ", "").Replace(".", "") + ".msi\" /qn /norestart";
                 int secs = 18 + rnd.Next(30);
                 string desc = "App DT \"" + a.Name + "\" ApplicationDeliveryType - " + a.Id + ", Revision - " + (2 + rnd.Next(3)) + ", ContentPath - C:\\Windows\\ccmcache\\" + a.Pkg.Substring(5) + ", Execution Context - System";
                 double t = s;
@@ -539,27 +361,25 @@ namespace LogVice
 
             void Timesheet()
             {
-                Content(timesheet, 5290, false);
-                Enforce(timesheet, 5340, 1603, false, "in 5 minutes", "ContosoTimesheet42_A07E.log");
-                Cm("AppIntentEval.log", 5420, "AppIntentEval", 4128, 2, timesheet.Id + ".3 :- Retry scheduled, attempt 2 of 3 in 5 minutes");
-                Cm("AppEnforce.log", 5630, "AppEnforce", 4128, 1, "Retry timer elapsed for " + timesheet.Name);
-                Enforce(timesheet, 5640, 1603, false, "in 4 hours", "ContosoTimesheet42_C91D.log");
+                Content(timesheet, 1900, false);
+                Enforce(timesheet, 1952, 1603, false, "in 60 minutes");
+                Cm("AppIntentEval.log", 2030, "AppIntentEval", 4128, 2, timesheet.Id + ".3 :- Retry scheduled, attempt 2 of 3 in 60 minutes");
+                Cm("AppEnforce.log", 5600, "AppEnforce", 4128, 1, "Retry timer elapsed for " + timesheet.Name);
+                Enforce(timesheet, 5620, 1603, false, "in 4 hours");
             }
 
             void Reporter()
             {
                 Content(reporter, 2300, false);
                 Enforce(reporter, 2360, 0, false, null);
-                Content(expenses, 4950, false);
-                Enforce(expenses, 5000, 0, false, null);
-                Content(fonts, 4900, false);
-                Enforce(fonts, 4930, 0, false, null);
+                Content(expenses, 3300, false);
+                Enforce(expenses, 3360, 0, false, null);
             }
 
             void Printer()
             {
-                Content(printer, 2450, false);
-                Enforce(printer, 2500, 0, false, null);
+                Content(printer, 3020, false);
+                Enforce(printer, 3090, 0, true, null);
             }
 
             void EvalCycles()
@@ -605,11 +425,10 @@ namespace LogVice
             string StateAt(App a, double c)
             {
                 if (a == fabrikam) return c > 1620 ? "Installed" : "NotInstalled";
-                if (a == timesheet) return c > 5400 ? "Failed" : "NotInstalled";
+                if (a == timesheet) return c > 2000 ? "Failed" : "NotInstalled";
                 if (a == reporter) return c > 2420 ? "Installed" : "NotInstalled";
-                if (a == printer) return c > 2560 ? "Installed" : "NotInstalled";
-                if (a == expenses) return c > 5060 ? "Installed" : "NotInstalled";
-                if (a == fonts) return c > 5000 ? "Installed" : "NotInstalled";
+                if (a == printer) return c > 3150 ? "Failed" : "NotInstalled";
+                if (a == expenses) return c > 3420 ? "Installed" : "NotInstalled";
                 if (a == badge) return "NotInstalled";
                 return "Installed";
             }
@@ -712,14 +531,6 @@ namespace LogVice
 
             // ---------- Intune ----------
 
-            // The detection rule of Northwind Notes as the extension logs it: a JSON text inside a JSON text.
-            static string NotesRule()
-            {
-                string inner = "{\"Path\":" + JsonWriter.Quote("C:\\Program Files\\Northwind\\Notes") + ",\"FileOrFolderName\":\"notes.exe\",\"Check32BitOn64System\":false}";
-                string rules = "[{\"DetectionType\":2,\"DetectionText\":" + JsonWriter.Quote(inner) + "}]";
-                return JsonWriter.Quote(rules);
-            }
-
             void IntuneSync()
             {
                 const string f = "IntuneManagementExtension.log";
@@ -732,7 +543,7 @@ namespace LogVice
                     double t = syncs[n];
                     Cm(f, t, c, th, 1, "[StatusService] Check-in started for device " + Computer + " (session " + (n + 1) + ")");
                     Cm(f, t += 0.6, c, th, 1, "[Win32App] ---- Start of policy check ----");
-                    Cm(f, t += 0.8, c, th, 1, "[Win32App] Get policies = [{\"Id\":\"" + VpnId + "\",\"Name\":\"Woodgrove VPN Client 5.2\",\"Version\":2,\"Intent\":3},{\"Id\":\"" + NotesId + "\",\"Name\":\"Northwind Notes 2.1\",\"Version\":1,\"Intent\":3,\"DetectionRule\":" + NotesRule() + "},{\"Id\":\"" + Guid(3) + "\",\"Name\":\"Contoso Edge Settings\",\"Version\":4,\"Intent\":3}]");
+                    Cm(f, t += 0.8, c, th, 1, "[Win32App] Get policies = [{\"Id\":\"" + Guid(1) + "\",\"Name\":\"Woodgrove VPN Client 5.2\",\"Version\":2,\"Intent\":3},{\"Id\":\"" + Guid(2) + "\",\"Name\":\"Northwind Notes 2.1\",\"Version\":1,\"Intent\":3},{\"Id\":\"" + Guid(3) + "\",\"Name\":\"Contoso Edge Settings\",\"Version\":4,\"Intent\":3}]");
                     for (int k = 0; k < 50; k++)
                     {
                         string[] pool =
@@ -770,65 +581,45 @@ namespace LogVice
                 Cm(f, 5470, c, th, 2, "[StatusService] The local reporting store is " + (62 + rnd.Next(9)) + "% full. Old entries will be removed.");
             }
 
-            const string VpnId = "0b3a7c21-5d4e-4f60-8a71-92b3c4d5e6f7";
-            const string NotesId = "3c4d5e6f-7081-4a92-b3c4-d5e6f7081a2b";
-
-            // One Intune app that downloads, installs, is detected and is reported as installed.
-            void ImeApp(string name, string id, double t, string exe)
-            {
-                const string f = "AppWorkload.log";
-                const string c = "AppWorkload";
-                int th = 7120;
-                int mb = 20 + rnd.Next(80);
-                Cm(f, t, c, th, 1, "[Win32App][V3Processor] Processing app " + id + " (" + name + "), intent Required");
-                Cm(f, t += 0.4, c, th, 1, "[Win32App] Requirement rules for app " + id + " are met");
-                Cm(f, t += 0.3, c, th, 1, "[Win32App][DownloadManager] Download of app " + id + " started, " + mb + " MB, through Delivery Optimization");
-                for (int i = 1; i <= 4; i++)
-                    Cm(f, t += 3 + Jitter(1.5), c, th, 1, "[Win32App][DownloadManager] Downloaded " + (i * mb / 4) + " MB of " + mb + " MB (" + (i * 25) + "%)");
-                Cm(f, t += 1.5, c, th, 1, "[Win32App][DownloadManager] Download complete. Hash check of the content passed.");
-                Cm(f, t += 0.6, c, th, 1, "[Win32App][Decryptor] Decrypting and unpacking the app content to C:\\Windows\\IMECache\\" + id + "_1");
-                Cm(f, t += 3, c, th, 1, "[Win32App][Installer] Running: \"C:\\Windows\\IMECache\\" + id + "_1\\" + exe + "\" /quiet /norestart");
-                Cm(f, t += 12 + Jitter(10), c, th, 1, "[Win32App][Installer] Process exited with code 0. This code means success.");
-                Cm(f, t += 0.6, c, th, 1, "[Win32App][Detection] Detection after install: the app is detected (file exists: C:\\Program Files\\" + name.Split(' ')[0] + "\\" + exe + ")");
-                Cm(f, t += 0.4, c, th, 1, "[Win32App][ReportingManager] Reporting app " + id + " as Installed");
-            }
-
             void IntuneApps()
             {
                 const string f = "AppWorkload.log";
                 const string c = "AppWorkload";
-                const string ime = "IntuneManagementExtension.log";
-                const string imeC = "IntuneManagementExtension";
                 int th = 7120;
-                string[] names =
-                {
-                    "Contoso Base Tools 1.0", "Fabrikam Compliance Agent 2.2", "Northwind Mail Plugin 1.4", "Woodgrove Camera Driver 7.0",
-                    "Contoso Teams Add-in 3.1", "Fabrikam Screen Share 6.3", "Woodgrove Badge Service 1.9"
-                };
-                double[] times = { 205, 640, 1210, 1740, 5150, 5900, 6500 };
-                string[] exes = { "setup.exe", "install.exe", "setup.exe", "driver.exe", "addin.exe", "setup.exe", "service.exe" };
-                for (int i = 0; i < names.Length; i++) ImeApp(names[i], Guid(30 + i), times[i], exes[i]);
+                string vpnId = "d1e2f3a4-b5c6-4d7e-8f90-a1b2c3d4e5f6";
+                string notesId = "e2f3a4b5-c6d7-4e8f-9a01-b2c3d4e5f607";
+                // Woodgrove VPN Client: download with one retry, install, detected.
+                double t = 205;
+                Cm(f, t, c, th, 1, "[Win32App][V3Processor] Processing app " + vpnId + " (Woodgrove VPN Client 5.2), intent Required");
+                Cm(f, t += 0.4, c, th, 1, "[Win32App] Requirement rules for app " + vpnId + " are met");
+                Cm(f, t += 0.3, c, th, 1, "[Win32App][DownloadManager] Download of app " + vpnId + " started, 84 MB, through Delivery Optimization");
+                Cm(f, t += 6, c, th, 2, "[Win32App][DownloadManager] Delivery Optimization download timed out (0x80D02002). Attempt 1 of 3 failed. Retrying in 15 seconds.");
+                Cm(f, t += 15, c, th, 1, "[Win32App][DownloadManager] Download of app " + vpnId + " restarted");
+                for (int i = 1; i <= 8; i++)
+                    Cm(f, t += 3.5 + Jitter(1.5), c, th, 1, "[Win32App][DownloadManager] Downloaded " + (i * 10 + i) + " MB of 84 MB (" + (int)(i * 12.5) + "%)");
+                Cm(f, t += 2, c, th, 1, "[Win32App][DownloadManager] Download complete. Hash check of the content passed.");
+                Cm(f, t += 0.6, c, th, 1, "[Win32App][Decryptor] Decrypting and unpacking the app content to C:\\Windows\\IMECache\\" + vpnId + "_2");
+                Cm(f, t += 3, c, th, 1, "[Win32App][Installer] Running: \"C:\\Windows\\IMECache\\" + vpnId + "_2\\setup.exe\" /quiet /norestart");
+                Cm(f, t += 22, c, th, 1, "[Win32App][Installer] Process exited with code 0. This code means success.");
+                Cm(f, t += 0.6, c, th, 1, "[Win32App][Detection] Detection after install: the app is detected (file exists: C:\\Program Files\\Woodgrove\\VPN\\vpn.exe)");
+                Cm(f, t += 0.4, c, th, 1, "[Win32App][ReportingManager] Reporting app " + vpnId + " as Installed");
+                Cm("IntuneManagementExtension.log", t + 0.8, "IntuneManagementExtension", th, 1, "[StatusService] App " + vpnId + " reported as Installed.");
 
-                // Woodgrove VPN Client: the download fails three times, so the install never starts.
-                double t = 6950;
-                Cm(ime, t, imeC, th, 1, "[Win32App] Processing app (id=" + VpnId + ", name = Woodgrove VPN Client 5.2) with mode = DetectInstall");
-                Cm(ime, t += 0.6, imeC, th, 1, "[Win32App][DownloadActionHandler] Downloading app (id = " + VpnId + ", name Woodgrove VPN Client 5.2) via DO");
-                Cm(ime, t += 5, imeC, th, 3, "[Win32App][DOFileDownloader] DO download failed for app " + VpnId + " with error 0x80072EE7. Retrying (1 of 3)");
-                Cm(ime, t += 30, imeC, th, 3, "[Win32App][DOFileDownloader] DO download failed for app " + VpnId + " with error 0x80072EE7. Retrying (2 of 3)");
-                Cm(ime, t += 60, imeC, th, 3, "[Win32App][DOFileDownloader] DO download failed for app " + VpnId + " with error 0x80072EE7.");
-                Cm(ime, t += 0.4, imeC, th, 3, "[Win32App][ReportingManager] Reporting app " + VpnId + " as Failed, error 0x87D30065");
+                // Northwind Notes: installs but is not detected afterwards.
+                double n0 = 2105;
+                Cm(f, n0, c, th, 1, "[Win32App][V3Processor] Processing app " + notesId + " (Northwind Notes 2.1), intent Required");
+                Cm(f, n0 += 0.5, c, th, 1, "[Win32App] Requirement rules for app " + notesId + " are met");
+                Cm(f, n0 += 0.3, c, th, 1, "[Win32App][DownloadManager] Download of app " + notesId + " started, 41 MB, through Delivery Optimization");
+                for (int i = 1; i <= 5; i++)
+                    Cm(f, n0 += 3 + Jitter(1), c, th, 1, "[Win32App][DownloadManager] Downloaded " + (i * 8) + " MB of 41 MB");
+                Cm(f, n0 += 1.5, c, th, 1, "[Win32App][Installer] Running: msiexec /i \"NorthwindNotes21.msi\" /qn /norestart");
+                Cm(f, n0 += 17, c, th, 1, "[Win32App][Installer] Process exited with code 0. This code means success.");
+                Cm(f, n0 += 0.7, c, th, 3, "[Win32App][Detection] Detection after install failed. The app was not detected. Error 0x87D1041C (the application was not detected after installation completed successfully).");
+                Cm(f, n0 += 0.3, c, th, 3, "[Win32App][ReportingManager] Reporting app " + notesId + " as Failed, error 0x87D1041C");
+                Cm("IntuneManagementExtension.log", n0 + 0.5, "IntuneManagementExtension", th, 3, "[StatusService] App " + notesId + " reported as Failed (0x87D1041C). The next attempt is in 4 hours or at the next check-in with a changed policy.");
+                Cm("AgentExecutor.log", n0 + 1.2, "AgentExecutor", 6012, 2, "Detection script for app " + notesId + " returned no output and exit code 0. Treating the app as not detected.");
 
-                // Northwind Notes: the installer says success, but the detection rule does not find the app.
-                double n0 = 4950;
-                Cm(ime, n0, imeC, th, 1, "[Win32App] Processing app (id=" + NotesId + ", name = Northwind Notes 2.1) with mode = DetectInstall");
-                Cm(ime, n0 += 1.2, imeC, th, 1, "[Win32App][Installer] Running: msiexec /i \"NorthwindNotes21.msi\" /qn /norestart");
-                Cm(ime, n0 += 17, imeC, th, 1, "[Win32App] lpExitCode 0");
-                Cm(ime, n0 += 0.7, imeC, th, 3, "[Win32App][DetectionActionHandler] Detection for policy with id: " + NotesId + ", applicationDetectedByCurrentRule: False");
-                Cm("AppDiscovery.log", n0 + 0.1, "AppDiscovery", th, 1, "+++ MSI application not discovered [MSI Product Code: {7E3F4A5B-6C7D-4E8F-9A01-B2C3D4E5F607}, MSI Product version: ]");
-                Cm(ime, n0 += 0.3, imeC, th, 3, "[Win32App][ReportingManager] Reporting app " + NotesId + " as Failed, error 0x87D1041C");
-                Cm("AgentExecutor.log", n0 + 1.2, "AgentExecutor", 6012, 2, "Detection script for app " + NotesId + " returned no output and exit code 0. Treating the app as not detected.");
-
-                // Idle noise in AppWorkload.
+                // Idle noise in AppWorkload between the two stories.
                 string[] idle =
                 {
                     "[Win32App][V3Processor] Processing of the app list finished, nothing to do",
@@ -848,6 +639,13 @@ namespace LogVice
                     if (ti > 7150) break;
                     Cm(f, ti, c, th, 1, idle[(i * 5 + 1 + rnd.Next(2)) % idle.Length]);
                 }
+                // One longer retry story after the failure.
+                double r0 = 6000;
+                Cm(f, r0, c, th, 1, "[Win32App][GRSManager] App " + notesId + " retry is due. Attempt 2 of 3");
+                Cm(f, r0 + 1, c, th, 1, "[Win32App][Installer] Running: msiexec /i \"NorthwindNotes21.msi\" /qn /norestart");
+                Cm(f, r0 + 14, c, th, 1, "[Win32App][Installer] Process exited with code 0. This code means success.");
+                Cm(f, r0 + 14.6, c, th, 1, "[Win32App][Detection] Detection after install: the app is detected (registry key: HKLM\\SOFTWARE\\Northwind\\Notes)");
+                Cm(f, r0 + 15, c, th, 1, "[Win32App][ReportingManager] Reporting app " + notesId + " as Installed");
             }
 
             void Scripts()
@@ -873,7 +671,7 @@ namespace LogVice
                 Cm(f, t += 2, c, th, 1, "[HS] Detection script ran again: compliant. Free space on C: is 17 GB");
                 Cm("IntuneManagementExtension.log", t + 0.6, "IntuneManagementExtension", 7120, 1, "[HealthScripts] Result for policy " + s2 + " reported: remediated");
                 // A script that fails.
-                t = 5100;
+                t = 3710;
                 string s3 = DemoNames.Fixed(17, Guid(17));
                 Cm(f, t, c, th, 1, "Adding argument powershell with value C:\\Program Files (x86)\\Microsoft Intune Management Extension\\Policies\\Scripts\\" + s3 + ".ps1 to the named argument list.");
                 Cm(f, t += 0.4, c, th, 1, "Running script Set-BitLockerPolicy.ps1 as the system account, execution policy Bypass");
@@ -906,7 +704,7 @@ namespace LogVice
                 Cb(ref t, "Info", "CSI", "00000001@" + At(t).ToString("yyyy/MM/dd:HH:mm:ss.fff", CultureInfo.InvariantCulture) + " CSI Servicing Stack v10.0.26100.1 initialized");
                 Cb(ref t, "Info", "CBS", "Ending TrustedInstaller initialization.");
                 string session = "30881245_" + rnd.Next(100000000, 999999999);
-                t = 2100;
+                t = 2400;
                 Cb(ref t, "Info", "CBS", "Starting the TrustedInstaller main loop.");
                 Cb(ref t, "Info", "CBS", "Session: " + session + " initialized by client WindowsUpdateAgent.");
                 Cb(ref t, "Info", "CBS", "Appl: detect Parent, Package: Package_for_KB5099001~31bf3856ad364e35~amd64~~26100.2400.1.3, Parent: Microsoft-Windows-Foundation-Package~31bf3856ad364e35~amd64~~10.0.26100.1, Disposition = Detect, VersionComp: Newer, ApplicableState: Staged, CurrentState: Staged");
@@ -940,10 +738,7 @@ namespace LogVice
                     t += 1.2 + Jitter(1.0);
                     Cb(ref t, "Info", "CBS", i % 3 == 0 ? "Exec: Staging component " + (i + 1) + " of 140 for KB5099001" : i % 3 == 1 ? "Appl: Applying component amd64_microsoft-windows-kernel_31bf3856ad364e35_10.0.26100." + (2400 + i) + "_none" : "Verifying the signature of the manifest for component " + (i + 1));
                 }
-                t += 4;
-                Cb(ref t, "Error", "CBS", "Failed to commit the package KB5099001 [HRESULT = 0x800f0922 - CBS_E_INSTALLERS_FAILED]");
-                Cb(ref t, "Error", "CBS", "Failed to process single phase execution. [HRESULT = 0x800f0922 - CBS_E_INSTALLERS_FAILED]");
-                Cb(ref t, "Info", "CBS", "Rolling back to the state before the package. Session: " + session2);
+                Cb(ref t, "Info", "CBS", "Exec: The package KB5099001 is installed. Restart required to finish.");
                 Cb(ref t, "Info", "CBS", "Session: " + session2 + " finalized. Reboot required: yes");
             }
 

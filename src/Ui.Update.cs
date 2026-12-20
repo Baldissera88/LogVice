@@ -5,7 +5,6 @@ namespace LogVice
     using System.Diagnostics;
     using System.Drawing;
     using System.Globalization;
-    using System.Text;
     using System.Threading;
     using System.Threading.Tasks;
     using System.Windows.Forms;
@@ -26,7 +25,7 @@ namespace LogVice
         // The version in use: the real one, or the made-up older one of a screenshot.
         public static string Have
         {
-            get { return Program.Version; }
+            get { return Demo != null ? "2.2.0" : Program.Version; }
         }
 
         // The made-up answer of a picture: a failed check in the state that --update names, with the last good check the day before.
@@ -51,30 +50,18 @@ namespace LogVice
             return r;
         }
 
-        // The made-up newer version of a picture: the next patch version after the one that runs.
-        static string DemoLatest
-        {
-            get
-            {
-                string[] p = Program.Version.Split('.');
-                int patch;
-                if (p.Length == 3 && int.TryParse(p[2], out patch)) return p[0] + "." + p[1] + "." + (patch + 1).ToString(CultureInfo.InvariantCulture);
-                return Program.Version;
-            }
-        }
-
         public static UpdateInfo DemoInfo()
         {
             UpdateInfo r = new UpdateInfo();
-            r.Latest = DemoLatest;
+            r.Latest = "3.0.0";
             r.Newer = true;
-            r.Url = Updates.ReleasesUrl + "/tag/v" + DemoLatest;
-            r.MsiUrl = Updates.ReleasesUrl + "/download/v" + DemoLatest + "/LogVice.msi";
-            r.ExeUrl = Updates.ReleasesUrl + "/download/v" + DemoLatest + "/LogVice.exe";
-            r.SumsUrl = Updates.ReleasesUrl + "/download/v" + DemoLatest + "/SHA256SUMS.txt";
+            r.Url = Updates.ReleasesUrl + "/tag/v3.0.0";
+            r.MsiUrl = Updates.ReleasesUrl + "/download/v3.0.0/LogVice.msi";
+            r.ExeUrl = Updates.ReleasesUrl + "/download/v3.0.0/LogVice.exe";
+            r.SumsUrl = Updates.ReleasesUrl + "/download/v3.0.0/SHA256SUMS.txt";
             r.CheckedUtc = DateTime.UtcNow.AddMinutes(-3);
-            r.Notes = ReleaseNotes.Section(ReleaseNotes.Changelog, DemoLatest);
-            if (string.IsNullOrEmpty(r.Notes)) r.Notes = "### Fixed\n\n- A made-up fix, for the picture of this window.";
+            r.Notes = ReleaseNotes.Section(ReleaseNotes.Changelog, "3.0.0");
+            r.Notes = r.Notes ?? "No release notes were published with this version.";
             return r;
         }
 
@@ -546,10 +533,7 @@ namespace LogVice
                     if (sel == "waiting") text = InstallerWait.WaitText;
                     f.ShowStep(step, text);
                     if (page == "updating-failed")
-                    {
-                        string failLog = @"C:\Users\Admin\AppData\Local\LogVice\Updates\LogVice-update-" + demo.Latest + @"\install.log";
-                        f.ShowProblem(UpdateJob.ExitProblem(1603, failLog), failLog);
-                    }
+                        f.ShowProblem(UpdateJob.ExitProblem(1603, @"C:\Users\Admin\AppData\Local\LogVice\Updates\LogVice-update-3.0.0\install.log"), @"C:\Users\Admin\AppData\Local\LogVice\Updates\LogVice-update-3.0.0\install.log");
                 };
                 return f;
             }
