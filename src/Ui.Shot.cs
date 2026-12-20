@@ -19,10 +19,26 @@ namespace LogVice
         readonly Queue<Action> shotQueue = new Queue<Action>();
 
         // Writes the demo logs and opens the ConfigMgr and Intune ones, merged by time.
+        // The made-up logs of the page. The page story-detect keeps only the Intune logs, so that the app whose detection rule
+        // did not find it is among the first problems.
+        string[] ShotDemoPaths()
+        {
+            string[] all = Demo.Write();
+            string page = Program.Options.Shot != null ? Program.Options.Page : null;
+            if (page != "story-detect") return Demo.LookAround(all);
+            List<string> keep = new List<string>();
+            foreach (string p in Demo.CmPaths(all))
+            {
+                string n = Path.GetFileName(p);
+                if (n == "IntuneManagementExtension.log" || n == "AppDiscovery.log") keep.Add(p);
+            }
+            return keep.ToArray();
+        }
+
         void OpenDemo()
         {
             string[] paths;
-            try { paths = Demo.LookAround(Demo.Write()); }
+            try { paths = ShotDemoPaths(); }
             catch (Exception ex)
             {
                 landing = null;
@@ -54,7 +70,7 @@ namespace LogVice
         void ShotTick()
         {
             shotWaited += shotTimer.Interval;
-            bool busy = loading || filtering || loadTok != null || fdBusy > 0 || storyBusy;
+            bool busy = loading || filtering || loadTok != null || fdBusy > 0 || storyBusy || shotRelatedBusy;
             if (!shotReady)
             {
                 if (busy && shotWaited < 90000) return;
@@ -136,7 +152,7 @@ namespace LogVice
             else if (page == "bookmarks") ShotBookmarks();
             else if (page == "findings" || page == "findings-rows") ShotFindings(page == "findings-rows");
             else if (page == "story-collapsed") { stPanel.SetCollapsed(true); FitStory(); }
-            else if (page == "story") { stPanel.SetCollapsed(false); FitStory(); }
+            else if (page == "story" || page == "story-detect") { stPanel.SetCollapsed(false); FitStory(); }
             else if (page == "explain") ShowShotPage(ShotExplain(), true);
             else if (page != null && page.StartsWith("views")) ShotViews(page);
             else if (page == "watch") ShotWatch();

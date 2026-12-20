@@ -34,7 +34,9 @@ namespace LogVice
         public Problem Problem;
         // Only the first problems get the cause, the rule and what to check.
         public bool Detail;
-        // The lines under the text: kind 0 plain, 1 cause, 2 fallback, 3 a thing to check, 4 the heading "What to check".
+        // 0 for the first problem with details, 1 for the second.
+        public int Ordinal;
+        // The lines under the text: kind 0 plain, 1 cause, 2 fallback, 3 what to check.
         public readonly List<string[]> Sub = new List<string[]>();
         public bool LinkLine, LinkLog;
     }
@@ -152,7 +154,7 @@ namespace LogVice
                     r.Text = p.Sentence.Length > 0 ? p.Sentence : p.Title;
                     r.Problem = p;
                     r.Fact = p.Fact;
-                    if (p.Status != ProblemStatus.Note && detail < 2) { detail++; r.Detail = true; FillSub(r, p); }
+                    if (p.Status != ProblemStatus.Note && detail < 2) { r.Ordinal = detail; detail++; r.Detail = true; FillSub(r, p); }
                     rows.Add(r);
                 }
                 if (story.Good != null)
@@ -191,8 +193,9 @@ namespace LogVice
             if (p.Rule.Length > 0) r.Sub.Add(new string[] { "0", p.Rule });
             if (p.Checks.Count > 0)
             {
-                r.Sub.Add(new string[] { "4", "What to check" });
-                for (int i = 0; i < p.Checks.Count && i < 3; i++) r.Sub.Add(new string[] { "3", "\u2022 " + p.Checks[i] });
+                List<string> c = new List<string>();
+                for (int i = 0; i < p.Checks.Count && i < 3; i++) c.Add(p.Checks[i]);
+                r.Sub.Add(new string[] { "3", "What to check: " + string.Join("  \u2022  ", c.ToArray()) });
             }
             r.LinkLog = p.Log != null && p.Log.Path.Length > 0 && !p.Log.Open;
         }
@@ -245,8 +248,8 @@ namespace LogVice
                 foreach (string[] l in r.Sub)
                 {
                     int kind = int.Parse(l[0], CultureInfo.InvariantCulture);
-                    if (level < 2 && (kind == 3 || kind == 4)) continue;
-                    Font f = kind == 4 ? Fonts.SmallSemibold : Fonts.Small;
+                    if (level < 2 && kind == 3) continue;
+                    Font f = Fonts.Small;
                     int hh = Draw.WrapHeight(l[1], f, w);
                     int n = Math.Max(1, Math.Min(2, (hh + sm / 2) / Math.Max(1, sm)));
                     PanelItem it = new PanelItem();
@@ -259,10 +262,23 @@ namespace LogVice
                 }
                 if (r.LinkLine || r.LinkLog)
                 {
+                    // The links sit at the end of the cause line when they fit there, else on a line of their own.
                     int x = TextLeft;
-                    if (r.LinkLine) x = AddLink(items, "Go to the line", 1, x, y + Dpi.S(3), sm);
-                    if (r.LinkLog) x = AddLink(items, "Open the MSI log", 2, x, y + Dpi.S(3), sm);
-                    y += sm + Dpi.S(4);
+                    int ly = y + Dpi.S(3);
+                    bool own = true;
+                    PanelItem cause = null;
+                    foreach (PanelItem q in items) if (q.Kind == 1 || q.Kind == 2) { cause = q; break; }
+                    if (cause != null && cause.R.Height <= sm + 1)
+                    {
+                        x = cause.R.X + Draw.Measure(cause.Text, Fonts.Small).Width + Dpi.S(14);
+                        ly = cause.R.Y;
+                        int need = (r.LinkLine ? Draw.Measure("Go to the line", Fonts.Small).Width + Dpi.S(18) : 0) + (r.LinkLog ? Draw.Measure("Open the MSI log", Fonts.Small).Width + Dpi.S(4) : 0);
+                        if (x + need <= TextLeft + w) own = false;
+                    }
+                    if (own) { x = TextLeft; ly = y + Dpi.S(3); }
+                    if (r.LinkLine) x = AddLink(items, "Go to the line", 1, x, ly, sm);
+                    if (r.LinkLog) x = AddLink(items, "Open the MSI log", 2, x, ly, sm);
+                    if (own) y += sm + Dpi.S(4);
                 }
             }
             return y + Dpi.S(5) - top;
@@ -296,26 +312,33 @@ namespace LogVice
                 int y = HeaderHeight + Dpi.S(2);
                 int room = Math.Max(Collapsed, maxHeight) - Gap - Dpi.S(8);
                 int moreRow = Fonts.Ui.Height + Dpi.S(10);
-                for (int k = 0; k < rows.Count; k++)
+                // The first problems get the cause and what to check when there is room for them and for a few more rows;
+                // when there is not, less is drawn under them, down to the sentences alone.
+                int[][] passes = { new int[] { 2, 2 }, new int[] { 2, 1 }, new int[] { 1, 1 }, new int[] { 1, 0 }, new int[] { 0, 0 } };
+                int two = Math.Min(rows.Count, 2);
+                for (int pass = 0; pass < passes.Length; pass++)
                 {
-                    PanelRow r = rows[k];
-                    int left = rows.Count - k - 1 + story.More;
-                    bool placed = false;
-                    for (int level = r.Detail ? 2 : 0; level >= 0; level--)
+                    rowTop.Clear();
+                    rowH.Clear();
+                    rowItems.Clear();
+                    visibleFacts = 0;
+                    int yy = y;
+                    for (int k = 0; k < rows.Count; k++)
                     {
+                        PanelRow r = rows[k];
+                        int left = rows.Count - k - 1 + story.More;
+                        int level = r.Detail ? passes[pass][r.Ordinal] : 0;
                         List<PanelItem> items = new List<PanelItem>();
-                        int h = RowHeight(r, level, y, items);
-                        int need = y + h + (left > 0 ? moreRow : 0);
-                        if (need > room && !(k == 0 && level == 0)) continue;
-                        rowTop.Add(y);
+                        int h = RowHeight(r, level, yy, items);
+                        int need = yy + h + (left > 0 ? moreRow : 0);
+                        if (need > room && k > 0) break;
+                        rowTop.Add(yy);
                         rowH.Add(h);
                         rowItems.Add(items);
-                        y += h;
+                        yy += h;
                         visibleFacts++;
-                        placed = true;
-                        break;
                     }
-                    if (!placed) break;
+                    if (visibleFacts >= (pass < 3 ? two : 1) || pass == passes.Length - 1) { y = yy; break; }
                 }
                 hiddenFacts = rows.Count - visibleFacts + story.More;
                 if (hiddenFacts > 0) { moreTop = y; moreH = moreRow; y += moreRow; }
@@ -400,8 +423,8 @@ namespace LogVice
                         if (ReferenceEquals(it, hotLink)) using (Pen p = new Pen(theme.Accent)) g.DrawLine(p, it.R.X, it.R.Bottom - 1, it.R.X + it.R.Width - Dpi.S(4), it.R.Bottom - 1);
                         continue;
                     }
-                    Font font = it.Kind == 4 ? Fonts.SmallSemibold : Fonts.Small;
-                    Color c = it.Kind == 1 ? theme.Text : it.Kind == 2 || it.Kind == 4 ? theme.Text3 : theme.Text2;
+                    Font font = Fonts.Small;
+                    Color c = it.Kind == 1 ? theme.Text : it.Kind == 2 ? theme.Text3 : theme.Text2;
                     Draw.Text(g, it.Text, font, it.R, c, Draw.Wrap | TextFormatFlags.EndEllipsis);
                     if (it.Kind == 1 && ReferenceEquals(it, hotLink)) using (Pen p = new Pen(theme.Accent)) g.DrawLine(p, it.R.X, it.R.Bottom - 1, it.R.Right - 1, it.R.Bottom - 1);
                 }
@@ -671,6 +694,7 @@ namespace LogVice
         StoryPanel stPanel;
         Story story = Story.None;
         int storyGen, relatedGen;
+        bool shotRelatedBusy;
         bool storyBusy, storyWaitFindings, storyShownCounted;
         readonly Timer storyTimer = new Timer();
 
@@ -861,6 +885,7 @@ namespace LogVice
             bool allowed = RelatedAllowed;
             if (!allowed) return;
             int rg = ++relatedGen;
+            shotRelatedBusy = true;
             Store store = st;
             Task.Factory.StartNew(delegate
             {
@@ -875,6 +900,7 @@ namespace LogVice
                 catch (Exception) { }
                 SafeInvoke(delegate
                 {
+                    if (rg == relatedGen) shotRelatedBusy = false;
                     if (rg != relatedGen || gen != storyGen || r == null || ReferenceEquals(r, s)) return;
                     foreach (Problem p in r.Problems)
                     {
