@@ -1079,6 +1079,7 @@ namespace LogVice
                     story.Headline = "No problems found in " + logs + (range.Length > 0 ? " (" + range + ")" : "") + ".";
                 else if (story.Verdict != StoryVerdict.Unknown)
                     story.Headline = Headline(facts, tsHeadline, appsTotal, appsBad, appsHeadline, story.Verdict, logs, range);
+                ProblemBuilder.FromStory(story);
                 return story;
             }
 

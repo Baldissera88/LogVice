@@ -65,6 +65,9 @@ namespace LogVice
         public long From = Store.NoTime, To = Store.NoTime;
         public bool MultiDay;
         public readonly List<StoryItem> Items = new List<StoryItem>();
+        // The facts as problems, ordered Problem, Warning, Note; and one row for what went well, or null.
+        public readonly List<Problem> Problems = new List<Problem>();
+        public Problem Good;
         public int Version;
         // How many rows were read, and how long it took.
         public int Scanned;
@@ -92,6 +95,21 @@ namespace LogVice
                 if (best == null || it.ToRank - it.FromRank < best.ToRank - best.FromRank) best = it;
             }
             return best;
+        }
+
+        // The first problem, or null.
+        public Problem Top
+        {
+            get { return Problems.Count > 0 ? Problems[0] : null; }
+        }
+
+        // The problem with this id, or null. The good row is found by "good".
+        public Problem Find(string id)
+        {
+            if (id == null) return null;
+            foreach (Problem p in Problems) if (p.Id == id) return p;
+            if (Good != null && Good.Id == id) return Good;
+            return null;
         }
 
         public string Time(long t)
