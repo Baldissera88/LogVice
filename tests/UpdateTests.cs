@@ -14,7 +14,7 @@ namespace LogVice.Tests
             public readonly List<string> Log = new List<string>();
             public readonly Queue<UpdateChoice> Choices = new Queue<UpdateChoice>();
             public string LastMessage, LastLog;
-            public void Step(UpdateStep step, string text) { Log.Add(step.ToString()); }
+            public void Step(UpdateStep step, string text) { Log.Add(step.ToString()); Texts.Add(text); }
             public UpdateChoice Failed(string message, string logPath)
             {
                 Log.Add("Failed");
@@ -23,6 +23,10 @@ namespace LogVice.Tests
                 return Choices.Count > 0 ? Choices.Dequeue() : UpdateChoice.Close;
             }
             public void Finish() { Log.Add("Finish"); }
+            public readonly List<string> Texts = new List<string>();
+            public bool Stop;
+            public void AllowStop(bool on) { Log.Add(on ? "stop-on" : "stop-off"); }
+            public bool StopRequested { get { return Stop; } }
             public string Steps() { return string.Join(",", Log.ToArray()); }
         }
 

@@ -75,6 +75,7 @@ namespace LogVice.Tests
             UpdateGateTests();
             UpdateTests();
             UpdateErrorTests();
+            UpdateWaitTests();
             VersionCardTests();
             Review30Tests();
             FollowOfficeTests();

@@ -243,6 +243,85 @@ namespace LogVice
         // Shows what went wrong and waits for the choice. Called on the worker thread.
         UpdateChoice Failed(string message, string logPath);
         void Finish();
+        // While LogVice waits for another installation, Close in the window stops the update instead of being ignored.
+        void AllowStop(bool on);
+        bool StopRequested { get; }
+    }
+
+    // Windows Installer runs one installation at a time. While one runs it holds the mutex Global\_MSIExecute, and msiexec
+    // started meanwhile ends with 1618. The update waits for that mutex first, and tries again when 1618 still comes.
+    public enum WaitResult
+    {
+        Free, TimedOut, Stopped
+    }
+
+    public static class InstallerWait
+    {
+        public const string MutexName = "Global\\_MSIExecute";
+        public const int PollMs = 2000;
+        public const int Retries = 3;
+        public static readonly TimeSpan Limit = TimeSpan.FromMinutes(10);
+        public static readonly TimeSpan RetryGap = TimeSpan.FromSeconds(30);
+
+        public const string WaitText = "Waiting for another installation to finish\u2026";
+        public const string BusyFailure = "Another installation kept Windows Installer busy for 10 minutes. LogVice will try again the next time it updates. Retry now, or try later.";
+        public const string StoppedText = "The update was not installed, because it was stopped while waiting for another installation.";
+
+        // True while Windows Installer holds its mutex. A mutex that cannot be read is taken as busy; where there is none
+        // (or no such mutex name, as on Mono) it is free.
+        public static bool MutexBusy()
+        {
+            Mutex m = null;
+            try
+            {
+                if (!Mutex.TryOpenExisting(MutexName, System.Security.AccessControl.MutexRights.Synchronize, out m)) return false;
+                try
+                {
+                    if (m.WaitOne(0))
+                    {
+                        m.ReleaseMutex();
+                        return false;
+                    }
+                    return true;
+                }
+                catch (AbandonedMutexException) { try { m.ReleaseMutex(); } catch (Exception) { } return false; }
+            }
+            catch (UnauthorizedAccessException) { return true; }
+            catch (WaitHandleCannotBeOpenedException) { return false; }
+            catch (Exception) { return false; }
+            finally { if (m != null) m.Close(); }
+        }
+
+        // Polls busy every PollMs until it is free, the limit has passed or stop says so. onBusy runs once, at the first busy.
+        public static WaitResult Wait(Func<bool> busy, Func<DateTime> now, Action<int> sleep, Func<bool> stop, TimeSpan limit, Action onBusy)
+        {
+            DateTime end = now() + limit;
+            bool told = false;
+            while (true)
+            {
+                if (stop()) return WaitResult.Stopped;
+                if (!busy()) return WaitResult.Free;
+                if (!told)
+                {
+                    told = true;
+                    if (onBusy != null) onBusy();
+                }
+                if (now() >= end) return WaitResult.TimedOut;
+                sleep(PollMs);
+            }
+        }
+
+        // Sleeps for the time, in short steps. False when stop says so before it is over.
+        public static bool Pause(TimeSpan time, Func<DateTime> now, Action<int> sleep, Func<bool> stop)
+        {
+            DateTime end = now() + time;
+            while (now() < end)
+            {
+                if (stop()) return false;
+                sleep(PollMs);
+            }
+            return !stop();
+        }
     }
 
     public static class Updates
@@ -1114,6 +1193,14 @@ namespace LogVice
         public Func<string> Close, Install;
         public Func<string> StartAgain;
         public Action OpenReleasePage;
+        // The wait for Windows Installer and the run of msiexec, replaced in the tests. Hold keeps the checked MSI open.
+        public Func<bool> Busy = InstallerWait.MutexBusy;
+        public Func<DateTime> Now = delegate { return DateTime.UtcNow; };
+        public Action<int> Sleep = delegate (int ms) { Thread.Sleep(ms); };
+        public TimeSpan WaitLimit = InstallerWait.Limit, RetryGap = InstallerWait.RetryGap;
+        public Func<IDisposable> Hold;
+        public Func<int> RunMsi;
+        IUpdateProgress ui;
         // Forgets the version the install was started for, so that the next start does not say it was installed.
         public Action ForgetExpected;
 
@@ -1133,6 +1220,8 @@ namespace LogVice
             Array.Copy(args, 5, Reopen, 0, Reopen.Length);
             Version = Updates.FolderVersion(File);
             Close = CloseLogVice;
+            Hold = delegate { return Updates.OpenChecked(File, Hash); };
+            RunMsi = StartMsiexec;
             Install = delegate { return Msi ? InstallMsi() : ReplaceExe(); };
             StartAgain = StartLogVice;
             OpenReleasePage = delegate { try { System.Diagnostics.Process.Start(Updates.ReleasesUrl); } catch (Exception) { } };
@@ -1145,8 +1234,9 @@ namespace LogVice
             get { return Msi ? Path.Combine(Path.GetDirectoryName(File) ?? "", "install.log") : null; }
         }
 
-        public void Run(IUpdateProgress ui)
+        public void Run(IUpdateProgress progress)
         {
+            ui = progress;
             ui.Step(UpdateStep.Closing, UpdateSteps.Text(UpdateStep.Closing, Version, Msi));
             try { Close(); } catch (Exception) { }
             string problem;
@@ -1156,6 +1246,7 @@ namespace LogVice
                 try { problem = Install(); }
                 catch (Exception ex) { problem = "The update stopped: " + ex.Message; }
                 if (problem == null) break;
+                if (ui.StopRequested) break;
                 UpdateChoice c = ui.Failed(problem, LogPath != null && System.IO.File.Exists(LogPath) ? LogPath : null);
                 if (c == UpdateChoice.Retry) continue;
                 if (c == UpdateChoice.ReleasePage) OpenReleasePage();
@@ -1242,30 +1333,87 @@ namespace LogVice
             return "Windows Installer stopped with code " + code + "." + where;
         }
 
-        // /qn: Windows Installer shows no window of its own, so the only window is the update window. /l*v: its log, which is
-        // named in the message when something goes wrong. Windows asks for administrator rights once.
+        bool Stop()
+        {
+            return ui != null && ui.StopRequested;
+        }
+
+        void Show(string text)
+        {
+            if (ui != null) ui.Step(UpdateStep.Installing, text);
+        }
+
+        // Shows the wait while it lasts, and the install again afterwards.
+        WaitResult WaitForInstaller(ref bool shown)
+        {
+            bool told = false;
+            WaitResult w = InstallerWait.Wait(Busy, Now, Sleep, Stop, WaitLimit, delegate
+            {
+                told = true;
+                if (ui != null) ui.AllowStop(true);
+                Show(InstallerWait.WaitText);
+            });
+            shown = told;
+            return w;
+        }
+
+        void EndWait()
+        {
+            if (ui != null) ui.AllowStop(false);
+            Show(UpdateSteps.Text(UpdateStep.Installing, Version, true));
+        }
+
+        // Waits while another installation runs, then runs msiexec. On 1618 it waits again and tries again, up to Retries times,
+        // RetryGap apart. The MSI stays open and checked through all of it, so the one that was checked is the one installed.
         string InstallMsi()
         {
             string log = LogPath;
             try
             {
-                System.Diagnostics.ProcessStartInfo psi = new System.Diagnostics.ProcessStartInfo(
-                    Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "msiexec.exe"),
-                    "/i " + Updates.Quote(File) + " /qn /norestart /l*v " + Updates.Quote(log));
-                psi.UseShellExecute = true;
-                psi.Verb = "runas";
-                psi.WindowStyle = System.Diagnostics.ProcessWindowStyle.Hidden;
-                // Held open for reading only until msiexec has finished, so the checked MSI is the one installed.
-                using (FileStream held = Updates.OpenChecked(File, Hash))
-                using (System.Diagnostics.Process p = System.Diagnostics.Process.Start(psi))
+                using (IDisposable held = Hold())
                 {
-                    p.WaitForExit();
-                    return ExitProblem(p.ExitCode, System.IO.File.Exists(log) ? log : null);
+                    for (int attempt = 0; ; attempt++)
+                    {
+                        bool shown = false;
+                        WaitResult w = WaitForInstaller(ref shown);
+                        if (w == WaitResult.Stopped) return Ended(InstallerWait.StoppedText);
+                        if (w == WaitResult.TimedOut) return Ended(InstallerWait.BusyFailure);
+                        if (shown) EndWait();
+                        int code = RunMsi();
+                        if (code != 1618) return ExitProblem(code, System.IO.File.Exists(log) ? log : null);
+                        if (attempt >= InstallerWait.Retries) return InstallerWait.BusyFailure;
+                        if (ui != null) ui.AllowStop(true);
+                        Show(InstallerWait.WaitText);
+                        if (!InstallerWait.Pause(RetryGap, Now, Sleep, Stop)) return Ended(InstallerWait.StoppedText);
+                    }
                 }
             }
             catch (System.ComponentModel.Win32Exception ex)
             {
                 return ex.NativeErrorCode == 1223 ? "The update was not installed, because administrator rights were not given." : "The installer could not start: " + ex.Message;
+            }
+        }
+
+        string Ended(string text)
+        {
+            if (ui != null) ui.AllowStop(false);
+            return text;
+        }
+
+        // /qn: Windows Installer shows no window of its own, so the only window is the update window. /l*v: its log, which is
+        // named in the message when something goes wrong. Windows asks for administrator rights once.
+        int StartMsiexec()
+        {
+            System.Diagnostics.ProcessStartInfo psi = new System.Diagnostics.ProcessStartInfo(
+                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "msiexec.exe"),
+                "/i " + Updates.Quote(File) + " /qn /norestart /l*v " + Updates.Quote(LogPath));
+            psi.UseShellExecute = true;
+            psi.Verb = "runas";
+            psi.WindowStyle = System.Diagnostics.ProcessWindowStyle.Hidden;
+            using (System.Diagnostics.Process p = System.Diagnostics.Process.Start(psi))
+            {
+                p.WaitForExit();
+                return p.ExitCode;
             }
         }
 

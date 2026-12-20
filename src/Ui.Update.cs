@@ -530,6 +530,7 @@ namespace LogVice
                 {
                     string text = UpdateSteps.Text(step, demo.Latest, true);
                     if (step == UpdateStep.Downloading) text = text.TrimEnd('\u2026') + "\u2026 42 %";
+                    if (sel == "waiting") text = InstallerWait.WaitText;
                     f.ShowStep(step, text);
                     if (page == "updating-failed")
                         f.ShowProblem(UpdateJob.ExitProblem(1603, @"C:\Users\Admin\AppData\Local\LogVice\Updates\LogVice-update-3.0.0\install.log"), @"C:\Users\Admin\AppData\Local\LogVice\Updates\LogVice-update-3.0.0\install.log");

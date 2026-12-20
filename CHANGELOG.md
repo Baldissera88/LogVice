@@ -6,7 +6,8 @@ All versions of LogVice, newest first. LogVice was called Trace Lens up to versi
 
 | Version | Highlights | Upgrade |
 |---|---|---|
-| **3.3.0** (latest) | What happened: a short story of the open logs above the log list, and Explain this line | Run the MSI, or select Install in the status bar or on the bar when LogVice says a new version is out. It replaces Trace Lens and any earlier version |
+| **3.3.1** (latest) | The update waits for another installation to finish, and tries again, instead of stopping with "Another installation is running" | Run the MSI, or select Install in the status bar or on the bar when LogVice says a new version is out. It replaces Trace Lens and any earlier version |
+| 3.3.0 | What happened: a short story of the open logs above the log list, and Explain this line | |
 | 3.2.0 | The version card is now a small chip after the page title, and a slim bar that shows only when a new version is ready | |
 | 3.1.1 | The update check says why it failed, uses far fewer calls to GitHub, and works around a rate limit | |
 | 3.1.0 | A version card at the top of the start page with the installed version and the update state, and an update check every time LogVice opens | |
@@ -33,6 +34,28 @@ All versions of LogVice, newest first. LogVice was called Trace Lens up to versi
 | 1.1.0 | Windows 11 style with light and dark themes | |
 
 ![LogVice in the Vice theme](docs/images/main-vice.png)
+
+## LogVice 3.3.1
+
+20 December 2026.
+
+| | |
+|---|---|
+| Product code | `{21260890-8AF3-4B90-9E11-E0B87E6DADCE}` |
+| Upgrade code | `{2A8DF866-E6D4-4A44-ABAC-C64CA0D367B3}` (unchanged) |
+| Files | `LogVice.msi`, `LogVice.exe`, `SHA256SUMS.txt` |
+
+LogVice 3.3.1 fixes an update that ended with "Another installation is running". Windows Installer runs one installation at a time, so an update that started while Windows Update, Intune, Configuration Manager, Office or another Vice tool was installing something got error 1618 and stopped. LogVice now waits for its turn.
+
+The update that installs 3.3.1 is still run by 3.3.0, so this shows from the update after 3.3.1. If a 3.3.0 update stops with 1618, select Retry when the other installation has finished.
+
+### Changed
+
+- Before it installs, the update window waits while another installation is running, and says "Waiting for another installation to finish…". The bar keeps moving, it checks every 2 seconds, and it waits up to 10 minutes. Close stops the update and starts LogVice again.
+- If Windows Installer still answers 1618, the update waits again and tries again, up to 3 more times, at least 30 seconds apart.
+- When it does not work after that, the window says "Another installation kept Windows Installer busy for 10 minutes. LogVice will try again the next time it updates. Retry now, or try later." Retry, Release page, Close and Show the log are there as before.
+- The installer file stays open and checked during the wait and every try, so the file that was checked is the file that is installed.
+- Help: a row in Troubleshooting for "Another installation is running".
 
 ## LogVice 3.3.0
 
@@ -654,13 +677,14 @@ LogVice needs Windows 10, Windows 11 or Windows Server 2016 or later. It runs on
 
 | Package | How to upgrade from an earlier version |
 | --- | --- |
-| LogVice.msi | Run the 3.3.0 MSI. It replaces Trace Lens or an earlier LogVice in place, with no uninstall needed |
+| LogVice.msi | Run the 3.3.1 MSI. It replaces Trace Lens or an earlier LogVice in place, with no uninstall needed |
 | LogVice.exe (portable) | Delete TraceLens.exe and use LogVice.exe. Your settings are copied on first start |
 
 | MSI setting | Value |
 | --- | --- |
 | Install command | `msiexec /i LogVice.msi /qn` |
-| Uninstall command | `msiexec /x {DC3FC846-A8D0-4A07-BEBD-07CF500A54A4} /qn` |
+| Uninstall command | `msiexec /x {21260890-8AF3-4B90-9E11-E0B87E6DADCE} /qn` |
+| Product code (3.3.1) | `{21260890-8AF3-4B90-9E11-E0B87E6DADCE}` |
 | Product code (3.3.0) | `{DC3FC846-A8D0-4A07-BEBD-07CF500A54A4}` |
 | Product code (3.2.0) | `{BAA57409-6014-4D59-97E9-1DFCBD0174BE}` |
 | Product code (3.1.1) | `{2AA1FE04-A016-4E5D-B6D1-ACC614C4E80F}` |
@@ -693,7 +717,7 @@ LogVice needs Windows 10, Windows 11 or Windows Server 2016 or later. It runs on
 | Install context | System, per machine |
 | Restart | Not needed |
 
-In Intune or ConfigMgr, add 3.3.0 as a new app that supersedes the earlier version and detects the new product code. Devices then upgrade without an uninstall step.
+In Intune or ConfigMgr, add 3.3.1 as a new app that supersedes the earlier version and detects the new product code. Devices then upgrade without an uninstall step.
 
 ## Known limitations
 

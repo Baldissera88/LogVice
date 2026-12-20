@@ -44,6 +44,18 @@ namespace LogVice
         // Cancelled and Lock are read and set together under this lock, so a close and the start of the install never cross.
         readonly object gate = new object();
         bool cancelled, locked;
+        volatile bool allowStop, stopRequested;
+
+        // While the update waits for another installation, Close stops the update.
+        public void AllowStop(bool on)
+        {
+            allowStop = on;
+        }
+
+        public bool StopRequested
+        {
+            get { return stopRequested; }
+        }
 
         // True when the window was closed while it could still stop the update.
         public bool Cancelled
@@ -165,6 +177,14 @@ namespace LogVice
                     // The helper still has to start LogVice again before its window goes.
                     Answer(UpdateChoice.Close, false);
                     if (!canCancel) e.Cancel = true;
+                    return;
+                }
+                if (allowStop && !canCancel)
+                {
+                    // The helper still has to start LogVice again, so the window stays until Finish.
+                    stopRequested = true;
+                    e.Cancel = true;
+                    status.Text = "Stopping the update\u2026";
                     return;
                 }
                 lock (gate)

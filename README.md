@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <img alt="Version 3.3.0" src="https://img.shields.io/badge/version-3.3.0-005fb8">
+  <img alt="Version 3.3.1" src="https://img.shields.io/badge/version-3.3.1-005fb8">
   <a href="../../actions/workflows/build.yml"><img alt="Build" src="../../actions/workflows/build.yml/badge.svg"></a>
   <img alt="Windows 10, 11 and Server 2016 or later" src="https://img.shields.io/badge/Windows-10%20%7C%2011%20%7C%20Server%202016%2B-0078d4">
   <img alt=".NET Framework 4.8 included in Windows" src="https://img.shields.io/badge/.NET%20Framework-4.8%20(in%20Windows)-512bd4">
@@ -142,8 +142,8 @@ LogVice is compiled against the .NET Framework 4.5 API so the same exe runs on e
 | Setting | Value |
 |---|---|
 | Install command | `msiexec /i LogVice.msi /qn` |
-| Uninstall command | `msiexec /x {DC3FC846-A8D0-4A07-BEBD-07CF500A54A4} /qn` |
-| Detection | MSI product code `{DC3FC846-A8D0-4A07-BEBD-07CF500A54A4}` (version 3.3.0) |
+| Uninstall command | `msiexec /x {21260890-8AF3-4B90-9E11-E0B87E6DADCE} /qn` |
+| Detection | MSI product code `{21260890-8AF3-4B90-9E11-E0B87E6DADCE}` (version 3.3.1) |
 | Upgrade code | `{2A8DF866-E6D4-4A44-ABAC-C64CA0D367B3}` (the same for every version) |
 
 Each new version has a new product code, listed in the [changelog](CHANGELOG.md) and in the release notes. More in [Deploy with Intune or ConfigMgr](docs/GUIDE.md#deploy-with-intune-or-configmgr).
