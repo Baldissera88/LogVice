@@ -143,7 +143,7 @@ namespace LogVice
                 {
                     if (rule.IndexOf(q, StringComparison.OrdinalIgnoreCase) < 0) continue;
                     CommandEntry h = Line(CommandGroups.Filter, "Only highlight \u201C" + Shorten(rule) + "\u201D", "Show the rows this highlight rule coloured", SearchKind.Highlight, rule, top++, Glyph.Highlight);
-                    h.Number = ctx.RuleNames.IndexOf(rule);
+                    h.Number = ctx.RuleNames.IndexOf(rule) + 1;
                     all.Add(h);
                     if (++n >= 2) break;
                 }

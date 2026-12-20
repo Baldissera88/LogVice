@@ -372,6 +372,8 @@ namespace LogVice
                         handled = true;
                         break;
                     }
+                case Keys.Tab: searchDrop.MoveBy(1); handled = true; break;
+                case Keys.Tab | Keys.Shift: searchDrop.MoveBy(-1); handled = true; break;
                 case Keys.Escape: CloseSearch(); handled = true; break;
             }
         }

@@ -13,6 +13,8 @@ namespace LogVice
     {
         // ---------- B: the signatures of 13.2 ----------
 
+        public const int TabProblem = 0, TabErrors = 1, TabAll = 2;
+
         bool LogsOpen
         {
             get { return st.Sources.Count > 0 && !loading; }
@@ -69,10 +71,10 @@ namespace LogVice
             RebuildView(false);
         }
 
-        // rule: the index among the highlight rules that are on, or -1 for any highlighted row.
+        // -1 ends it, 0 any highlighted row, k the k-th highlight rule that is on (1-based).
         void ApplyHighlightFilter(int rule)
         {
-            hlFilter = rule < 0 ? 0 : rule + 1;
+            hlFilter = rule < 0 ? -1 : rule;
             UpdateHlButton();
             RebuildView(false);
         }

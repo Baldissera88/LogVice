@@ -9,9 +9,6 @@ namespace LogVice
     // old header, the Open, Save, Views and Help menus and the 3.x palette did is here, so nothing is only a button.
     public sealed partial class MainForm
     {
-        // The tabs above the lines: This problem, Errors, All. Alt+1, Alt+2 and Alt+3 select them.
-        const int TabProblem = 0, TabErrors = 1, TabAll = 2;
-
         // A policy fixes whether the problems and the diagnosis show, so the command is not offered.
         static bool DiagnosisFixed
         {
@@ -169,7 +166,7 @@ namespace LogVice
             c = Cmd(CommandGroups.Filter, "Show only bookmarked rows", "Only the rows you bookmarked", "marked bookmark filter", "", Glyph.Pin, delegate { ApplyBookmarkFilter(true); });
             c.Enabled = has && !compare && bm.Count > 0;
             l.Add(c);
-            c = Cmd(CommandGroups.Filter, "Only highlighted rows", "Only the rows a highlight rule coloured", "highlight rule colour filter", "", Glyph.Highlight, delegate { ApplyHighlightFilter(-1); });
+            c = Cmd(CommandGroups.Filter, "Only highlighted rows", "Only the rows a highlight rule coloured", "highlight rule colour filter", "", Glyph.Highlight, delegate { ApplyHighlightFilter(0); });
             c.Enabled = has && !compare && markAny > 0;
             l.Add(c);
 

@@ -51,7 +51,7 @@ namespace LogVice
         public SearchKind Kind = SearchKind.Command;
         // The text, component name, code or level the line works on.
         public string Arg = "";
-        // The number of a thread, a highlight rule or a set of levels.
+        // The number of a thread, a set of levels, or the k-th highlight rule that is on (1-based).
         public int Number;
         // More than 0: shown whatever the query, before the others, the smaller first.
         public int Top;

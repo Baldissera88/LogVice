@@ -106,7 +106,7 @@ namespace LogVice.Tests
             Check(Has(r, SearchKind.Component, "AppEnforce"), "search: a component typed without a prefix is offered");
             r = SearchModel.Rank("downl", false, SCtx(true), 12);
             CommandEntry hl = r.Find(delegate (CommandEntry e) { return e.Kind == SearchKind.Highlight; });
-            Check(hl != null && hl.Number == 0 && hl.Title.Contains("Downloads"), "search: a highlight rule is offered by its name");
+            Check(hl != null && hl.Number == 1 && hl.Title.Contains("Downloads"), "search: a highlight rule is offered by its name");
             Check(SearchModel.MatchComponents(SCtx(true).Components, "a", 5).Count == 0, "search: one letter is not a component");
         }
 
