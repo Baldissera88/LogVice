@@ -80,8 +80,8 @@ namespace LogVice
             "open_merged", "open_remote", "browse", "follow", "session_saved", "session_opened", "nav", "ticket_copy",
             "names_signin", "names_lookup", "watch_open", "watch_alert", "watch_goto",
             "error_lookup", "find", "filter", "highlight_edit", "live_on", "settings", "update_installed", "demo",
-            "findings_open", "finding_rows", "finding_first", "view_open", "view_save", "view_manage", "view_import", "view_export",
-            "export_csv", "export_html", "bookmark", "note", "timeline_click", "timeline_drag", "collect_logs", "compare", "layout_new", "layout_classic", "palette_open", "palette_run", "sidebar_fold", "page_home", "page_findings", "page_views", "page_recent",
+            "view_open", "view_save", "view_manage", "view_import", "view_export",
+            "export_csv", "export_html", "bookmark", "note", "timeline_click", "timeline_drag", "collect_logs", "compare",
             "story_shown", "story_click", "explain_open", "story_copy"
         };
 

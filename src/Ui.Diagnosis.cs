@@ -512,7 +512,6 @@ namespace LogVice
             string path = p.Log.Path;
             int line = p.Cause != null ? p.Cause.LogLine : 0;
             if (!File.Exists(path)) { Note("The log " + Path.GetFileName(path) + " is not there any more."); return; }
-            Telemetry.Count("related_open");
             OpenFiles(new string[] { path }, st.Sources.Count > 0 && !loading, false);
             afterView = delegate
             {
@@ -827,7 +826,6 @@ namespace LogVice
         {
             if (page == "timeline" && !timelineOn) SetTimeline(true);
             if (page == "main-healthy") { }
-            Telemetry.Count("shot");
             return true;
         }
     }

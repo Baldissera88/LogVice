@@ -23,6 +23,7 @@ TESTS="$TESTS tests/Review30Tests.cs"
 TESTS="$TESTS tests/FollowOfficeTests.cs"
 TESTS="$TESTS tests/VersionCardTests.cs"
 TESTS="$TESTS tests/VersionHostTests.cs"
+TESTS="$TESTS tests/LayoutTests.cs"
 mcs -langversion:5 -nostdlib -noconfig -warnaserror+ \
   -r:$API/mscorlib.dll -r:$API/System.dll -r:$API/System.Core.dll -r:$API/System.Drawing.dll -r:$API/System.Windows.Forms.dll -r:$API/Accessibility.dll -r:$API/System.IO.Compression.dll -r:$API/System.IO.Compression.FileSystem.dll -r:LogVice.exe \
   -out:tests/LogViceTests.exe $TESTS
