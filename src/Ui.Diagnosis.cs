@@ -657,7 +657,7 @@ namespace LogVice
             List<FilterChip> chips = fs.Chips(SpansDays(st));
             lines.Chips.SetChips(chips);
             bool show = chips.Count > 0 && viewKind == ViewKind.Logs && !start.Visible;
-            if (lines.Chips.Visible != show) lines.Chips.Visible = show;
+            if (lines.Chips.Visible != show) { lines.Chips.Visible = show; FitDetail(); }
         }
 
         void ChipRemoved(FilterChip c)
@@ -885,7 +885,6 @@ namespace LogVice
                     if (timeline)
                     {
                         fs.Tab = TabAll;
-                        afterRows = null;
                         SyncTabs();
                         RebuildView(false);
                     }

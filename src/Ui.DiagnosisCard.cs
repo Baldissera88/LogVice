@@ -307,7 +307,8 @@ namespace LogVice
                     }
                     if (shown < p.Checks.Count)
                     {
-                        string more = "(" + (p.Checks.Count - shown).ToString(CultureInfo.InvariantCulture) + " more)  more";
+                        int left = p.Checks.Count - shown;
+                        string more = "Show " + left.ToString(CultureInfo.InvariantCulture) + " more " + (left == 1 ? "step" : "steps") + "  \u203A";
                         Run mr = Body(more, Fonts.Small, T.Accent, new Rectangle(tx, by + Dpi.S(2), tw, Fonts.Small.Height + Dpi.S(4)), Draw.Line);
                         body.Add(mr);
                         rMoreChecks = mr.Rect;

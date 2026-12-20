@@ -637,6 +637,7 @@ namespace LogVice
         void FitDetail()
         {
             if (split == null || detail == null || grid == null || !split.IsHandleCreated || split.Panel2Collapsed) return;
+            if (split.Parent != null) split.Parent.PerformLayout();
             bool low = ClientSize.Height < Dpi.S(780);
             if (low != detailLow)
             {
@@ -683,7 +684,18 @@ namespace LogVice
                 if ((split.Panel2.Height < p2 || stale || roomy) && want >= p1)
                 {
                     fitting = true;
-                    try { split.SplitterDistance = want; }
+                    try
+                    {
+                        // A bar that does not move does not lay the panels out again: move it a pixel and back.
+                        if (stale && split.SplitterDistance == want)
+                        {
+                            split.Panel1MinSize = Dpi.S(40);
+                            split.SplitterDistance = want - 2;
+                            split.SplitterDistance = want;
+                            split.Panel1MinSize = p1;
+                        }
+                        else split.SplitterDistance = want;
+                    }
                     finally { fitting = false; }
                 }
             }
