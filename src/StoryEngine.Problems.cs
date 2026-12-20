@@ -26,6 +26,8 @@ namespace LogVice
             public bool HasCode;
             public string AppId = "", ContentId = "";
             public byte Sev;
+            // A DNS timeout event that names the host of the download: the host.
+            public string Dns = "";
         }
 
         sealed class DiscHit
@@ -462,6 +464,7 @@ namespace LogVice
                     if (clusterCodes.Contains(kv.Key)) continue;
                     list.Add(DownloadProblem(kv.Key, kv.Value));
                 }
+                EventProblems(list, appProbs);
                 UniqueIds(list);
 
                 List<Problem> problems = new List<Problem>(), warnings = new List<Problem>(), notes = new List<Problem>();
@@ -481,6 +484,7 @@ namespace LogVice
                     kept.Add(p);
                 }
                 story.Problems.AddRange(kept);
+                EventLinks.Link(story);
                 if (firstGood != null)
                 {
                     Problem g = new Problem();
@@ -741,7 +745,11 @@ namespace LogVice
             // Download failed first: proved by the same app id (Intune) or the same content id (ConfigMgr), and the installer never ran.
             bool ChainCause(Problem p, StoryFact f, AppRun fin, List<AppRun> l, HashSet<uint> clusterCodes, Dictionary<uint, List<DlErr>> pendingDl, Dictionary<uint, int> chainLines)
             {
-                List<DlErr> linked = LinkedDownloads(fin, l);
+                List<DlErr> all = LinkedDownloads(fin, l);
+                // A DNS timeout event is evidence that goes with the download errors; it is not a download attempt.
+                List<DlErr> linked = new List<DlErr>();
+                DlErr dnsHit = null;
+                foreach (DlErr d in all) { if (d.Dns.Length > 0) { if (dnsHit == null) dnsHit = d; } else linked.Add(d); }
                 if (linked.Count > 0)
                 {
                     uint code = 0;
@@ -758,6 +766,7 @@ namespace LogVice
                             chainLines[code] = n + 1;
                         }
                     }
+                    foreach (DlErr d in all) if (d.Dns.Length > 0) AddEv(p, d.Entry);
                     string when = lastDl.Time == Store.NoTime ? "" : Fmt(lastDl.Time);
                     p.Sentence = p.Sentence + " The download failed first.";
                     p.Sub = Join("download failed \u2192 " + (fin.Verb == "remove" ? "removal" : "install"), when);
@@ -765,7 +774,7 @@ namespace LogVice
                     Cause k = new Cause();
                     k.Rule = "download-chain";
                     k.Certain = true;
-                    k.Text = "The content could not be downloaded (" + (has ? HexLabel(code) + ", " : "") + StoryText.Times(linked.Count) + "), so the install could not run.";
+                    k.Text = "The content could not be downloaded (" + (has ? HexLabel(code) + ", " : "") + StoryText.Times(linked.Count) + "), so the install could not run." + (dnsHit != null ? " Windows also logged that resolving the name " + dnsHit.Dns + " timed out (DNS Client event 1014)." : "");
                     k.Entry = lastDl.Entry;
                     k.LogText = Short300(msg[lastDl.Entry]);
                     p.Cause = k;
@@ -781,7 +790,7 @@ namespace LogVice
                     DlErr near = null;
                     foreach (DlErr d in dls)
                     {
-                        if (d.Time == Store.NoTime || d.Time >= fin.Start || d.Time < fin.Start - 10 * TimeSpan.TicksPerMinute) continue;
+                        if (d.Dns.Length > 0 || d.Time == Store.NoTime || d.Time >= fin.Start || d.Time < fin.Start - 10 * TimeSpan.TicksPerMinute) continue;
                         if (near == null || d.Time > near.Time) near = d;
                     }
                     if (near != null)
@@ -794,7 +803,7 @@ namespace LogVice
                         {
                             List<DlErr> pl;
                             if (!pendingDl.TryGetValue(c, out pl)) { pl = new List<DlErr>(); pendingDl[c] = pl; }
-                            foreach (DlErr d in dls) if (d.HasCode == near.HasCode && d.Code == c && !pl.Contains(d)) pl.Add(d);
+                            foreach (DlErr d in dls) if (d.Dns.Length == 0 && d.HasCode == near.HasCode && d.Code == c && !pl.Contains(d)) pl.Add(d);
                             p.Related.Add("download|" + (near.HasCode ? HexLabel(c) : "words"));
                         }
                     }
@@ -925,6 +934,14 @@ namespace LogVice
                     if (prev == Store.NoTime || ft == Store.NoTime || ft - prev > 2 * TimeSpan.TicksPerMinute) attempts++;
                     if (ft != Store.NoTime) prev = ft;
                 }
+                int starts = 0;
+                long prevStart = Store.NoTime;
+                foreach (long stt in k.StartTimes)
+                {
+                    if (prevStart == Store.NoTime || stt == Store.NoTime || stt - prevStart > 2 * TimeSpan.TicksPerMinute) starts++;
+                    if (stt != Store.NoTime) prevStart = stt;
+                }
+                if (starts > attempts) attempts = starts;
                 if (attempts == 0) attempts = 1;
                 p.Attempts = attempts;
                 p.First = k.FailTime;
@@ -937,6 +954,12 @@ namespace LogVice
                 ProblemRange pr = new ProblemRange();
                 pr.Src = k.Src; pr.FromRank = Math.Max(0, k.Rank0); pr.ToRank = Math.Max(k.Rank0, k.Rank1);
                 p.Ranges.Add(pr);
+                foreach (int[] o in k.Others)
+                {
+                    ProblemRange po = new ProblemRange();
+                    po.Src = o[0]; po.FromRank = Math.Max(0, o[1]); po.ToRank = Math.Max(po.FromRank, o[2]);
+                    p.Ranges.Add(po);
+                }
                 bool pending = rebootAsked >= 0 && (lastBoot == Store.NoTime || rebootAskedTime == Store.NoTime || lastBoot < rebootAskedTime) && (rebootKb == null || rebootKb == k.Kb);
                 string last = p.Last == Store.NoTime ? "" : Fmt(p.Last);
                 if (t.Recovered)

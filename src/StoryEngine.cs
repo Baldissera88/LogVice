@@ -302,7 +302,7 @@ namespace LogVice
                     if ((k & K.Smsts) != 0) Smsts(m, i, o, t, src);
                     if ((k & K.Cbs) != 0) Update(m, i, o, t, src);
                     if ((k & K.Health) != 0) Health(m, i, o, t, src, sv);
-                    if ((k & K.Evt) != 0) Event(m, i, o, t, sv);
+                    if ((k & K.Evt) != 0) { EvtRecord(m, i, o, t, src); Event(m, i, o, t, sv); }
                     if ((k & K.C2r) != 0) C2r(m, i, o, t, src);
                     if ((k & K.Msi) != 0 && m.Length > 20 && (m.IndexOf("Product: ", StringComparison.Ordinal) >= 0 || m.IndexOf("Return value", StringComparison.Ordinal) >= 0 || m.IndexOf("MainEngineThread", StringComparison.Ordinal) >= 0 || m.IndexOf("Verbose logging started", StringComparison.Ordinal) >= 0)) Msi(m, i, o, t, src);
                     if ((k & K.Disc) != 0) Disc(m, i, o, t, src);
@@ -313,6 +313,7 @@ namespace LogVice
                     if (curRun[s] != null) Finish(curRun[s], s);
                     curRun[s] = null;
                 }
+                EvtAfterPass();
                 multi = first != Store.NoTime && last != Store.NoTime && new DateTime(first).Date != new DateTime(last).Date;
                 Story story = Assemble(scanned);
                 story.Milliseconds = sw.ElapsedMilliseconds;
@@ -910,6 +911,10 @@ namespace LogVice
             void Event(string m, int i, int o, long t, byte sv)
             {
                 if (m.Length < 30) return;
+                // An event that the diagnosis reads by provider and ID is told from EventProblems, not from its words.
+                string pv;
+                int ev;
+                if (EvtKey(i, m, out pv, out ev) && ((pv == EventFacts.Power && ev == 41) || (pv == EventFacts.Mdm && (ev == 404 || ev == 454)))) return;
                 string text = null;
                 FactSeverity s = FactSeverity.Info;
                 if (m.IndexOf("The operating system started at system time", StringComparison.Ordinal) >= 0 || m.IndexOf("The Event log service was started", StringComparison.Ordinal) >= 0)
@@ -1424,6 +1429,7 @@ namespace LogVice
 
             void Updates(List<StoryFact> facts)
             {
+                MergeKbs();
                 List<string> okNames = new List<string>();
                 int okEntry = -1;
                 for (int s = 0; s < nsrc; s++)

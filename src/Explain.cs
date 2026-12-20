@@ -171,6 +171,16 @@ namespace LogVice
                 if (x.Means.Count >= 3) break;
             }
 
+            // A Windows event: what its provider and ID mean, for the IDs that LogVice reads.
+            string noEventText = null;
+            int evId;
+            if ((src.EventChannel || src.Format == "evt") && EventFacts.IdOf(msg, out evId))
+            {
+                string mean = EventFacts.Meaning(comp, evId);
+                if (mean != null) x.Means.Insert(0, mean);
+                else noEventText = "LogVice has no text for event " + evId.ToString(CultureInfo.InvariantCulture) + " from " + (comp ?? "this provider") + ".";
+            }
+
             // The codes.
             List<uint> seen = new List<uint>();
             long exit;
@@ -271,7 +281,8 @@ namespace LogVice
                     if (!StoryText.Known(u)) { x.Check.Add("Search the code " + StoryText.Label(u) + " with Lookup and in the vendor's documentation. LogVice has no meaning for it."); break; }
             }
             x.Specific = x.Means.Count > 0 || x.Codes.Count > 0 || x.Names.Count > 0 || x.Belongs.Length > 0 || x.Check.Count > 0 || x.ProblemLine.Length > 0;
-            if (!x.Specific) x.Means.Add("LogVice has nothing specific to say about this line. It is " + (sev >= 3 ? "an error" : sev == 2 ? "a warning" : "an information line") + " and its text is the best guide.");
+            if (noEventText != null) x.Means.Add(noEventText);
+            else if (!x.Specific) x.Means.Add("LogVice has nothing specific to say about this line. It is " + (sev >= 3 ? "an error" : sev == 2 ? "a warning" : "an information line") + " and its text is the best guide.");
             return x;
         }
     }

@@ -134,6 +134,7 @@ namespace LogVice.Tests
             DiagnosisTests();
             RelatedLogsTests();
             ReviewDiagTests();
+            EventTests();
             BrowserListenerRules();
             IntuneIdScanMatchesPattern();
             ViewSkippedNamedOnce();

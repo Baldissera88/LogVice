@@ -473,7 +473,8 @@ namespace LogVice
                 }
                 if (user()) return null;
             }
-            return found > 0 ? result : story;
+            if (found > 0) { EventLinks.Link(result); return result; }
+            return story;
         }
 
         // With Live on, the engine makes a new story every few seconds from the same logs. What the search found for a problem
@@ -505,6 +506,7 @@ namespace LogVice
                 p.Fallback = o.Fallback;
                 n++;
             }
+            EventLinks.Link(to);
             return n;
         }
 
@@ -537,6 +539,7 @@ namespace LogVice
             app.Ranges.AddRange(msi.Ranges);
             if (app.Cause.Entry >= 0) app.KeyEntry = app.Cause.Entry;
             s.Problems.Remove(msi);
+            EventLinks.Link(s);
             return true;
         }
 

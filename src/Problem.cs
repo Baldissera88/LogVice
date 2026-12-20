@@ -102,6 +102,10 @@ namespace LogVice
         public string Rule = "";
         // The MSI product code that the detection rule or AppDiscovery names, or "".
         public string RuleProductCode = "";
+        // A service problem: the display name of the service and, in a sentence, what the Service Control Manager says about it.
+        public string Service = "", Reason = "";
+        // The event ID the reason comes from, such as 7038.
+        public string EventId = "";
 
         // A copy that can be changed without touching this one. The fact is shared, it is never changed.
         public Problem Clone()
@@ -134,6 +138,7 @@ namespace LogVice
             }
             c.Fallback = Fallback; c.KeyEntry = KeyEntry; c.Fact = Fact;
             c.App = App; c.Also = Also; c.Rule = Rule; c.RuleProductCode = RuleProductCode;
+            c.Service = Service; c.Reason = Reason; c.EventId = EventId;
             foreach (ProblemTry t in Tries)
             {
                 ProblemTry n = new ProblemTry();

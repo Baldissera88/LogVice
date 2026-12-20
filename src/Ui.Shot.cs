@@ -4,7 +4,9 @@ namespace LogVice
     using System.Collections.Generic;
     using System.Drawing;
     using System.Drawing.Imaging;
+    using System.Globalization;
     using System.IO;
+    using System.Text;
     using System.Windows.Forms;
 
     // --demo and --shot: open the made-up logs, and draw the window into a PNG for the documents.
@@ -25,14 +27,56 @@ namespace LogVice
         {
             string[] all = Demo.Write();
             string page = Program.Options.Shot != null ? Program.Options.Page : null;
-            if (page != "story-detect") return Demo.LookAround(all);
+            if (page != "story-detect" && page != "story-events") return Demo.LookAround(all);
             List<string> keep = new List<string>();
             foreach (string p in Demo.CmPaths(all))
             {
                 string n = Path.GetFileName(p);
                 if (n == "IntuneManagementExtension.log" || n == "AppDiscovery.log") keep.Add(p);
             }
+            if (page == "story-events") return ShotEventFiles(Path.GetDirectoryName(all[0]));
             return keep.ToArray();
+        }
+
+        // The made-up events of the page story-events, written as two small CMTrace logs named after the event logs. After they are
+        // loaded the window reads them as event rows (see ShotAsEvents), because the event log itself is not there on every system.
+        static string[] ShotEventFiles(string folder)
+        {
+            DateTime d = DateTime.Today;
+            string date = d.ToString("MM-dd-yyyy", CultureInfo.InvariantCulture);
+            string[][] app =
+            {
+                new string[] { "09:58:40", "Application Error", "3", "[1000] Faulting application name: IntuneManagementExtension.exe, version: 1.70.0.0, time stamp: 0x65aa1111 Faulting module name: KERNELBASE.dll, version: 10.0.22631.1, time stamp: 0x7a2b3c4d Exception code: 0xe0434352 Fault offset: 0x000000000003b9bc" },
+                new string[] { "09:34:50", "MsiInstaller", "3", "[11708] Product: Northwind Viewer 2.0 -- Installation failed." }
+            };
+            string[][] sys =
+            {
+                new string[] { "09:20:10", "Service Control Manager", "3", "[7038] The Contoso Report Service service was unable to log on as CONTOSO\\svc-reports with the currently configured password due to the following error: Logon failure: the user has not been granted the requested logon type at this machine." },
+                new string[] { "09:05:00", "Microsoft-Windows-WindowsUpdateClient", "3", "[20] Installation Failure: Windows failed to install the following update with error 0x800F0922: 2026-12 Cumulative Update for Windows 11 (KB5099001)." },
+                new string[] { "08:40:05", "Microsoft-Windows-Kernel-Power", "3", "[41] The system has rebooted without cleanly shutting down first. This error could be caused if the system stopped responding, crashed, or lost power unexpectedly." }
+            };
+            string[] names = { "Application.log", "System.log" };
+            string[][][] all = { app, sys };
+            List<string> paths = new List<string>();
+            for (int i = 0; i < names.Length; i++)
+            {
+                StringBuilder sb = new StringBuilder();
+                foreach (string[] r in all[i])
+                    sb.Append("<![LOG[").Append(r[3]).Append("]LOG]!><time=\"").Append(r[0]).Append(".000+000\" date=\"").Append(date)
+                      .Append("\" component=\"").Append(r[1]).Append("\" context=\"\" type=\"").Append(r[2]).Append("\" thread=\"1\" file=\"\">\r\n");
+                string path = Path.Combine(folder, names[i]);
+                File.WriteAllText(path, sb.ToString(), new UTF8Encoding(false));
+                paths.Add(path);
+            }
+            return paths.ToArray();
+        }
+
+        // Makes the two logs of ShotEventFiles event logs for the diagnosis, and reads the story again.
+        void ShotAsEvents()
+        {
+            foreach (LogSource s in st.Sources)
+                if (s.Name == "Application.log" || s.Name == "System.log") s.Format = "evt";
+            FindingsStart();
         }
 
         void OpenDemo()
@@ -153,6 +197,7 @@ namespace LogVice
             else if (page == "findings" || page == "findings-rows") ShotFindings(page == "findings-rows");
             else if (page == "story-collapsed") { stPanel.SetCollapsed(true); FitStory(); }
             else if (page == "story" || page == "story-detect") { stPanel.SetCollapsed(false); FitStory(); }
+            else if (page == "story-events") shotQueue.Enqueue(delegate { ShotAsEvents(); });
             else if (page == "explain") ShowShotPage(ShotExplain(), true);
             else if (page != null && page.StartsWith("views")) ShotViews(page);
             else if (page == "watch") ShotWatch();
