@@ -759,10 +759,20 @@ namespace LogVice
             }
         }
 
+        int lastRowsH;
+
+        // A selected row that was in view stays in view when the grid gets lower.
         protected override void OnResize(EventArgs e)
         {
             base.OnResize(e);
             Clamp();
+            int h = RowsRect.Height;
+            if (cur >= 0 && lastRowsH > 0 && h > 0 && h < lastRowsH)
+            {
+                double top = (double)cur * rowH;
+                if (top + rowH > off - 1 && top < off + lastRowsH + 1) EnsureVisible(cur, 0);
+            }
+            lastRowsH = h;
         }
     }
 }
