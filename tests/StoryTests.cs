@@ -100,7 +100,7 @@ namespace LogVice.Tests
             Check(f != null && f.Text.Contains("failed at 10:12") && f.Text.Contains("exit code 1603 (fatal error during installation)"), "the fact says when it failed and what 1603 means (" + (f == null ? "" : f.Text) + ")");
             Check(f != null && f.Text.Contains("AppEnforce ran msiexec.exe /i ContosoVpn51.msi /qn /norestart at 10:09"), "the fact says what AppEnforce ran, without folders (" + (f == null ? "" : f.Text) + ")");
             Check(f != null && f.Entry >= 0 && st.Msg[f.Entry].Contains("terminated with exitcode: 1603") && f.Why.Contains("/l*v"), "the fact points at the exit line and says what to check");
-            Check(s.Headline == "1 of 1 app failed: Contoso VPN 5.1 (1603).", "the headline names the app and the code (" + s.Headline + ")");
+            Check(s.Headline == "Contoso VPN 5.1 failed to install." && s.Top != null && s.Top.Meta.Contains("exit code 1603"), "the headline is the top problem and its meta names the code (" + s.Headline + " / " + (s.Top == null ? "" : s.Top.Meta) + ")");
             Check(s.Items.Count == 1 && s.Items[0].Kind == "app" && s.ItemAt(st.Rank[1]) != null && s.ItemAt(st.Rank[1]).Name == "Contoso VPN 5.1", "the install is an item that its rows belong to");
 
             // Two apps: one installs, one fails; and a third fails once and works at the second try.
@@ -186,7 +186,7 @@ namespace LogVice.Tests
             StoryFact f = StoryFind(s, "app", "Woodgrove Printer Driver 2.5");
             Check(f != null && f.Severity == FactSeverity.Problem && f.Text.Contains("was not detected afterwards") && f.Text.Contains("exit code 0 (success)"), "an install that ends with 0 but is not detected is a problem (" + (f == null ? "" : f.Text) + ")");
             Check(f != null && st.Msg[f.Entry].Contains("not discovered after installation") && f.Why.Contains("detection method"), "the fact points at the detection line");
-            Check(s.Headline.StartsWith("1 of 1 app failed: Woodgrove Printer Driver 2.5 (not detected)"), "the headline says not detected (" + s.Headline + ")");
+            Check(s.Headline.StartsWith("Woodgrove Printer Driver 2.5 installed, but was not detected afterwards."), "the headline says not detected (" + s.Headline + ")");
             Check(StoryFind(s, "finding", null) == null, "a finding for the same rows is not told a second time (" + StoryDump(s) + ")");
 
             // Detected after install is fine.
@@ -218,7 +218,7 @@ namespace LogVice.Tests
             Check(StoryFind(s, "good", "Fabrikam PDF Reader 11 installed") != null, "an Intune app is named from the names LogVice knows (" + StoryDump(s) + ")");
             StoryFact bad = StoryFind(s, "app", "Woodgrove VPN Client 5.3");
             Check(bad != null && bad.Severity == FactSeverity.Problem && bad.Text.Contains("exit code 1603") && bad.Text.Contains("AppWorkload ran msiexec /i WoodgroveVpn53.msi /qn /norestart at 10:30"), "an Intune app that fails says the exit code and the command (" + (bad == null ? StoryDump(s) : bad.Text) + ")");
-            Check(s.Headline.StartsWith("1 of 2 apps failed: Woodgrove VPN Client 5.3 (1603)"), "the headline counts both apps (" + s.Headline + ")");
+            Check(s.Headline == "Woodgrove VPN Client 5.3 failed to install.", "the headline names the failed app, not the one that worked (" + s.Headline + ")");
 
             // Not detected after install (0x87D1041C).
             st = StoryStore(
@@ -275,7 +275,7 @@ namespace LogVice.Tests
             Story s = StoryOf(st, null);
             StoryFact t = StoryFind(s, "ts", "failed at step 'Install Applications'");
             Check(t != null && t.Severity == FactSeverity.Problem && t.Text.Contains("0x80004005 (unspecified error)") && t.Text.Contains("last step that worked was 'Apply Windows Settings' at 08:03") && t.Text.Contains("It ran for 12 min"), "a failed task sequence names the step, the code, the last good step and the time (" + (t == null ? StoryDump(s) : t.Text) + ")");
-            Check(s.Headline == "Task sequence failed at step 'Install Applications' (0x80004005).", "the headline names the step (" + s.Headline + ")");
+            Check(s.Headline == "The task sequence failed at step 'Install Applications'.", "the headline names the step (" + s.Headline + ")");
             Check(t != null && st.Msg[t.Entry].Contains("Failed to run the action"), "the fact points at the failing line");
             Check(s.Items.Count >= 2, "each step is an item");
 
@@ -300,7 +300,7 @@ namespace LogVice.Tests
                 f + "08:05:00|e|Task sequence execution failed with error code 80070002");
             s = StoryOf(st, null);
             t = StoryFind(s, "ts", "failed");
-            Check(t != null && t.Text.Contains("0x80070002 (the system cannot find the file specified)") && s.Headline.StartsWith("Task sequence failed"), "a task sequence that fails as a whole says so (" + StoryDump(s) + ")");
+            Check(t != null && t.Text.Contains("0x80070002 (the system cannot find the file specified)") && s.Headline.StartsWith("The task sequence failed"), "a task sequence that fails as a whole says so (" + StoryDump(s) + ")");
         }
 
         static void StoryUpdates()
@@ -464,7 +464,7 @@ namespace LogVice.Tests
             for (int k = 1; k < s.Facts.Count; k++) if (s.Facts[k].Severity > s.Facts[k - 1].Severity) ordered = false;
             Check(s.Facts.Count == StoryEngine.MaxFacts && s.More > 0 && ordered, "at most 8 facts, in order of severity, and the rest are counted (" + s.Facts.Count + ", more " + s.More + ")");
             Check(s.Facts[0].Severity == FactSeverity.Problem && s.Facts[0].Time >= s.Facts[1].Time, "problems come first, the newest first (" + StoryDump(s).Substring(0, 160) + ")");
-            Check(s.Headline.StartsWith("8 of 12 apps failed: ") && s.Headline.Contains("and 6 more"), "the headline counts the apps and names two (" + s.Headline + ")");
+            Check(s.Headline.EndsWith("failed to install. 7 other problems."), "the headline is the top problem and counts the others (" + s.Headline + ")");
         }
 
         static void StoryEmptyAndHealthy()
@@ -511,11 +511,11 @@ namespace LogVice.Tests
                 f + "10:12:12|e|++++++ App enforcement completed (190 seconds) for App DT \"Contoso VPN 5.1\" [x], Revision: 3 ++++++");
             Story s = StoryOf(st, null);
             string text = s.ToText();
-            Check(text.StartsWith("1 of 1 app failed: Contoso VPN 5.1 (1603).\r\n- 10:12  Contoso VPN 5.1 failed at 10:12") && text.Contains("    Check: Add /l*v"), "the story as text has the headline, the facts with their times and what to check (" + text.Replace("\r\n", " / ") + ")");
+            Check(text.StartsWith("Contoso VPN 5.1 failed to install.\r\n- 10:12  Contoso VPN 5.1 failed to install.\r\n    1 attempt, at 10:12") && text.Contains("    LogVice can't tell the cause") && text.Contains("    Check: Add /l*v"), "the story as text has the headline, the problems with their times, the honest line about the cause and what to check (" + text.Replace("\r\n", " / ") + ")");
             string ticket = s.ForTicket();
-            Check(ticket.StartsWith("What happened\r\n1 of 1 app failed") && Story.None.ForTicket() == "" && Story.None.ToHtml() == "", "the ticket block has a title, and an empty story gives nothing");
+            Check(ticket.StartsWith("What happened\r\nContoso VPN 5.1 failed to install.") && Story.None.ForTicket() == "" && Story.None.ToHtml() == "", "the ticket block has a title, and an empty story gives nothing");
             string html = s.ToHtml();
-            Check(html.StartsWith("<h2>What happened</h2>") && html.Contains("<b>1 of 1 app failed: Contoso VPN 5.1 (1603).</b>") && html.Contains("<li><b>10:12</b>"), "the HTML has a heading, the headline and the facts");
+            Check(html.StartsWith("<h2>What happened</h2>") && html.Contains("<b>Contoso VPN 5.1 failed to install.</b>") && html.Contains("<li><b>10:12</b> Contoso VPN 5.1 failed to install."), "the HTML has a heading, the headline and the problems");
             Story esc = new Story();
             esc.Verdict = StoryVerdict.Problems;
             esc.Headline = "A <b>&</b>";
@@ -741,7 +741,7 @@ namespace LogVice.Tests
                 f2 + "12:00:21|e|[Win32App][ReportingManager] Reporting app " + id + " as Failed, error 0x80070005");
             s = StoryOf(st, null);
             f = StoryFind(s, "app", "Contoso Notes 3");
-            Check(f != null && f.Text.Contains("with 0x80070005 (access is denied), although the installer ended with exit code 0 (success)") && s.Headline.Contains("Contoso Notes 3 (0x80070005)"), "a failure reported after exit code 0 names the reported code (" + StoryDump(s) + ")");
+            Check(f != null && f.Text.Contains("with 0x80070005 (access is denied), although the installer ended with exit code 0 (success)") && s.Top != null && s.Top.Meta.Contains("0x80070005") && s.Top.HasCode && s.Top.Code == 0x80070005, "a failure reported after exit code 0 names the reported code (" + StoryDump(s) + ")");
 
             // Warnings that repeat are a warning, however often.
             List<string> rows = new List<string>();

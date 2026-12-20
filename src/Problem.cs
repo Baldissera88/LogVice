@@ -42,6 +42,14 @@ namespace LogVice
         public bool Open;
     }
 
+    // One try of an install, with the command it ran and when. The related-log search matches logs against these.
+    public sealed class ProblemTry
+    {
+        public long Start = Store.NoTime, Finish = Store.NoTime;
+        public string Command = "";
+        public bool Failed;
+    }
+
     // One thing that went wrong (or worth knowing) in the open logs.
     public sealed class Problem
     {
@@ -84,6 +92,56 @@ namespace LogVice
         public int KeyEntry = -1;
         // The fact it came from.
         public StoryFact Fact;
+        // The app name, for an app problem; "" otherwise.
+        public string App = "";
+        // Each try, oldest first. Empty for problems that are not installs.
+        public readonly List<ProblemTry> Tries = new List<ProblemTry>();
+        // A line under the card that is not a cause, such as "Also: a download error happened 4 min before (0x80072EE7)".
+        public string Also = "";
+        // The detection rule the app was checked with, in words, or "".
+        public string Rule = "";
+        // The MSI product code that the detection rule or AppDiscovery names, or "".
+        public string RuleProductCode = "";
+
+        // A copy that can be changed without touching this one. The fact is shared, it is never changed.
+        public Problem Clone()
+        {
+            Problem c = new Problem();
+            c.Id = Id; c.Kind = Kind; c.Severity = Severity; c.Status = Status; c.Title = Title; c.Sub = Sub; c.Sentence = Sentence; c.Meta = Meta;
+            c.Attempts = Attempts; c.First = First; c.Last = Last; c.HasCode = HasCode; c.Code = Code; c.CodeText = CodeText;
+            if (Cause != null)
+            {
+                Cause k = new Cause();
+                k.Rule = Cause.Rule; k.Text = Cause.Text; k.Certain = Cause.Certain; k.Entry = Cause.Entry; k.LogPath = Cause.LogPath; k.LogLine = Cause.LogLine; k.LogText = Cause.LogText;
+                c.Cause = k;
+            }
+            c.Checks.AddRange(Checks);
+            c.Command = Command;
+            c.Evidence.AddRange(Evidence);
+            foreach (ProblemRange r in Ranges)
+            {
+                ProblemRange n = new ProblemRange();
+                n.Src = r.Src; n.FromRank = r.FromRank; n.ToRank = r.ToRank;
+                c.Ranges.Add(n);
+            }
+            c.Related.AddRange(Related);
+            c.Lines.AddRange(Lines);
+            if (Log != null)
+            {
+                RelatedLog l = new RelatedLog();
+                l.Path = Log.Path; l.Why = Log.Why; l.Open = Log.Open;
+                c.Log = l;
+            }
+            c.Fallback = Fallback; c.KeyEntry = KeyEntry; c.Fact = Fact;
+            c.App = App; c.Also = Also; c.Rule = Rule; c.RuleProductCode = RuleProductCode;
+            foreach (ProblemTry t in Tries)
+            {
+                ProblemTry n = new ProblemTry();
+                n.Start = t.Start; n.Finish = t.Finish; n.Command = t.Command; n.Failed = t.Failed;
+                c.Tries.Add(n);
+            }
+            return c;
+        }
     }
 
     // The entries a problem is about. Runs on a background thread.
