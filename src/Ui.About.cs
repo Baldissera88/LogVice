@@ -127,9 +127,9 @@ namespace LogVice
         };
 
         // The shortcuts of the layout in use. The new layout has places on Alt+1 to Alt+6 and folds the sidebar on Ctrl+B.
-        public static string[][] ShortcutsFor(bool newLayout)
+        public static string[][] ShortcutsFor(bool more)
         {
-            if (!newLayout) return Shortcuts;
+            if (!more) return Shortcuts;
             List<string[]> list = new List<string[]>();
             foreach (string[] row in Shortcuts)
             {
