@@ -106,6 +106,10 @@ namespace LogVice
         public string Service = "", Reason = "";
         // The event ID the reason comes from, such as 7038.
         public string EventId = "";
+        // A problem that stands for several repeated codes of one log: how many, the codes, and for each "code|sentence".
+        public int Members;
+        public readonly List<string> Codes = new List<string>();
+        public readonly List<string> Parts = new List<string>();
 
         // A copy that can be changed without touching this one. The fact is shared, it is never changed.
         public Problem Clone()
@@ -139,6 +143,7 @@ namespace LogVice
             c.Fallback = Fallback; c.KeyEntry = KeyEntry; c.Fact = Fact;
             c.App = App; c.Also = Also; c.Rule = Rule; c.RuleProductCode = RuleProductCode;
             c.Service = Service; c.Reason = Reason; c.EventId = EventId;
+            c.Members = Members; c.Codes.AddRange(Codes); c.Parts.AddRange(Parts);
             foreach (ProblemTry t in Tries)
             {
                 ProblemTry n = new ProblemTry();
@@ -152,6 +157,12 @@ namespace LogVice
     // The entries a problem is about. Runs on a background thread.
     public static class ProblemRows
     {
+        public static bool HasAnyCode(string m, List<string> codes)
+        {
+            foreach (string c in codes) if (m.IndexOf(c, StringComparison.OrdinalIgnoreCase) >= 0) return true;
+            return false;
+        }
+
         // The entries inside the ranges plus the evidence; for "code|" ids every entry that holds the code.
         // Null when cancelled returns true.
         public static HashSet<int> For(Store st, Problem p, Func<bool> cancelled)
@@ -172,6 +183,15 @@ namespace LogVice
                     if (e < 0 || e >= n) continue;
                     if (r.Src >= 0 && st.Src[e] != r.Src) continue;
                     set.Add(e);
+                }
+            }
+            if (p.Id.StartsWith("group|", StringComparison.Ordinal) && p.Codes.Count > 0)
+            {
+                for (int e = 0; e < n; e++)
+                {
+                    if ((e & 4095) == 0 && cancelled != null && cancelled()) return null;
+                    string m = st.Msg[e];
+                    if (m != null && HasAnyCode(m, p.Codes)) set.Add(e);
                 }
             }
             if (p.Id.StartsWith("code|", StringComparison.Ordinal))

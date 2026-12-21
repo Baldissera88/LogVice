@@ -27,7 +27,7 @@ namespace LogVice
         {
             string[] all = Demo.Write();
             string page = Program.Options.Shot != null ? Program.Options.Page : null;
-            if (page != "story-detect" && page != "story-events") return Demo.LookAround(all);
+            if (page != "story-detect" && page != "story-events" && page != "story-aad" && page != "explain-aad") return Demo.LookAround(all);
             List<string> keep = new List<string>();
             foreach (string p in Demo.CmPaths(all))
             {
@@ -35,6 +35,7 @@ namespace LogVice
                 if (n == "IntuneManagementExtension.log" || n == "AppDiscovery.log") keep.Add(p);
             }
             if (page == "story-events") return ShotEventFiles(Path.GetDirectoryName(all[0]));
+            if (page == "story-aad" || page == "explain-aad") return ShotAadFiles(Path.GetDirectoryName(all[0]));
             return keep.ToArray();
         }
 
@@ -69,6 +70,70 @@ namespace LogVice
                 paths.Add(path);
             }
             return paths.ToArray();
+        }
+
+        // The made-up events of the pages story-aad and explain-aad: a device management event log that repeats a few codes
+        // for three days. Written as small CMTrace logs, like ShotEventFiles.
+        static string[] ShotAadFiles(string folder)
+        {
+            DateTime today = DateTime.Today;
+            string[][] codes =
+            {
+                new string[] { "0xCAA5001C", "99", "1098", "Token broker operation failed." },
+                new string[] { "0xCAA100D8", "20", "1098", "" },
+                new string[] { "0xCAA70004", "202", "1097", "The server or proxy was not found." },
+                new string[] { "0xC000023C", "50", "1097", "" },
+                new string[] { "0xCAA20003", "20", "1098", "Authorization grant failed for this assertion." },
+                new string[] { "0x8AA5015A", "24", "1097", "A user parameter probably because the resource tenant changed, we are resetting the authentication context parameters." },
+                new string[] { "0x80072EE7", "40", "1098", "" }
+            };
+            DateTime from = today.AddDays(-3).AddHours(6).AddMinutes(52), to = today.AddHours(9).AddMinutes(39);
+            List<string[]> rows = new List<string[]>();
+            for (int c = 0; c < codes.Length; c++)
+            {
+                int n = int.Parse(codes[c][1], CultureInfo.InvariantCulture);
+                for (int k = 0; k < n; k++)
+                {
+                    double f = n == 1 ? 0 : (double)k / (n - 1);
+                    // The name lookup stopped two days before the others.
+                    DateTime end = codes[c][0] == "0x80072EE7" ? to.AddDays(-2).AddMinutes(5) : to;
+                    DateTime t = from.AddTicks((long)((end - from).Ticks * (0.02 * c + f * (1.0 - 0.02 * c))));
+                    string text = "[" + codes[c][2] + "] Error: " + codes[c][0] + (codes[c][3].Length > 0 ? " " + codes[c][3] : "");
+                    rows.Add(new string[] { t.ToString("HH:mm:ss", CultureInfo.InvariantCulture), t.ToString("MM-dd-yyyy", CultureInfo.InvariantCulture), "Microsoft-Windows-AAD", "3", text });
+                }
+            }
+            rows.Sort(delegate (string[] a, string[] b) { return string.CompareOrdinal(b[1].Substring(6) + b[1] + b[0], a[1].Substring(6) + a[1] + a[0]); });
+            StringBuilder sb = new StringBuilder();
+            foreach (string[] r in rows)
+                sb.Append("<![LOG[").Append(r[4]).Append("]LOG]!><time=\"").Append(r[0]).Append(".000+000\" date=\"").Append(r[1])
+                  .Append("\" component=\"").Append(r[2]).Append("\" context=\"\" type=\"").Append(r[3]).Append("\" thread=\"1\" file=\"\">\r\n");
+            string path = Path.Combine(folder, "AAD-Operational.log");
+            File.WriteAllText(path, sb.ToString(), new UTF8Encoding(false));
+            return new string[] { path };
+        }
+
+        // Makes the logs of ShotAadFiles event logs, with the name of the channel, and reads the story again.
+        void ShotAsAad()
+        {
+            foreach (LogSource s in st.Sources)
+            {
+                if (s.Name == "AAD-Operational.log") { s.Name = "AAD/Operational"; s.Format = "evt"; }
+            }
+            FindingsStart();
+        }
+
+        // Explain this line for a row of the AAD log, for pictures.
+        Form ShotExplainAad()
+        {
+            int entry = -1;
+            for (int i = 0; i < st.Count; i++)
+                if (st.Msg[i].IndexOf("0xCAA20003", StringComparison.Ordinal) >= 0) { entry = i; break; }
+            if (entry < 0) return null;
+            SelectEntry(entry);
+            Explanation x = ExplainEntry(entry);
+            ExplainForm f = new ExplainForm(theme, x, st.Msg[entry]);
+            f.Size = new Size(Math.Min(Dpi.S(780), Width - Dpi.S(60)), Math.Min(Dpi.S(560), Height - Dpi.S(40)));
+            return f;
         }
 
         // Makes the two logs of ShotEventFiles event logs for the diagnosis, and reads the story again.
@@ -198,6 +263,8 @@ namespace LogVice
             else if (page == "story-collapsed") { stPanel.SetCollapsed(true); FitStory(); }
             else if (page == "story" || page == "story-detect") { stPanel.SetCollapsed(false); FitStory(); }
             else if (page == "story-events") shotQueue.Enqueue(delegate { ShotAsEvents(); });
+            else if (page == "story-aad") { shotQueue.Enqueue(delegate { ShotAsAad(); }); shotQueue.Enqueue(delegate { stPanel.SetCollapsed(false); FitStory(); }); }
+            else if (page == "explain-aad") { shotQueue.Enqueue(delegate { ShotAsAad(); }); shotQueue.Enqueue(delegate { ShowShotPage(ShotExplainAad(), true); }); }
             else if (page == "explain") ShowShotPage(ShotExplain(), true);
             else if (page != null && page.StartsWith("views")) ShotViews(page);
             else if (page == "watch") ShotWatch();

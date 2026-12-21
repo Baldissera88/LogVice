@@ -134,6 +134,14 @@ namespace LogVice
             public ClusterTag(uint code, Cluster c) { Code = code; C = c; }
         }
 
+        sealed class GroupTag
+        {
+            public int Src;
+            public List<KeyValuePair<uint, Cluster>> Members;
+            public List<StoryFact> Facts;
+            public GroupTag(int src, List<KeyValuePair<uint, Cluster>> members, List<StoryFact> facts) { Src = src; Members = members; Facts = facts; }
+        }
+
         sealed class FindingTag
         {
             public string Rule;
@@ -393,6 +401,7 @@ namespace LogVice
                 {
                     object tg;
                     if (tags.TryGetValue(f, out tg) && tg is ClusterTag) clusterCodes.Add(((ClusterTag)tg).Code);
+                    if (tg is GroupTag) foreach (KeyValuePair<uint, Cluster> mk in ((GroupTag)tg).Members) clusterCodes.Add(mk.Key);
                 }
                 Dictionary<uint, List<DlErr>> pendingDl = new Dictionary<uint, List<DlErr>>();
                 Dictionary<uint, int> chainLines = new Dictionary<uint, int>();
@@ -467,15 +476,18 @@ namespace LogVice
                 EventProblems(list, appProbs);
                 UniqueIds(list);
 
-                List<Problem> problems = new List<Problem>(), warnings = new List<Problem>(), notes = new List<Problem>();
+                // Real problems come before repeated codes, even when the codes are known errors.
+                List<Problem> problems = new List<Problem>(), warnings = new List<Problem>(), notes = new List<Problem>(), repeated = new List<Problem>();
                 foreach (Problem p in list)
                 {
-                    if (p.Severity == FactSeverity.Problem) problems.Add(p);
+                    if (p.Severity == FactSeverity.Problem && p.Kind == "cluster") repeated.Add(p);
+                    else if (p.Severity == FactSeverity.Problem) problems.Add(p);
                     else if (p.Severity == FactSeverity.Warning) warnings.Add(p);
                     else notes.Add(p);
                 }
                 List<Problem> kept = new List<Problem>();
                 foreach (Problem p in problems) if (kept.Count < MaxProblems) kept.Add(p);
+                foreach (Problem p in repeated) if (kept.Count < MaxProblems) kept.Add(p);
                 foreach (Problem p in warnings) if (kept.Count < MaxProblems) kept.Add(p);
                 int noteCount = 0;
                 foreach (Problem p in notes)
@@ -532,9 +544,38 @@ namespace LogVice
                 foreach (int e in f.Covers) AddEv(p, e);
                 if (f.Why.Length > 0) p.Checks.Add(f.Why);
                 ClusterTag ct = tag as ClusterTag;
+                GroupTag gt = tag as GroupTag;
                 FindingTag ft = tag as FindingTag;
                 RestartTag rt = tag as RestartTag;
-                if (ct != null)
+                if (gt != null)
+                {
+                    p.Id = "group|" + f.Log;
+                    p.Title = f.Short;
+                    p.Status = ProblemStatus.Warning;
+                    p.Members = gt.Members.Count;
+                    p.Attempts = 0;
+                    p.First = Store.NoTime; p.Last = Store.NoTime;
+                    List<KeyValuePair<uint, Cluster>> ordered = new List<KeyValuePair<uint, Cluster>>(gt.Members);
+                    ordered.Sort(delegate (KeyValuePair<uint, Cluster> a, KeyValuePair<uint, Cluster> b)
+                    {
+                        int c = b.Value.Count.CompareTo(a.Value.Count);
+                        return c != 0 ? c : a.Key.CompareTo(b.Key);
+                    });
+                    foreach (KeyValuePair<uint, Cluster> mk in ordered)
+                    {
+                        Cluster c = mk.Value;
+                        p.Attempts += c.Count;
+                        if (c.First != Store.NoTime && (p.First == Store.NoTime || c.First < p.First)) p.First = c.First;
+                        if (c.Last != Store.NoTime && (p.Last == Store.NoTime || c.Last > p.Last)) p.Last = c.Last;
+                        p.Codes.Add(HexLabel(mk.Key));
+                        string lab = HexLabel(mk.Key), sentence = lab;
+                        foreach (StoryFact x in gt.Facts) if (x.Short.StartsWith(lab, StringComparison.Ordinal)) { sentence = x.Text; break; }
+                        p.Parts.Add(lab + "|" + sentence);
+                    }
+                    p.Sub = Join(StoryText.Times(p.Attempts), tm);
+                    p.Meta = f.Text;
+                }
+                else if (ct != null)
                 {
                     p.Id = "code|" + HexLabel(ct.Code);
                     p.Title = HexLabel(ct.Code) + " " + StoryText.Times(ct.C.Count);
@@ -545,7 +586,7 @@ namespace LogVice
                     p.Sub = Join(StoryText.Times(ct.C.Count), tm);
                     p.Meta = f.Text;
                     foreach (int e in ct.C.Samples) AddEv(p, e);
-                    if (!StoryText.Known(ct.Code)) p.Fallback = "LogVice does not know this code. Search it with Lookup.";
+                    if (!StoryText.Known(ct.Code)) p.Fallback = "Not in LogVice's tables.";
                 }
                 else if (ft != null)
                 {

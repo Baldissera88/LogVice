@@ -65,6 +65,21 @@ namespace LogVice
             public int Count, Errors, LastSrc = -1, FirstEntry = -1, LastEntry = -1;
             public long First = Store.NoTime, Last = Store.NoTime;
             public readonly List<int> Samples = new List<int>();
+            // The words that the lines wrote after the code, and how many lines wrote each; lines with no words after the code.
+            public readonly Dictionary<string, int> Words = new Dictionary<string, int>(StringComparer.Ordinal);
+            public int NoWords;
+
+            // What the log says the code is: the words that every line has after it, or the most common ones with a note
+            // that there are others. Null when no line has words after the code.
+            public string Description()
+            {
+                string best = null;
+                int n = 0;
+                foreach (KeyValuePair<string, int> kv in Words)
+                    if (kv.Value > n || (kv.Value == n && string.CompareOrdinal(kv.Key, best) < 0)) { best = kv.Key; n = kv.Value; }
+                if (best == null) return null;
+                return Words.Count == 1 && NoWords == 0 ? best : best + " (and other messages)";
+            }
         }
 
         sealed partial class TsFail
@@ -339,8 +354,9 @@ namespace LogVice
             void Repeated(string m, int i, int o, long t, byte sv, int src)
             {
                 uint code;
+                int codeEnd;
                 if (m.IndexOf("0x", StringComparison.Ordinal) < 0 && m.IndexOf("0X", StringComparison.Ordinal) < 0) return;
-                if (!StoryScan.Hresult(m, out code)) return;
+                if (!StoryScan.HresultAt(m, out code, out codeEnd)) return;
                 Cluster c;
                 if (!clusters.TryGetValue(code, out c))
                 {
@@ -349,13 +365,26 @@ namespace LogVice
                     clusters[code] = c;
                     c.FirstEntry = i;
                     c.First = t;
+                    c.Last = t;
+                    c.LastSrc = src;
+                    c.LastEntry = i;
                 }
                 c.Count++;
                 if (sv == 3) c.Errors++;
-                c.Last = t;
-                c.LastSrc = src;
-                c.LastEntry = i;
+                // Event logs list the newest row first: the first and the last are by time, not by position.
+                if (t != Store.NoTime && (c.First == Store.NoTime || t < c.First)) { c.First = t; c.FirstEntry = i; }
+                if (t == Store.NoTime) { if (c.Last == Store.NoTime) { c.LastSrc = src; c.LastEntry = i; } }
+                else if (c.Last == Store.NoTime || t >= c.Last) { c.Last = t; c.LastSrc = src; c.LastEntry = i; }
                 if (c.Samples.Count < 8) c.Samples.Add(i);
+                string words = StoryScan.Following(m, codeEnd, 90);
+                if (words == null) c.NoWords++;
+                else
+                {
+                    int w;
+                    if (c.Words.TryGetValue(words, out w)) c.Words[words] = w + 1;
+                    else if (c.Words.Count < 8) c.Words[words] = 1;
+                    else c.NoWords++;
+                }
             }
 
             // ---------- ConfigMgr apps: AppEnforce ----------
@@ -1111,23 +1140,45 @@ namespace LogVice
                     foreach (Problem q in story.Problems)
                     {
                         if (q.Severity == FactSeverity.Problem) pp = true;
-                        else if (q.Severity == FactSeverity.Warning) { pw++; if (firstWarn == null) firstWarn = q; }
+                        else if (q.Severity == FactSeverity.Warning) { pw += Math.Max(1, q.Members); if (firstWarn == null) firstWarn = q; }
                     }
                     if (pp) story.Verdict = StoryVerdict.Problems;
                     else if (story.Verdict == StoryVerdict.Healthy && firstWarn != null)
                     {
                         story.Verdict = StoryVerdict.Warnings;
                         string w = (firstWarn.Sentence.Length > 0 ? firstWarn.Sentence : firstWarn.Title).TrimEnd('.');
-                        story.Headline = "No failures, but " + StoryText.Plural(pw, "warning", "warnings") + ": " + w + (pw > 1 ? " and more" : "") + ".";
+                        story.Headline = firstWarn.Members > 1 && pw == firstWarn.Members && firstWarn.Fact != null
+                            ? "No failures, but " + StoryText.Plural(pw, "warning", "warnings") + " in " + firstWarn.Fact.Log + "."
+                            : "No failures, but " + StoryText.Plural(pw, "warning", "warnings") + ": " + w + (pw > Math.Max(1, firstWarn.Members) ? " and more" : "") + ".";
                     }
                 }
                 if (story.Verdict == StoryVerdict.Problems && story.Top != null)
                 {
                     int others = 0;
                     for (int k = 1; k < story.Problems.Count; k++) if (story.Problems[k].Severity == FactSeverity.Problem) others++;
-                    story.Headline = story.Top.Sentence + (others > 0 ? " " + StoryText.Plural(others, "other problem", "other problems") + "." : "");
+                    story.Headline = (story.Top.Kind == "cluster" ? ClusterHeadline(story.Top) : story.Top.Sentence) + (others > 0 ? " " + StoryText.Plural(others, "other problem", "other problems") + "." : "");
+                    // Repeated codes are warnings, and they are counted as such: by their number, and the log they are in.
+                    int rw = 0;
+                    Problem group = null;
+                    bool repeated = false;
+                    foreach (Problem q in story.Problems)
+                    {
+                        if (q.Severity != FactSeverity.Warning) continue;
+                        rw += Math.Max(1, q.Members);
+                        if (q.Kind == "cluster") repeated = true;
+                        if (q.Members > 1) group = q;
+                    }
+                    if (repeated && rw > 0)
+                        story.Headline += " Also " + StoryText.Plural(rw, "warning", "warnings") + (group != null && group.Fact != null && rw == group.Members ? " in " + group.Fact.Log : "") + ".";
                 }
                 return story;
+            }
+
+            // A repeated code in a headline: the code, how often and what the tables say, without the days.
+            static string ClusterHeadline(Problem p)
+            {
+                string meaning = p.HasCode ? StoryText.CodeMeaning(StoryText.Convert(p.Code)) : null;
+                return p.Title + (meaning != null ? " (" + meaning + ")" : "") + ".";
             }
 
             string Headline(List<StoryFact> facts, string tsHeadline, int appsTotal, int appsBad, string appsHeadline, StoryVerdict v, string logs, string range)
@@ -1136,7 +1187,7 @@ namespace LogVice
                 foreach (StoryFact f in facts)
                 {
                     if (f.Severity == FactSeverity.Problem) problems++;
-                    else if (f.Severity == FactSeverity.Warning) warnings++;
+                    else if (f.Severity == FactSeverity.Warning) warnings += Math.Max(1, f.Members);
                 }
                 string head = null;
                 int used = 0;
@@ -1158,7 +1209,9 @@ namespace LogVice
                     string s = f.Short.Length > 0 ? f.Short : StoryText.Trim(f.Text, 90);
                     int rest = (v == StoryVerdict.Problems ? problems : warnings) - 1;
                     if (v == StoryVerdict.Problems) return s.TrimEnd('.') + (rest > 0 ? ", and " + StoryText.Plural(rest, "other problem", "other problems") : "") + ".";
-                    return "No failures, but " + StoryText.Plural(warnings, "warning", "warnings") + ": " + s.TrimEnd('.') + (rest > 0 ? " and more" : "") + ".";
+                    // One log with several repeated codes: say how many, and where.
+                    if (f.Members > 1 && warnings == f.Members) return "No failures, but " + StoryText.Plural(warnings, "warning", "warnings") + " in " + f.Log + ".";
+                    return "No failures, but " + StoryText.Plural(warnings, "warning", "warnings") + ": " + s.TrimEnd('.') + (warnings > Math.Max(1, f.Members) ? " and more" : "") + ".";
                 }
                 return "Something needs a look.";
             }
@@ -1641,25 +1694,106 @@ namespace LogVice
                 facts.Add(f);
             }
 
+            // "18 Dec 09:23 – 21 Dec 09:20", or "at 09:23" when it is one moment.
+            string SpanText(long first, long last)
+            {
+                if (first != Store.NoTime && last != Store.NoTime && last - first >= TimeSpan.TicksPerMinute) return Fmt(first) + " \u2013 " + Fmt(last);
+                long t = first != Store.NoTime ? first : last;
+                return t == Store.NoTime ? "" : "at " + Fmt(t);
+            }
+
+            // Repeated codes. One that LogVice knows as an error that matters is a problem; the others are warnings, and when a
+            // log has more than 3 of them they become one row, so that they do not crowd out what really failed.
             void Clusters(List<StoryFact> facts)
             {
+                List<StoryFact> warn = new List<StoryFact>();
+                Dictionary<StoryFact, KeyValuePair<uint, Cluster>> of = new Dictionary<StoryFact, KeyValuePair<uint, Cluster>>();
                 foreach (KeyValuePair<uint, Cluster> kv in clusters)
                 {
                     Cluster c = kv.Value;
                     if (c.Count < 3 || usedCodes.Contains(kv.Key)) continue;
+                    bool known = StoryText.Known(kv.Key);
                     StoryFact f = new StoryFact();
-                    f.Severity = c.Errors >= 20 ? FactSeverity.Problem : FactSeverity.Warning; f.Kind = "cluster"; f.Weight = 5;
+                    f.Severity = known && c.Errors >= 20 ? FactSeverity.Problem : FactSeverity.Warning; f.Kind = "cluster"; f.Weight = 5;
                     f.Time = c.Last; f.Entry = c.FirstEntry;
-                    string span = c.First != Store.NoTime && c.Last != Store.NoTime && c.Last - c.First >= TimeSpan.TicksPerMinute ? " between " + Fmt(c.First) + " and " + Fmt(c.Last) : c.First != Store.NoTime ? " at " + Fmt(c.First) : "";
-                    string lastIn = c.LastEntry >= 0 ? ", last in " + st.Sources[srcOf[c.LastEntry]].Name : "";
-                    f.Text = StoryText.HresultText(kv.Key) + " " + StoryText.Times(c.Count) + span + lastIn + ".";
-                    f.Short = "0x" + kv.Key.ToString("X8", CultureInfo.InvariantCulture) + " " + StoryText.Times(c.Count);
+                    string label = "0x" + kv.Key.ToString("X8", CultureInfo.InvariantCulture);
+                    string head;
+                    if (known) head = StoryText.HresultText(kv.Key);
+                    else
+                    {
+                        // The log's own words, when it has some. LogVice does not say what an unknown code means.
+                        string words = c.Description();
+                        head = words != null ? label + " " + words : label;
+                    }
+                    string span = SpanText(c.First, c.Last);
+                    string where = nsrc > 1 && c.LastEntry >= 0 ? ", in " + st.Sources[srcOf[c.LastEntry]].Name : "";
+                    f.Text = head + " \u2014 " + StoryText.Times(c.Count) + (span.Length > 0 ? ", " + span : "") + where;
+                    f.Short = label + " " + StoryText.Times(c.Count);
                     string next = ErrorAdvice.Next(kv.Key);
-                    f.Why = !string.IsNullOrEmpty(next) ? next : StoryText.CodeMeaning(kv.Key) == null ? "LogVice does not know this code. Search it with Lookup and in the vendor's documentation." : "";
+                    f.Why = !string.IsNullOrEmpty(next) ? next : "";
                     f.Covers = c.Samples.ToArray();
-                    facts.Add(f);
-                    TagLast(facts, new ClusterTag(kv.Key, c));
+                    of[f] = kv;
+                    if (f.Severity == FactSeverity.Warning) warn.Add(f);
+                    else { facts.Add(f); TagLast(facts, new ClusterTag(kv.Key, c)); }
                 }
+                // Warnings: by log, in a stable order.
+                warn.Sort(delegate (StoryFact a, StoryFact b) { return string.CompareOrdinal(a.Short, b.Short); });
+                Dictionary<int, int> perLog = new Dictionary<int, int>();
+                foreach (StoryFact f in warn)
+                {
+                    int src = of[f].Value.LastSrc;
+                    int n;
+                    perLog.TryGetValue(src, out n);
+                    perLog[src] = n + 1;
+                }
+                List<int> grouped = new List<int>();
+                foreach (KeyValuePair<int, int> kv in perLog) if (kv.Value > 3) grouped.Add(kv.Key);
+                grouped.Sort();
+                foreach (StoryFact f in warn)
+                {
+                    if (grouped.Contains(of[f].Value.LastSrc)) continue;
+                    facts.Add(f);
+                    TagLast(facts, new ClusterTag(of[f].Key, of[f].Value));
+                }
+                foreach (int src in grouped)
+                {
+                    List<KeyValuePair<uint, Cluster>> m = new List<KeyValuePair<uint, Cluster>>();
+                    List<StoryFact> mf = new List<StoryFact>();
+                    foreach (StoryFact f in warn) if (of[f].Value.LastSrc == src) { m.Add(of[f]); mf.Add(f); }
+                    GroupFact(facts, src, m, mf);
+                }
+            }
+
+            void GroupFact(List<StoryFact> facts, int src, List<KeyValuePair<uint, Cluster>> m, List<StoryFact> mf)
+            {
+                int total = 0, errors = 0;
+                long first = Store.NoTime, last = Store.NoTime;
+                int firstEntry = -1;
+                string provider = null;
+                bool same = true;
+                List<int> covers = new List<int>();
+                for (int k = 0; k < m.Count; k++)
+                {
+                    Cluster c = m[k].Value;
+                    total += c.Count; errors += c.Errors;
+                    if (c.First != Store.NoTime && (first == Store.NoTime || c.First < first)) { first = c.First; firstEntry = c.FirstEntry; }
+                    if (c.Last != Store.NoTime && (last == Store.NoTime || c.Last > last)) last = c.Last;
+                    string lab = c.FirstEntry >= 0 ? Label(c.FirstEntry) : "";
+                    if (provider == null) provider = lab; else if (provider != lab) same = false;
+                    if (covers.Count < 40) foreach (int e in c.Samples) if (covers.Count < 40) covers.Add(e);
+                }
+                string log = st.Sources[src].Name;
+                if (!same || string.IsNullOrEmpty(provider)) provider = log;
+                StoryFact g = new StoryFact();
+                g.Severity = FactSeverity.Warning; g.Kind = "cluster"; g.Weight = 5;
+                g.Members = m.Count; g.Log = log;
+                g.Time = last; g.Entry = firstEntry >= 0 ? firstEntry : m[0].Value.FirstEntry;
+                string span = SpanText(first, last);
+                g.Text = provider + " wrote " + StoryText.Plural(m.Count, "different " + (errors > 0 ? "error" : "warning") + " code", "different " + (errors > 0 ? "error" : "warning") + " codes") + " " + StoryText.Times(total) + (span.Length > 0 ? " (" + span + ")" : "");
+                g.Short = log + ": " + StoryText.Plural(m.Count, "code", "codes");
+                g.Covers = covers.ToArray();
+                facts.Add(g);
+                tags[g] = new GroupTag(src, m, mf);
             }
 
             void Findings(List<StoryFact> facts)

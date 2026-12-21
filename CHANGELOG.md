@@ -6,7 +6,8 @@ All versions of LogVice, newest first. LogVice was called Trace Lens up to versi
 
 | Version | Highlights | Upgrade |
 |---|---|---|
-| **3.4.0** (latest) | What happened is better at telling what went wrong: the cause of a failed MSI install, a download that failed before the install, the detection rule, the step of a task sequence, and what the Windows event logs say | Run the MSI, or select Install in the status bar or on the bar when LogVice says a new version is out. It replaces Trace Lens and any earlier version |
+| **3.4.1** (latest) | What happened reads better for logs that repeat the same codes: a time column that fits, the log's own words for a code, and repeated codes in one row | Run the MSI, or select Install in the status bar or on the bar when LogVice says a new version is out. It replaces Trace Lens and any earlier version |
+| 3.4.0 | What happened is better at telling what went wrong: the cause of a failed MSI install, a download that failed before the install, the detection rule, the step of a task sequence, and what the Windows event logs say | |
 | 3.3.1 | The update waits for another installation to finish, and tries again, instead of stopping with "Another installation is running" | |
 | 3.3.0 | What happened: a short story of the open logs above the log list, and Explain this line | |
 | 3.2.0 | The version card is now a small chip after the page title, and a slim bar that shows only when a new version is ready | |
@@ -35,6 +36,30 @@ All versions of LogVice, newest first. LogVice was called Trace Lens up to versi
 | 1.1.0 | Windows 11 style with light and dark themes | |
 
 ![LogVice in the Vice theme](docs/images/main-vice.png)
+
+## LogVice 3.4.1
+
+21 December 2026.
+
+| | |
+|---|---|
+| Product code | `{B4D18453-4696-4C65-ABDA-E7F1E02FD02E}` |
+| Upgrade code | `{2A8DF866-E6D4-4A44-ABAC-C64CA0D367B3}` (unchanged) |
+| Files | `LogVice.msi`, `LogVice.exe`, `SHA256SUMS.txt` |
+
+LogVice 3.4.1 looks and works as 3.4.0. It fixes how What happened reads a log that repeats a few error codes hundreds of times, such as the AAD/Operational event log: the times no longer run into the text, the same sentence is no longer said three times, and repeated codes no longer crowd out what really failed.
+
+### Changed
+
+- **The time column fits.** Its width is measured from the widest time with the font and scale in use, in both layouts, so "21 Dec 09:39" no longer runs into the text. When every row is from one day only the time is shown ("09:39"); when they span days the date comes with it.
+- **An unknown code is not a cause.** It has no "most likely cause" line and no "What to check", and "unknown code" is gone from the headline and the rows. At most one short line says "Not in LogVice's tables", with a **Look up** link that opens Lookup with the code.
+- **The log's own words.** For a repeated code that LogVice's tables do not know, the row uses the text that follows the code in the line, cut to about 90 characters, for example "0xCAA20003 Authorization grant failed for this assertion — 20 times, 18 Dec 09:23 – 21 Dec 09:20". It is used only when the lines say the same; otherwise the most common words are used and the row says "(and other messages)". LogVice never adds a meaning of its own.
+- **Repeated codes are warnings.** A repeated code is a problem only when LogVice's tables know it as an error that matters, and even then it comes after failed installs, services and the other real problems. When one log has more than three repeated codes they are one row, such as "Microsoft-Windows-AAD wrote 6 different error codes 395 times (18 Dec 06:52 – 21 Dec 09:39)", with the codes and a **Show them** link that shows only their lines in the list.
+- **The headline counts right**: "No failures, but 6 warnings in AAD/Operational." or "Contoso Timesheet 4.2 failed to install. Also 6 warnings in AAD/Operational."
+- **No tooltip over the rows.** A row shows its whole text (up to four lines), so the tooltip that covered the rows under it is gone.
+- **"and N more" is the number of rows that are not shown**, and it offers Findings only when those rows are in Findings. Repeated codes open their lines in the list.
+- **Explain this line** for such a row names the code once ("not in LogVice's tables"), quotes the words of the line, and says which repeated code the line is part of.
+- **The first row is never cut off** in a small window at a large scale (for example 150%).
 
 ## LogVice 3.4.0
 
@@ -717,13 +742,14 @@ LogVice needs Windows 10, Windows 11 or Windows Server 2016 or later. It runs on
 
 | Package | How to upgrade from an earlier version |
 | --- | --- |
-| LogVice.msi | Run the 3.4.0 MSI. It replaces Trace Lens or an earlier LogVice in place, with no uninstall needed |
+| LogVice.msi | Run the 3.4.1 MSI. It replaces Trace Lens or an earlier LogVice in place, with no uninstall needed |
 | LogVice.exe (portable) | Delete TraceLens.exe and use LogVice.exe. Your settings are copied on first start |
 
 | MSI setting | Value |
 | --- | --- |
 | Install command | `msiexec /i LogVice.msi /qn` |
-| Uninstall command | `msiexec /x {4B775112-1C92-4092-89E0-077973CB8E29} /qn` |
+| Uninstall command | `msiexec /x {B4D18453-4696-4C65-ABDA-E7F1E02FD02E} /qn` |
+| Product code (3.4.1) | `{B4D18453-4696-4C65-ABDA-E7F1E02FD02E}` |
 | Product code (3.4.0) | `{4B775112-1C92-4092-89E0-077973CB8E29}` |
 | Product code (3.3.1) | `{21260890-8AF3-4B90-9E11-E0B87E6DADCE}` |
 | Product code (3.3.0) | `{DC3FC846-A8D0-4A07-BEBD-07CF500A54A4}` |
@@ -758,7 +784,7 @@ LogVice needs Windows 10, Windows 11 or Windows Server 2016 or later. It runs on
 | Install context | System, per machine |
 | Restart | Not needed |
 
-In Intune or ConfigMgr, add 3.4.0 as a new app that supersedes the earlier version and detects the new product code. Devices then upgrade without an uninstall step.
+In Intune or ConfigMgr, add 3.4.1 as a new app that supersedes the earlier version and detects the new product code. Devices then upgrade without an uninstall step.
 
 ## Known limitations
 

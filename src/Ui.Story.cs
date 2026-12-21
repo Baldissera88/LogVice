@@ -38,7 +38,9 @@ namespace LogVice
         public int Ordinal;
         // The lines under the text: kind 0 plain, 1 cause, 2 fallback, 3 what to check.
         public readonly List<string[]> Sub = new List<string[]>();
-        public bool LinkLine, LinkLog;
+        public bool LinkLine, LinkLog, LinkLookup, LinkGroup;
+        // The time as it is drawn: the time alone when every row is from one day, else with the date.
+        public string TimeText = "";
     }
 
     // A piece of text or a link at a place in the panel. Hit: 0 none, 1 the line of the cause, 2 open the MSI log.
@@ -66,11 +68,18 @@ namespace LogVice
         readonly List<int> rowH = new List<int>();
         readonly List<List<PanelItem>> rowItems = new List<List<PanelItem>>();
         int moreTop, moreH;
+        // The width of the time column, from the widest time that a row shows.
+        int timeW;
+        // Where the rows come from: the problems (then Story.More facts are not extra rows) or the facts.
+        bool fromProblems;
+        // 0 nothing hidden, 1 the hidden rows are all known problems of Findings, 2 all are repeated codes, 3 other.
+        int moreKind;
         int tipRow = -2;
         PanelItem tipLink;
         public ToolTip Tips;
         public event Action<StoryFact> FactClicked;
-        public event Action<Problem> ProblemClicked, CauseClicked, LogClicked;
+        public event Action<Problem> ProblemClicked, CauseClicked, LogClicked, LookupClicked, CodesClicked;
+        public event Action<List<Problem>> HiddenClicked;
         public event EventHandler CopyClicked, FindingsClicked, ToggleClicked;
 
         public StoryPanel()
@@ -116,6 +125,43 @@ namespace LogVice
             get { return story; }
         }
 
+        // For the tests and the pictures: the time that a row shows, the widest of them in pixels, where the text starts,
+        // and how many rows are shown and hidden.
+        public string RowTimeText(int i)
+        {
+            return i >= 0 && i < rows.Count ? rows[i].TimeText : "";
+        }
+
+        public int TimeWidth
+        {
+            get { return timeW; }
+        }
+
+        public int TextStart
+        {
+            get { return TextLeft; }
+        }
+
+        public int TimeStart
+        {
+            get { return Dpi.S(54); }
+        }
+
+        public int VisibleCount
+        {
+            get { return visibleFacts; }
+        }
+
+        public int HiddenCount
+        {
+            get { return hiddenFacts; }
+        }
+
+        public string MoreText
+        {
+            get { return hiddenFacts > 0 ? "and " + hiddenFacts + " more" : ""; }
+        }
+
         public bool IsCollapsed
         {
             get { return collapsed; }
@@ -143,7 +189,8 @@ namespace LogVice
         void MakeRows()
         {
             rows.Clear();
-            if (story.Problems.Count > 0 || story.Good != null)
+            fromProblems = story.Problems.Count > 0 || story.Good != null;
+            if (fromProblems)
             {
                 int detail = 0;
                 foreach (Problem p in story.Problems)
@@ -154,7 +201,8 @@ namespace LogVice
                     r.Text = p.Sentence.Length > 0 ? p.Sentence : p.Title;
                     r.Problem = p;
                     r.Fact = p.Fact;
-                    if (p.Status != ProblemStatus.Note && detail < 2) { r.Ordinal = detail; detail++; r.Detail = true; FillSub(r, p); }
+                    bool group = p.Id.StartsWith("group|", StringComparison.Ordinal);
+                    if (p.Status != ProblemStatus.Note && (detail < 2 || group)) { r.Ordinal = Math.Min(detail, 1); detail++; r.Detail = true; FillSub(r, p); }
                     rows.Add(r);
                 }
                 if (story.Good != null)
@@ -167,6 +215,7 @@ namespace LogVice
                     r.Fact = story.Good.Fact;
                     rows.Add(r);
                 }
+                SetTimeTexts();
                 return;
             }
             foreach (StoryFact f in story.Facts)
@@ -178,6 +227,31 @@ namespace LogVice
                 r.Fact = f;
                 rows.Add(r);
             }
+            SetTimeTexts();
+        }
+
+        // Every row from one day: the time alone. Else the date and the time.
+        void SetTimeTexts()
+        {
+            bool many = false;
+            DateTime day = DateTime.MinValue;
+            foreach (PanelRow r in rows)
+            {
+                if (r.Time == Store.NoTime) continue;
+                DateTime d = new DateTime(r.Time).Date;
+                if (day == DateTime.MinValue) day = d;
+                else if (d != day) many = true;
+            }
+            foreach (PanelRow r in rows) r.TimeText = r.Time == Store.NoTime ? "" : StoryText.Clock(r.Time, many);
+        }
+
+        // Cut from the widest time label, with the font and the scale that are in use.
+        void MeasureTimes()
+        {
+            int w = Dpi.S(44);
+            foreach (PanelRow r in rows)
+                if (r.TimeText.Length > 0) w = Math.Max(w, Draw.Measure(r.TimeText, Fonts.Small).Width + Dpi.S(6));
+            timeW = w;
         }
 
         static void FillSub(PanelRow r, Problem p)
@@ -188,7 +262,20 @@ namespace LogVice
                 bool inOpenLog = p.Cause.Entry >= 0 || (p.Log != null && p.Log.Open && !string.IsNullOrEmpty(p.Cause.LogPath));
                 r.LinkLine = inOpenLog;
             }
+            else if (p.Fallback.Length > 0 && p.Id.StartsWith("code|", StringComparison.Ordinal))
+            {
+                // An unknown code is not a cause: one short line, and a way to look it up.
+                r.Sub.Add(new string[] { "2", "Not in LogVice's tables \u2014" });
+                r.LinkLookup = true;
+            }
             else if (p.Fallback.Length > 0) r.Sub.Add(new string[] { "2", p.Fallback });
+            if (p.Id.StartsWith("group|", StringComparison.Ordinal) && p.Codes.Count > 0)
+            {
+                List<string> shown = new List<string>();
+                for (int i = 0; i < p.Codes.Count && i < 6; i++) shown.Add(p.Codes[i] + " (" + CountOf(p, i) + ")");
+                r.Sub.Add(new string[] { "0", string.Join(", ", shown.ToArray()) + (p.Codes.Count > 6 ? " and " + (p.Codes.Count - 6) + " more" : "") });
+                r.LinkGroup = true;
+            }
             if (p.Also.Length > 0) r.Sub.Add(new string[] { "0", p.Also });
             if (p.Rule.Length > 0) r.Sub.Add(new string[] { "0", p.Rule });
             if (p.Checks.Count > 0)
@@ -198,6 +285,17 @@ namespace LogVice
                 r.Sub.Add(new string[] { "3", "What to check: " + string.Join("  \u2022  ", c.ToArray()) });
             }
             r.LinkLog = p.Log != null && p.Log.Path.Length > 0 && !p.Log.Open;
+        }
+
+        // How many lines the code of the problem has: the number in its part's sentence ("20 times").
+        static string CountOf(Problem p, int i)
+        {
+            string part = i < p.Parts.Count ? p.Parts[i] : "";
+            int k = part.IndexOf(" \u2014 ", StringComparison.Ordinal);
+            if (k < 0) return "";
+            string tail = part.Substring(k + 3);
+            int e = tail.IndexOf(" times", StringComparison.Ordinal);
+            return e > 0 ? tail.Substring(0, e) + "\u00D7" : "";
         }
 
         public void SetCollapsed(bool c)
@@ -220,7 +318,7 @@ namespace LogVice
 
         int TextLeft
         {
-            get { return Dpi.S(14) + Dpi.S(18) + Dpi.S(66); }
+            get { return Dpi.S(54) + Math.Max(Dpi.S(44), timeW) + Dpi.S(8); }
         }
 
         int TextWidth
@@ -233,13 +331,20 @@ namespace LogVice
             get { return !collapsed && !busy && rows.Count > 0; }
         }
 
+        // The whole text of a row is drawn, up to 4 lines, so that no tooltip is needed to read it.
+        int TextLines(string text)
+        {
+            int one = Fonts.Ui.Height;
+            int h = Draw.WrapHeight(text, Fonts.Ui, TextWidth);
+            return Math.Max(1, Math.Min(4, (h + one / 2) / Math.Max(1, one)));
+        }
+
         // Works out the height of a row at a level of detail (0 nothing under the text, 1 the cause and the links, 2 also what
         // to check) and the pieces under the text. The pieces are placed from the top of the row.
         int RowHeight(PanelRow r, int level, int top, List<PanelItem> items)
         {
             int one = Fonts.Ui.Height;
-            int h = Draw.WrapHeight(r.Text, Fonts.Ui, TextWidth);
-            int lines = Math.Max(1, Math.Min(2, (h + one / 2) / Math.Max(1, one)));
+            int lines = TextLines(r.Text);
             int y = top + Dpi.S(5) + lines * one;
             if (level > 0 && r.Detail)
             {
@@ -260,7 +365,7 @@ namespace LogVice
                     items.Add(it);
                     y += n * sm + Dpi.S(1);
                 }
-                if (r.LinkLine || r.LinkLog)
+                if (r.LinkLine || r.LinkLog || r.LinkLookup || r.LinkGroup)
                 {
                     // The links sit at the end of the cause line when they fit there, else on a line of their own.
                     int x = TextLeft;
@@ -272,12 +377,14 @@ namespace LogVice
                     {
                         x = cause.R.X + Draw.Measure(cause.Text, Fonts.Small).Width + Dpi.S(14);
                         ly = cause.R.Y;
-                        int need = (r.LinkLine ? Draw.Measure("Go to the line", Fonts.Small).Width + Dpi.S(18) : 0) + (r.LinkLog ? Draw.Measure("Open the MSI log", Fonts.Small).Width + Dpi.S(4) : 0);
+                        int need = (r.LinkLine ? Draw.Measure("Go to the line", Fonts.Small).Width + Dpi.S(18) : 0) + (r.LinkLog ? Draw.Measure("Open the MSI log", Fonts.Small).Width + Dpi.S(4) : 0) + (r.LinkLookup ? Draw.Measure("Look up", Fonts.Small).Width + Dpi.S(4) : 0);
                         if (x + need <= TextLeft + w) own = false;
                     }
                     if (own) { x = TextLeft; ly = y + Dpi.S(3); }
                     if (r.LinkLine) x = AddLink(items, "Go to the line", 1, x, ly, sm);
                     if (r.LinkLog) x = AddLink(items, "Open the MSI log", 2, x, ly, sm);
+                    if (r.LinkLookup) x = AddLink(items, "Look up", 3, x, ly, sm);
+                    if (r.LinkGroup) x = AddLink(items, "Show them", 4, x, ly, sm);
                     if (own) y += sm + Dpi.S(4);
                 }
             }
@@ -305,13 +412,25 @@ namespace LogVice
             visibleFacts = 0;
             hiddenFacts = 0;
             moreTop = moreH = 0;
+            moreKind = 0;
             hotLink = null;
+            MeasureTimes();
+            int extra = fromProblems ? 0 : story.More;
+            int minFloor = 0;
             int want = Collapsed;
             if (Expanded && Width > 40)
             {
                 int y = HeaderHeight + Dpi.S(2);
                 int room = Math.Max(Collapsed, maxHeight) - Gap - Dpi.S(8);
                 int moreRow = Fonts.Ui.Height + Dpi.S(10);
+                // The first row is always shown whole, even in a small window at a large scale: the panel takes what it needs for it.
+                if (rows.Count > 0)
+                {
+                    int first = RowHeight(rows[0], 0, y, new List<PanelItem>());
+                    int floor = y + first + (rows.Count > 1 || story.More > 0 ? moreRow : 0) + Dpi.S(8) + Gap;
+                    if (floor > maxHeight) minFloor = floor;
+                    room = Math.Max(room, floor - Gap - Dpi.S(8));
+                }
                 // The first problems get the cause and what to check when there is room for them and for a few more rows;
                 // when there is not, less is drawn under them, down to the sentences alone.
                 int[][] passes = { new int[] { 2, 2 }, new int[] { 2, 1 }, new int[] { 1, 1 }, new int[] { 1, 0 }, new int[] { 0, 0 } };
@@ -326,7 +445,7 @@ namespace LogVice
                     for (int k = 0; k < rows.Count; k++)
                     {
                         PanelRow r = rows[k];
-                        int left = rows.Count - k - 1 + story.More;
+                        int left = rows.Count - k - 1 + extra;
                         int level = r.Detail ? passes[pass][r.Ordinal] : 0;
                         List<PanelItem> items = new List<PanelItem>();
                         int h = RowHeight(r, level, yy, items);
@@ -340,14 +459,44 @@ namespace LogVice
                     }
                     if (visibleFacts >= (pass < 3 ? two : 1) || pass == passes.Length - 1) { y = yy; break; }
                 }
-                hiddenFacts = rows.Count - visibleFacts + story.More;
-                if (hiddenFacts > 0) { moreTop = y; moreH = moreRow; y += moreRow; }
+                hiddenFacts = rows.Count - visibleFacts + extra;
+                if (hiddenFacts > 0) { moreTop = y; moreH = moreRow; y += moreRow; moreKind = HiddenKind(); }
                 want = y + Dpi.S(8) + Gap;
             }
-            want = Math.Max(Collapsed, Math.Min(want, Math.Max(Collapsed, maxHeight)));
+            want = Math.Max(Collapsed, Math.Min(want, Math.Max(Math.Max(Collapsed, maxHeight), minFloor)));
             if (Height != want) Height = want;
             PlaceButtons();
             Invalidate();
+        }
+
+        // What the rows that did not fit are: the known problems that Findings lists, repeated codes, or other things.
+        int HiddenKind()
+        {
+            if (extra0()) return 1;
+            int findings = 0, codes = 0, n = 0;
+            for (int k = visibleFacts; k < rows.Count; k++)
+            {
+                Problem p = rows[k].Problem;
+                n++;
+                if (p == null) continue;
+                if (p.Id.StartsWith("finding|", StringComparison.Ordinal)) findings++;
+                else if (p.Id.StartsWith("code|", StringComparison.Ordinal) || p.Id.StartsWith("group|", StringComparison.Ordinal)) codes++;
+            }
+            if (n > 0 && findings == n) return 1;
+            if (n > 0 && codes == n) return 2;
+            return 3;
+        }
+
+        bool extra0()
+        {
+            return !fromProblems && story.More > 0;
+        }
+
+        public List<Problem> HiddenProblems()
+        {
+            List<Problem> l = new List<Problem>();
+            for (int k = visibleFacts; k < rows.Count; k++) if (rows[k].Problem != null) l.Add(rows[k].Problem);
+            return l;
         }
 
         void PlaceButtons()
@@ -409,10 +558,10 @@ namespace LogVice
                 if (isKb && ShowFocusCues) Draw.Stroke(g, new RectangleF(r.X, r.Y, r.Width - 1, r.Height - 1), Dpi.F(6), theme.Accent, Dpi.F(1.5f));
                 float dd = Dpi.F(8);
                 Draw.Fill(g, new RectangleF(Dpi.S(37), r.Y + Dpi.S(5) + (Fonts.Ui.Height - dd) / 2f, dd, dd), dd / 2f, StoryLook.Tint(theme, f.Severity));
-                string tm = f.Time == Store.NoTime ? "" : story.Time(f.Time);
-                Draw.Text(g, tm, Fonts.Small, new Rectangle(Dpi.S(54), r.Y + Dpi.S(5), Dpi.S(70), Fonts.Ui.Height), theme.Text3, Draw.Line);
+                string tm = f.TimeText;
+                Draw.Text(g, tm, Fonts.Small, new Rectangle(Dpi.S(54), r.Y + Dpi.S(5), TextLeft - Dpi.S(54) - Dpi.S(4), Fonts.Ui.Height), theme.Text3, Draw.Line);
                 int one = Fonts.Ui.Height;
-                int lines = Math.Max(1, Math.Min(2, (Draw.WrapHeight(f.Text, Fonts.Ui, TextWidth) + one / 2) / Math.Max(1, one)));
+                int lines = TextLines(f.Text);
                 Rectangle tr = new Rectangle(TextLeft, r.Y + Dpi.S(5), TextWidth, lines * one + Dpi.S(2));
                 Draw.Text(g, f.Text, Fonts.Ui, tr, theme.Text, Draw.Wrap | TextFormatFlags.EndEllipsis);
                 foreach (PanelItem it in rowItems[k])
@@ -435,7 +584,8 @@ namespace LogVice
                 bool isHot = hotRow == -3;
                 if (isHot) Draw.Fill(g, r, Dpi.F(6), theme.Hover);
                 if (kb == -3 && Focused && ShowFocusCues) Draw.Stroke(g, new RectangleF(r.X, r.Y, r.Width - 1, r.Height - 1), Dpi.F(6), theme.Accent, Dpi.F(1.5f));
-                Draw.Text(g, "and " + hiddenFacts + " more. Show them in Findings", Fonts.Small, new Rectangle(TextLeft, r.Y, TextWidth, r.Height), theme.Accent, Draw.Line);
+                string moreText = "and " + hiddenFacts + " more" + (moreKind == 1 ? ". Show them in Findings" : moreKind == 2 ? ". Show their lines" : "");
+                Draw.Text(g, moreText, Fonts.Small, new Rectangle(TextLeft, r.Y, TextWidth, r.Height), theme.Accent, Draw.Line);
             }
         }
 
@@ -484,14 +634,10 @@ namespace LogVice
                 tipRow = h;
                 tipLink = link;
                 string tip = "";
-                if (link != null) tip = link.Hit == 2 ? "Open the installer's own log, merged in and read-only" : "Go to the line that says it";
+                if (link != null) tip = link.Hit == 2 ? "Open the installer's own log, merged in and read-only" : link.Hit == 3 ? "Search this code in Lookup" : link.Hit == 4 ? "Show only the lines with these codes" : "Go to the line that says it";
                 else if (h == -2) tip = Expanded ? "Fold this panel" : "Show the problems";
-                else if (h >= 0)
-                {
-                    PanelRow f = rows[h];
-                    tip = f.Text + (f.Fact != null && f.Fact.Why.Length > 0 ? "\r\nCheck: " + f.Fact.Why : "") + "\r\nSelect it to go to the line.";
-                }
-                else if (h == -3) tip = "Open Findings to see the rest";
+                // A row shows all of its text, so it has no tooltip that could cover the rows under it.
+                else if (h == -3) tip = moreKind == 1 ? "Open Findings to see the rest" : moreKind == 2 ? "Show only the lines with these codes" : "";
                 Tips.SetToolTip(this, tip);
             }
         }
@@ -519,13 +665,19 @@ namespace LogVice
         {
             if (r.Problem == null) return;
             if (hit == 2) { if (LogClicked != null) LogClicked(r.Problem); }
+            else if (hit == 3) { if (LookupClicked != null) LookupClicked(r.Problem); }
+            else if (hit == 4) { if (CodesClicked != null) CodesClicked(r.Problem); }
             else if (CauseClicked != null) CauseClicked(r.Problem);
         }
 
         void Activate(int h)
         {
             if (h == -2) { if (ToggleClicked != null) ToggleClicked(this, EventArgs.Empty); }
-            else if (h == -3) { if (FindingsClicked != null) FindingsClicked(this, EventArgs.Empty); }
+            else if (h == -3)
+            {
+                if (moreKind == 2) { if (HiddenClicked != null) HiddenClicked(HiddenProblems()); }
+                else if (moreKind != 3 && FindingsClicked != null) FindingsClicked(this, EventArgs.Empty);
+            }
             else if (h >= 0 && h < visibleFacts)
             {
                 PanelRow r = rows[h];
@@ -724,6 +876,18 @@ namespace LogVice
             stPanel.ProblemClicked += delegate (Problem p) { StoryGoProblem(p); };
             stPanel.CauseClicked += delegate (Problem p) { GoToCause(p); };
             stPanel.LogClicked += delegate (Problem p) { OpenRelatedLog(p); };
+            stPanel.LookupClicked += delegate (Problem p) { ShowLookup(p.CodeText.Length > 0 ? p.CodeText : null); };
+            stPanel.CodesClicked += delegate (Problem p) { ShowLinesOfCodes(p.Codes); };
+            stPanel.HiddenClicked += delegate (List<Problem> l)
+            {
+                List<string> codes = new List<string>();
+                foreach (Problem p in l)
+                {
+                    if (p.Codes.Count > 0) codes.AddRange(p.Codes);
+                    else if (p.CodeText.Length > 0) codes.Add(p.CodeText);
+                }
+                ShowLinesOfCodes(codes);
+            };
             stPanel.CopyClicked += delegate { CopyStory(); };
             stPanel.FindingsClicked += delegate { ShowFindingsBeside(); };
             stPanel.ToggleClicked += delegate
@@ -965,6 +1129,24 @@ namespace LogVice
             if (SelectEntry(entry)) { grid.Focus(); return; }
             afterView = delegate { SelectEntry(entry); if (grid.Visible) grid.Focus(); };
             ClearFilters();
+        }
+
+        // Only the lines that have one of the codes, in the list; clearing the filter brings the rest back.
+        void ShowLinesOfCodes(List<string> codes)
+        {
+            if (codes == null || codes.Count == 0 || viewKind != ViewKind.Logs || loading) return;
+            Telemetry.Count("story_click");
+            ClearFilters();
+            suppress = true;
+            try
+            {
+                bRegex.Checked = true;
+                tFilter.Text = string.Join("|", codes.ToArray());
+            }
+            finally { suppress = false; }
+            ApplyFilterText();
+            tFilter.Badge = "Codes";
+            Note("Showing the lines with " + StoryText.Plural(codes.Count, "code", "codes") + ". Clear the filter to see everything around them.");
         }
 
         // The line that the problem is about.

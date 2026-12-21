@@ -130,6 +130,7 @@ namespace LogVice.Tests
             FindingsNoFalseAlarms();
             FindingsTextSearch();
             StoryTests();
+            StoryFormatTests();
             ProblemTests();
             DiagnosisTests();
             RelatedLogsTests();

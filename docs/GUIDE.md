@@ -358,17 +358,21 @@ A finding is a hint to where to look, not a verdict. A certificate message, for 
 
 ## What happened and Explain this line
 
-LogVice reads the logs you opened and says what happened in a few lines, above the log list. It is a set of rules built into LogVice. They run on this PC and nothing is sent anywhere. A line that is wrong is worse than none, so LogVice names a code only when it is in its own tables, and says "unknown" when it is not.
+LogVice reads the logs you opened and says what happened in a few lines, above the log list. It is a set of rules built into LogVice. They run on this PC and nothing is sent anywhere. A line that is wrong is worse than none, so LogVice names a code only when it is in its own tables, and says "Not in LogVice's tables" (with a link to Lookup) when it is not.
 
 ![What happened above the log list](images/main-vice.png)
 
 - **The headline** has a dot (green for healthy, yellow for warnings, red for problems) and one sentence: the first problem, for example "Contoso Timesheet 4.2 failed to install. 2 other problems."
-- **The rows** below it are the problems, ordered problems first, then warnings, then good news. Each has a time and one sentence. Select a row to go to its line. "and N more" opens Findings.
+- **The rows** below it are the problems, ordered problems first, then warnings, then good news. Each has a time and one sentence. Select a row to go to its line. The whole text of a row is shown, so there is no tooltip. When rows do not fit, "and N more" counts them, and opens Findings when they are in Findings, or shows the lines of repeated codes. The time is the time alone when every row is from one day, and has the date when they are not.
 - **The first two problems** have more under the sentence, when there is room: **Most likely cause**, such as the custom action that failed in the installer's own log, or **Where it failed** when LogVice can only say where; the detection rule of an app that was not detected; **What to check**; and the links **Go to the line** (the line that says so) and **Open the MSI log** (the installer's log, merged into the list, read-only). When the logs do not say why, it says "LogVice can't tell the cause from these logs" and never guesses. With less room the panel shows less, down to the sentences alone.
 - **What it reads:** app installs and what the detection said afterwards (ConfigMgr AppEnforce and Intune), task sequence steps, Windows Update and CBS, scripts and remediations, MDM commands, client health, Office click-to-run and MSI logs, errors that repeat, the first error with the three lines before it, long gaps and restarts, and Findings.
 - **What counts as a failure:** an app is failed only when its last attempt failed; when an app failed and a later attempt worked, it is a warning with both times. Exit codes 0, 1707, 3010 and 1641 are never failures (3010 and 1641 say a restart is needed, and an app that is only found after that restart is not called "not detected"). 1618 means another install was running: the client tries again by itself, so it is a warning, not a failure. After an uninstall, "not detected" is the goal; still detected is the problem.
 - **Copy** puts the story on the clipboard. **Findings** opens the Findings panel. The arrow folds the panel, and LogVice remembers it. It starts open when there are problems or warnings, and folded when all is healthy.
 - **Settings > Log list > Show What happened above the log list** turns it off. The palette (Ctrl+K) has "Show/Hide What happened" and "Copy what happened".
+
+**A log that repeats codes.** A code that repeats is a warning. When LogVice's tables know it as an error that matters it is a problem, but it still comes after failed installs and services. For a code that is not in the tables the row uses the words that the log writes after the code, when every line has the same words, and never a meaning of its own. When one log has more than three repeated codes they are one row, with the codes under it and **Show them**, which shows only their lines in the list (clear the filter to bring the rest back). An unknown code has one short line, "Not in LogVice's tables", and **Look up**.
+
+![Repeated codes of an event log in one row](images/story-repeated-vice.png)
 
 ![The panel folded to one line](images/story-collapsed-vice.png)
 

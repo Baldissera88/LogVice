@@ -196,8 +196,16 @@ namespace LogVice
             {
                 if (seen.Contains(u)) continue;
                 seen.Add(u);
-                x.Codes.Add(StoryText.HresultText(u));
+                x.Codes.Add(StoryText.Known(u) ? StoryText.HresultText(u) : StoryText.Label(u) + " (not in LogVice's tables)");
                 x.CodeValues.Add(u);
+            }
+            // A code that LogVice does not know: what the line itself says after it, in the log's own words. Nothing is added to them.
+            uint first;
+            int firstEnd;
+            if (StoryScan.HresultAt(msg, out first, out firstEnd) && !StoryText.Known(first))
+            {
+                string words = StoryScan.Following(msg, firstEnd, 160);
+                if (words != null) x.Means.Add("The log says: " + words + ".");
             }
 
             // Names of Intune items.
@@ -248,9 +256,38 @@ namespace LogVice
                 if (hit == null)
                     foreach (Problem p in story.Problems)
                         if (p.Evidence.Contains(entry)) { hit = p; how = "This line is part of: "; break; }
+                // Rows beyond the samples of a repeated code, or of a group of them: found by the code in the line.
+                if (hit == null)
+                {
+                    foreach (Problem p in story.Problems)
+                    {
+                        if (p.Id.StartsWith("code|", StringComparison.Ordinal) && p.CodeText.Length > 0 && msg.IndexOf(p.CodeText, StringComparison.OrdinalIgnoreCase) >= 0) { hit = p; how = "This line is part of: "; break; }
+                        if (p.Id.StartsWith("group|", StringComparison.Ordinal))
+                        {
+                            foreach (string part in p.Parts)
+                            {
+                                int bar = part.IndexOf('|');
+                                if (bar > 0 && msg.IndexOf(part.Substring(0, bar), StringComparison.OrdinalIgnoreCase) >= 0)
+                                {
+                                    x.ProblemLine = "This line is part of: " + part.Substring(bar + 1);
+                                    x.ProblemId = p.Id;
+                                    break;
+                                }
+                            }
+                            if (x.ProblemId.Length > 0) break;
+                        }
+                    }
+                }
                 if (hit != null)
                 {
                     x.ProblemLine = how + (hit.Sentence.Length > 0 ? hit.Sentence : hit.Title);
+                    // A line of a group of repeated codes is told by its own code.
+                    if (hit.Id.StartsWith("group|", StringComparison.Ordinal))
+                        foreach (string part in hit.Parts)
+                        {
+                            int bar = part.IndexOf('|');
+                            if (bar > 0 && msg.IndexOf(part.Substring(0, bar), StringComparison.OrdinalIgnoreCase) >= 0) { x.ProblemLine = how + part.Substring(bar + 1); break; }
+                        }
                     x.ProblemId = hit.Id;
                     if (hit.Cause != null && hit.Cause.Entry == entry && hit.Cause.Text.Length > 0 && !x.Means.Contains(hit.Cause.Text)) x.Means.Insert(0, hit.Cause.Text);
                     foreach (string c in hit.Checks) if (x.Check.Count < 3 && !x.Check.Contains(c)) x.Check.Add(c);
@@ -274,11 +311,6 @@ namespace LogVice
                     string next = ErrorAdvice.Next(u);
                     if (!string.IsNullOrEmpty(next) && !x.Check.Contains(next)) x.Check.Add(next);
                 }
-            }
-            if (x.Check.Count == 0 && sev >= 2)
-            {
-                foreach (uint u in seen)
-                    if (!StoryText.Known(u)) { x.Check.Add("Search the code " + StoryText.Label(u) + " with Lookup and in the vendor's documentation. LogVice has no meaning for it."); break; }
             }
             x.Specific = x.Means.Count > 0 || x.Codes.Count > 0 || x.Names.Count > 0 || x.Belongs.Length > 0 || x.Check.Count > 0 || x.ProblemLine.Length > 0;
             if (noEventText != null) x.Means.Add(noEventText);

@@ -379,10 +379,10 @@ namespace LogVice.Tests
             Store st = StoryStore(rows.ToArray());
             Story s = StoryOf(st, null);
             StoryFact c = StoryFind(s, "cluster", "0x80072EE7");
-            Check(c != null && c.Text.Contains("(the server name or address could not be resolved)") && c.Text.Contains("37 times between 09:02 and 09:38, last in DataTransferService.log."), "a repeated error is one fact with its count, times and log (" + (c == null ? StoryDump(s) : c.Text) + ")");
+            Check(c != null && c.Text.Contains("(the server name or address could not be resolved)") && c.Text.Contains("\u2014 37 times, 09:02 \u2013 09:38"), "a repeated error is one fact with its count, times and log (" + (c == null ? StoryDump(s) : c.Text) + ")");
             Check(c != null && c.Severity == FactSeverity.Problem, "37 times is a problem");
 
-            // Twice is not a cluster. An unknown code is said to be unknown.
+            // Twice is not a cluster. An unknown code is a warning, not a cause.
             st = StoryStore(
                 "CAS.log|cm|ContentAccess|09:00:00|e|Failed with error 0x80072EE7",
                 "CAS.log|cm|ContentAccess|09:00:10|e|Failed with error 0x80072EE7",
@@ -391,7 +391,7 @@ namespace LogVice.Tests
                 "CAS.log|cm|ContentAccess|09:01:20|e|Request failed with 0x8FFF1234 for dp02");
             s = StoryOf(st, null);
             c = StoryFind(s, "cluster", "0x8FFF1234");
-            Check(StoryFind(s, "cluster", "0x80072EE7") == null && c != null && c.Text.Contains("(unknown code, search it with Lookup) 3 times"), "two lines are not a cluster, and an unknown code is called unknown (" + StoryDump(s) + ")");
+            Check(StoryFind(s, "cluster", "0x80072EE7") == null && c != null && c.Text == "0x8FFF1234 \u2014 3 times, at 09:01" && c.Severity == FactSeverity.Warning && c.Why.Length == 0, "two lines are not a cluster, and an unknown code is not a problem and has no cause or check (" + StoryDump(s) + ")");
         }
 
         static void StoryFirstError()
@@ -539,7 +539,7 @@ namespace LogVice.Tests
             }
             Check(all, "the common HRESULTs are explained " + why);
             Check(StoryText.CodeMeaning(0x80072EE7) == "the server name or address could not be resolved" && StoryText.CodeMeaning(0x80070002) == "the system cannot find the file specified" && StoryText.CodeMeaning(0x800705B4) == "the timeout period expired", "the phrases read well (" + StoryText.CodeMeaning(0x80072EE7) + ")");
-            Check(StoryText.CodeMeaning(0x8FFF1234) == null && StoryText.HresultText(0x8FFF1234) == "0x8FFF1234 (unknown code, search it with Lookup)", "an unknown HRESULT is called unknown");
+            Check(StoryText.CodeMeaning(0x8FFF1234) == null && StoryText.HresultText(0x8FFF1234) == "0x8FFF1234", "an unknown HRESULT is only its label");
             Check(StoryText.CodeMeaning(0x80240034) != null && StoryText.CodeMeaning(0x80073712) != null && StoryText.ExitMeaning(1707) != null, "the added Windows Update and MSI codes are known");
             long c;
             Check(StoryScan.Exit("    Process 6944 terminated with exitcode: 1603", out c) && c == 1603 && StoryScan.Exit("exit code (-1)", out c) && c == -1 && StoryScan.Exit("Process exited with code 0. This code means success.", out c) && c == 0 && !StoryScan.Exit("exit code of the script", out c), "exit codes are read in the shapes the logs use");
@@ -645,7 +645,7 @@ namespace LogVice.Tests
             // A line that is not part of anything, with an unknown code and a named ID.
             Explanation u2 = Explainer.For(st, 6, s, fr, names);
             Check(u2.Names.Count == 1 && u2.Names[0] == "e1bdab12\u2026 is Fabrikam PDF Reader 11", "an ID with a known name is named (" + string.Join(";", u2.Names.ToArray()) + ")");
-            Check(u2.Codes.Count == 1 && u2.Codes[0] == "0x8FFF1234 (unknown code, search it with Lookup)" && u2.Check.Count == 1 && u2.Check[0].Contains("0x8FFF1234") && u2.Check[0].Contains("no meaning"), "an unknown code is said to be unknown (" + string.Join(";", u2.Codes.ToArray()) + ")");
+            Check(u2.Codes.Count == 1 && u2.Codes[0] == "0x8FFF1234 (not in LogVice's tables)" && u2.Check.Count == 0, "an unknown code is said once, without a check (" + string.Join(";", u2.Codes.ToArray()) + ")");
             Check(u2.Belongs.Length == 0, "a line outside every item belongs to nothing");
 
             // A line that LogVice knows nothing about.

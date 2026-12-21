@@ -34,6 +34,9 @@ namespace LogVice
         public int Weight;
         // Entries that the fact is about, so a finding about the same rows is not told twice.
         public int[] Covers = new int[0];
+        // A fact that stands for several things (codes of one log): how many, and the log they are in.
+        public int Members;
+        public string Log = "";
     }
 
     // A stretch of the logs that belongs to one thing, such as one install. "Explain this line" uses these.
@@ -403,7 +406,7 @@ namespace LogVice
         {
             string label = "0x" + u.ToString("X8", CultureInfo.InvariantCulture);
             string m = CodeMeaning(u);
-            return m != null ? label + " (" + m + ")" : label + " (unknown code, search it with Lookup)";
+            return m != null ? label + " (" + m + ")" : label;
         }
 
         public static string Trim(string s, int max)
@@ -473,7 +476,15 @@ namespace LogVice
         // The first 0x code of 8 hex digits that is an error (the top bit is set), or false.
         public static bool Hresult(string m, out uint code)
         {
+            int end;
+            return HresultAt(m, out code, out end);
+        }
+
+        // The same, and where the code ends.
+        public static bool HresultAt(string m, out uint code, out int end)
+        {
             code = 0;
+            end = 0;
             int from = 0;
             for (int tries = 0; tries < 6; tries++)
             {
@@ -483,11 +494,30 @@ namespace LogVice
                 uint v = 0;
                 int n = 0;
                 while (n < 8 && Hex(m[k + 2 + n]) >= 0) { v = v * 16 + (uint)Hex(m[k + 2 + n]); n++; }
-                bool end = k + 10 >= m.Length || Hex(m[k + 10]) < 0;
-                if (n == 8 && end && v >= 0x80000000u) { code = v; return true; }
+                bool isEnd = k + 10 >= m.Length || Hex(m[k + 10]) < 0;
+                if (n == 8 && isEnd && v >= 0x80000000u) { code = v; end = k + 10; return true; }
                 from = k + 2;
             }
             return false;
+        }
+
+        // The words that a log writes right after a code, such as "Authorization grant failed for this assertion" in
+        // "[1098] Error: 0xCAA20003 Authorization grant failed for this assertion.": the first sentence, at most max characters.
+        // Null when no words follow the code.
+        public static string Following(string m, int end, int max)
+        {
+            if (m == null || end >= m.Length) return null;
+            int i = end;
+            while (i < m.Length && (m[i] == ' ' || m[i] == ':' || m[i] == '-' || m[i] == ',' || m[i] == '\t')) i++;
+            if (i >= m.Length || !char.IsLetter(m[i])) return null;
+            int e = m.IndexOfAny(new char[] { '\r', '\n' }, i);
+            string s = e < 0 ? m.Substring(i) : m.Substring(i, e - i);
+            int dot = s.IndexOf(". ", StringComparison.Ordinal);
+            if (dot > 0) s = s.Substring(0, dot);
+            s = s.Trim().TrimEnd('.', ' ', '\u21B5', '\u23CE');
+            // Words that read as a sentence: a capital, and at least three words. "for dp01" is not a description.
+            if (s.Length < 12 || !char.IsUpper(s[0]) || s.Split(' ').Length < 3) return null;
+            return StoryText.Trim(s, max);
         }
 
         // The text between the first pair of double quotes after a marker, or null.
