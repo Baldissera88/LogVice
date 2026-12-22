@@ -6,7 +6,8 @@ All versions of LogVice, newest first. LogVice was called Trace Lens up to versi
 
 | Version | Highlights | Upgrade |
 |---|---|---|
-| **3.4.1** (latest) | What happened reads better for logs that repeat the same codes: a time column that fits, the log's own words for a code, and repeated codes in one row | Run the MSI, or select Install in the status bar or on the bar when LogVice says a new version is out. It replaces Trace Lens and any earlier version |
+| **3.5.0** (latest) | What happened is more careful with Windows updates and Setup: a KB is failed only when a line says so, the advice fits the log, years and old failures are marked, every row can be shown, and the date and log file columns fit | Run the MSI, or select Install in the status bar or on the bar when LogVice says a new version is out. It replaces Trace Lens and any earlier version |
+| 3.4.1 | What happened reads better for logs that repeat the same codes: a time column that fits, the log's own words for a code, and repeated codes in one row | |
 | 3.4.0 | What happened is better at telling what went wrong: the cause of a failed MSI install, a download that failed before the install, the detection rule, the step of a task sequence, and what the Windows event logs say | |
 | 3.3.1 | The update waits for another installation to finish, and tries again, instead of stopping with "Another installation is running" | |
 | 3.3.0 | What happened: a short story of the open logs above the log list, and Explain this line | |
@@ -36,6 +37,40 @@ All versions of LogVice, newest first. LogVice was called Trace Lens up to versi
 | 1.1.0 | Windows 11 style with light and dark themes | |
 
 ![LogVice in the Vice theme](docs/images/main-vice.png)
+
+## LogVice 3.5.0
+
+22 December 2026.
+
+| | |
+|---|---|
+| Product code | `{BA65557A-5200-416F-A49D-E3927549D40C}` |
+| Upgrade code | `{2A8DF866-E6D4-4A44-ABAC-C64CA0D367B3}` (unchanged) |
+| Files | `LogVice.msi`, `LogVice.exe`, `SHA256SUMS.txt` |
+
+LogVice 3.5.0 improves What happened for servicing, Windows Setup and task sequence logs. The window looks as before.
+
+### New
+
+- **Task sequences say how they ended**, one row for each run in smsts.log and the files it was rotated to: finished, failed at a step, or "LogVice can't see how it ended". A repeated code inside a run that finished stays a warning, and the row says that the task sequence went on.
+- **Windows Setup logs** (setupact.log, setuperr.log, the Panther folder) get one row with the errors they logged. LogVice does not say whether Setup succeeded.
+- **All rows in the panel.** "and N more. Show them all" shows the rest of the rows in the panel, with scrolling.
+- **Years and age.** When the logs span more than one year, the times show the year. When they span more than 30 days, older rows say how long before the newest line they are, and come after the recent ones of the same severity.
+- **NT status codes** such as 0xD000003A and 0xC000000D are decoded.
+
+### Changed
+
+- **A Windows update is failed only when a line says so** about that KB. A line that only names a KB together with an error is a warning, "An error was logged for KB…". A KB that installed later, also when another open log says it, is not failed. Lines of Windows Setup are not called Windows updates.
+- **The code is in the row**, with what it means.
+- **The advice fits the log.** Advice about a task sequence is no longer shown for a Windows update or another kind of log.
+- **Updates that failed the same way are one row**, with all their KB numbers.
+- **The newest comes first** among rows of the same severity.
+
+### Fixed
+
+- An error about a Feature on Demand package is no longer reported as a failure of the KB that was named shortly before it. It is a note: CBS could not find the state of the package and carried on.
+- A pending restart names a KB only when the servicing lines do.
+- The Date / time column no longer cuts the date when it has room, and the Log file column grows to the longest file name. A width you dragged is kept; double-click the column border to reset it.
 
 ## LogVice 3.4.1
 
@@ -742,13 +777,14 @@ LogVice needs Windows 10, Windows 11 or Windows Server 2016 or later. It runs on
 
 | Package | How to upgrade from an earlier version |
 | --- | --- |
-| LogVice.msi | Run the 3.4.1 MSI. It replaces Trace Lens or an earlier LogVice in place, with no uninstall needed |
+| LogVice.msi | Run the 3.5.0 MSI. It replaces Trace Lens or an earlier LogVice in place, with no uninstall needed |
 | LogVice.exe (portable) | Delete TraceLens.exe and use LogVice.exe. Your settings are copied on first start |
 
 | MSI setting | Value |
 | --- | --- |
 | Install command | `msiexec /i LogVice.msi /qn` |
-| Uninstall command | `msiexec /x {B4D18453-4696-4C65-ABDA-E7F1E02FD02E} /qn` |
+| Uninstall command | `msiexec /x {BA65557A-5200-416F-A49D-E3927549D40C} /qn` |
+| Product code (3.5.0) | `{BA65557A-5200-416F-A49D-E3927549D40C}` |
 | Product code (3.4.1) | `{B4D18453-4696-4C65-ABDA-E7F1E02FD02E}` |
 | Product code (3.4.0) | `{4B775112-1C92-4092-89E0-077973CB8E29}` |
 | Product code (3.3.1) | `{21260890-8AF3-4B90-9E11-E0B87E6DADCE}` |
@@ -784,7 +820,7 @@ LogVice needs Windows 10, Windows 11 or Windows Server 2016 or later. It runs on
 | Install context | System, per machine |
 | Restart | Not needed |
 
-In Intune or ConfigMgr, add 3.4.1 as a new app that supersedes the earlier version and detects the new product code. Devices then upgrade without an uninstall step.
+In Intune or ConfigMgr, add 3.5.0 as a new app that supersedes the earlier version and detects the new product code. Devices then upgrade without an uninstall step.
 
 ## Known limitations
 

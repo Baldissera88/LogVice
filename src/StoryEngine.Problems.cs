@@ -142,6 +142,13 @@ namespace LogVice
             public GroupTag(int src, List<KeyValuePair<uint, Cluster>> members, List<StoryFact> facts) { Src = src; Members = members; Facts = facts; }
         }
 
+        // A task sequence run that is told as a row of its own: finished, or a log that ends in it.
+        sealed class RunTag
+        {
+            public bool Finished;
+            public RunTag(bool finished) { Finished = finished; }
+        }
+
         sealed class FindingTag
         {
             public string Rule;
@@ -437,12 +444,20 @@ namespace LogVice
                     MsiTag mt = tag as MsiTag;
                     ClusterTag ct = tag as ClusterTag;
                     RestartTag rt = tag as RestartTag;
+                    RunTag run = tag as RunTag;
                     if (at != null) { p = AppProblem(f, at, clusterCodes, pendingDl, chainLines); appProbs.Add(p); }
                     else if (tt != null) p = TsProblem(f, tt);
                     else if (kt != null) { p = KbProblem(f, kt); kbProbs[p] = kt.K; }
                     else if (st2 != null) p = ScriptProblem(f, st2.S);
                     else if (mt != null) { p = MsiProblem(f, mt, verdicts); msiProbs.Add(new KeyValuePair<Problem, MsiTag>(p, mt)); }
                     else p = GenericProblem(f, tag);
+                    if (run != null)
+                    {
+                        p.Kind = "ts";
+                        p.Status = run.Finished ? ProblemStatus.Good : ProblemStatus.Note;
+                        p.Id = "tsrun|" + f.Entry.ToString(CultureInfo.InvariantCulture);
+                        p.Meta = f.Text;
+                    }
                     if (ct != null) clusterProbs.Add(new KeyValuePair<Problem, ClusterTag>(p, ct));
                     if (rt != null) restartProbs.Add(new KeyValuePair<Problem, RestartTag>(p, rt));
                     list.Add(p);
@@ -485,6 +500,13 @@ namespace LogVice
                     else if (p.Severity == FactSeverity.Warning) warnings.Add(p);
                     else notes.Add(p);
                 }
+                // Within a severity the newest comes first, so what is old ranks below what is recent. Finished runs come last.
+                NewestFirst(problems);
+                NewestFirst(repeated);
+                NewestFirst(warnings);
+                NewestFirst(notes);
+                MergeUpdates(problems);
+                MergeUpdates(warnings);
                 List<Problem> kept = new List<Problem>();
                 foreach (Problem p in problems) if (kept.Count < MaxProblems) kept.Add(p);
                 foreach (Problem p in repeated) if (kept.Count < MaxProblems) kept.Add(p);
@@ -492,9 +514,12 @@ namespace LogVice
                 int noteCount = 0;
                 foreach (Problem p in notes)
                 {
-                    if (p.Status == ProblemStatus.Note && noteCount++ >= MaxNotes) continue;
+                    if (p.Status == ProblemStatus.Note && p.Kind != "ts" && noteCount++ >= MaxNotes) continue;
                     kept.Add(p);
                 }
+                // With more than a month of logs, what is older than 30 days before the newest line says how old it is.
+                if (first != Store.NoTime && last != Store.NoTime && last - first > 30 * TimeSpan.TicksPerDay)
+                    foreach (Problem p in kept) p.Age = StoryText.Age(p.Last, last);
                 story.Problems.AddRange(kept);
                 EventLinks.Link(story);
                 if (firstGood != null)
@@ -511,6 +536,58 @@ namespace LogVice
                     g.KeyEntry = firstGood.Entry;
                     g.Fact = firstGood;
                     story.Good = g;
+                }
+            }
+
+            static void NewestFirst(List<Problem> list)
+            {
+                Dictionary<Problem, int> was = new Dictionary<Problem, int>();
+                for (int i = 0; i < list.Count; i++) was[list[i]] = i;
+                list.Sort(delegate (Problem a, Problem b)
+                {
+                    int c = (a.Status == ProblemStatus.Good ? 1 : 0).CompareTo(b.Status == ProblemStatus.Good ? 1 : 0);
+                    if (c != 0) return c;
+                    long ta = a.Last == Store.NoTime ? long.MinValue : a.Last, tb = b.Last == Store.NoTime ? long.MinValue : b.Last;
+                    c = tb.CompareTo(ta);
+                    return c != 0 ? c : was[a].CompareTo(was[b]);
+                });
+            }
+
+            static bool SameUpdateRow(Problem a, Problem b)
+            {
+                return a.Kind == "update" && b.Kind == "update" && a.Id.StartsWith("update|", StringComparison.Ordinal) && b.Id.StartsWith("update|", StringComparison.Ordinal)
+                    && a.Status == b.Status && a.Severity == b.Severity && a.HasCode && b.HasCode && a.Code == b.Code
+                    && string.Join("\n", a.Checks.ToArray()) == string.Join("\n", b.Checks.ToArray());
+            }
+
+            // Updates in a row that failed with the same code and have the same advice are one row.
+            static void MergeUpdates(List<Problem> list)
+            {
+                for (int i = 0; i < list.Count; i++)
+                {
+                    Problem p = list[i];
+                    List<string> names = new List<string>();
+                    while (i + 1 < list.Count && SameUpdateRow(p, list[i + 1]))
+                    {
+                        Problem q = list[i + 1];
+                        if (names.Count == 0) names.Add(p.Id.Substring(7));
+                        names.Add(q.Id.Substring(7));
+                        p.Attempts += q.Attempts;
+                        if (q.First != Store.NoTime && (p.First == Store.NoTime || q.First < p.First)) p.First = q.First;
+                        foreach (int e in q.Evidence) AddEv(p, e);
+                        p.Ranges.AddRange(q.Ranges);
+                        list.RemoveAt(i + 1);
+                    }
+                    if (names.Count == 0) continue;
+                    p.Members = names.Count;
+                    string n = names.Count.ToString(CultureInfo.InvariantCulture);
+                    string all = names.Count <= 8 ? string.Join(", ", names.ToArray()) : string.Join(", ", names.GetRange(0, 8).ToArray()) + " and " + (names.Count - 8) + " more";
+                    string code = StoryText.HresultText((uint)p.Code);
+                    if (p.Status == ProblemStatus.Warning) p.Sentence = "An error was logged for " + n + " updates, " + code + ": " + all + ".";
+                    else if (p.Status == ProblemStatus.Recovered) p.Sentence = n + " Windows updates installed after they failed with " + code + ": " + all + ".";
+                    else p.Sentence = n + " Windows updates failed with " + code + ": " + all + ".";
+                    p.Title = n + " Windows updates";
+                    p.Meta = p.Sentence;
                 }
             }
 
@@ -542,7 +619,7 @@ namespace LogVice
                 p.KeyEntry = f.Entry;
                 AddEv(p, f.Entry);
                 foreach (int e in f.Covers) AddEv(p, e);
-                if (f.Why.Length > 0) p.Checks.Add(f.Why);
+                if (f.Why.Length > 0 && f.Kind != "setup") p.Checks.Add(f.Why);
                 ClusterTag ct = tag as ClusterTag;
                 GroupTag gt = tag as GroupTag;
                 FindingTag ft = tag as FindingTag;
@@ -594,6 +671,8 @@ namespace LogVice
                     p.Status = f.Severity == FactSeverity.Problem ? ProblemStatus.Failed : f.Severity == FactSeverity.Warning ? ProblemStatus.Warning : ProblemStatus.Note;
                     p.Meta = f.Why;
                 }
+                else if (f.Kind == "setup") { p.Id = "setup|errors"; p.Status = ProblemStatus.Warning; p.Fallback = f.Why; p.Meta = Join(tm, f.Why); }
+                else if (f.Kind == "cbsnote") { p.Id = "cbsnote"; p.Status = ProblemStatus.Note; p.Meta = f.Text; }
                 else if (f.Kind == "first") { p.Id = "first"; p.Status = f.Severity == FactSeverity.Warning ? ProblemStatus.Warning : ProblemStatus.Note; p.Meta = f.Why; }
                 else if (f.Kind == "gap") { p.Id = "gap"; p.Status = ProblemStatus.Note; p.Meta = f.Why; }
                 else
@@ -878,7 +957,7 @@ namespace LogVice
                 if (has)
                 {
                     p.HasCode = true; p.Code = code; p.CodeText = HexLabel(code);
-                    string next = ErrorAdvice.Next(code);
+                    string next = ErrorAdvice.Next(code, AdviceContext.Install);
                     if (!string.IsNullOrEmpty(next)) p.Checks.Add(next);
                     else if (!StoryText.Known(code)) p.Fallback = "LogVice does not know this code. Search it with Lookup.";
                 }
@@ -892,6 +971,8 @@ namespace LogVice
                 TsState x = t.X;
                 TsFail fl = t.Fail;
                 string log = st.Sources[t.Src].Name ?? "";
+                // A step that is not set to continue on error went on all the same.
+                bool set = fl != null && fl.Continued;
                 Problem p = new Problem();
                 p.Kind = "ts";
                 p.Fact = f;
@@ -916,7 +997,7 @@ namespace LogVice
                     p.Title = "Step '" + step + "' failed";
                     p.Sentence = "Task sequence step '" + step + "' failed, and the task sequence went on.";
                     p.Sub = Join(known ? p.CodeText : "", when == Store.NoTime ? "" : Fmt(when));
-                    p.Meta = Join(at, codeText, "the step is set to continue on error");
+                    p.Meta = Join(at, codeText, set ? "the step is set to continue on error" : "later steps ran");
                     if (!string.IsNullOrEmpty(f.Why)) p.Checks.Add(f.Why);
                 }
                 else
@@ -985,6 +1066,24 @@ namespace LogVice
                 if (starts > attempts) attempts = starts;
                 if (attempts == 0) attempts = 1;
                 p.Attempts = attempts;
+                if (k.Fails == 0)
+                {
+                    // An error that names the update, and no line that says the update failed.
+                    p.Status = ProblemStatus.Warning;
+                    p.Attempts = k.Notes;
+                    p.First = k.LastNoteTime; p.Last = k.LastNoteTime; p.KeyEntry = k.NoteEntry;
+                    p.HasCode = true; p.Code = k.NoteCode; p.CodeText = HexLabel(k.NoteCode);
+                    foreach (int e in k.NoteEntries) AddEv(p, e);
+                    p.Sentence = f.Text;
+                    p.Sub = Join(p.CodeText, k.LastNoteTime == Store.NoTime ? "" : Fmt(k.LastNoteTime));
+                    p.Meta = f.Text;
+                    ProblemRange nr = new ProblemRange();
+                    nr.Src = k.Src; nr.FromRank = Math.Max(0, k.Rank0); nr.ToRank = Math.Max(k.Rank0, k.Rank1);
+                    p.Ranges.Add(nr);
+                    if (!string.IsNullOrEmpty(f.Why)) p.Checks.Add(f.Why);
+                    p.Fallback = "The logs do not say that the update failed.";
+                    return p;
+                }
                 p.First = k.FailTime;
                 p.Last = t.Recovered ? k.OkTime : k.LastFailTime;
                 p.KeyEntry = f.Entry;
@@ -1001,24 +1100,25 @@ namespace LogVice
                     po.Src = o[0]; po.FromRank = Math.Max(0, o[1]); po.ToRank = Math.Max(po.FromRank, o[2]);
                     p.Ranges.Add(po);
                 }
-                bool pending = rebootAsked >= 0 && (lastBoot == Store.NoTime || rebootAskedTime == Store.NoTime || lastBoot < rebootAskedTime) && (rebootKb == null || rebootKb == k.Kb);
+                bool pending = rebootAsked >= 0 && (lastBoot == Store.NoTime || rebootAskedTime == Store.NoTime || lastBoot < rebootAskedTime) && rebootKb == k.Kb;
                 string last = p.Last == Store.NoTime ? "" : Fmt(p.Last);
                 if (t.Recovered)
                 {
                     p.Status = ProblemStatus.Recovered;
-                    p.Sentence = "Windows update " + k.Kb + " installed after it failed.";
+                    p.Sentence = "Windows update " + k.Kb + " installed after it failed with " + StoryText.HresultText(k.FailCode) + ".";
                     p.Sub = Join(HexLabel(k.FailCode), "needed another try", last);
                     p.Meta = f.Text;
                     if (!string.IsNullOrEmpty(f.Why)) p.Checks.Add(f.Why);
                     return p;
                 }
                 p.Status = pending ? ProblemStatus.RestartNeeded : ProblemStatus.Failed;
-                p.Sentence = "Windows update " + k.Kb + " failed.";
+                p.Sentence = "Windows update " + k.Kb + " failed with " + StoryText.HresultText(k.FailCode) + ".";
                 p.Sub = Join(HexLabel(k.FailCode), attempts > 1 ? attempts.ToString(CultureInfo.InvariantCulture) + " attempts" : "", pending ? "restart pending" : last);
                 p.Meta = Join(Attempts(attempts, last), StoryText.HresultText(k.FailCode), pending ? "a restart is pending" : "");
                 if (!string.IsNullOrEmpty(f.Why)) p.Checks.Add(f.Why);
                 if (pending) p.Checks.Add("Restart the device, then run the update again.");
-                p.Fallback = FallbackUpdate;
+                string log = k.FailEntry >= 0 ? st.Sources[srcOf[k.FailEntry]].Name : null;
+                p.Fallback = string.IsNullOrEmpty(log) ? FallbackUpdate : FallbackUpdate.Replace("CBS.log", log);
                 return p;
             }
 

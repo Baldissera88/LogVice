@@ -108,6 +108,10 @@ namespace LogVice
         double sbGrab;
         int resizing = -1, resizeX0, resizeW0, lastY;
         readonly Timer scrollTimer = new Timer();
+        // The Log file column that shows the longest name, and what it was measured for.
+        int fileW;
+        object fileWFor;
+        int fileWSources = -1;
 
         public event EventHandler SelectionChanged;
         public event MouseEventHandler RowMenu;
@@ -137,6 +141,7 @@ namespace LogVice
             if (!userSet[2]) widths[2] = Math.Max(Dpi.S(70), Draw.Measure("000000", Fonts.Mono).Width + Dpi.S(22));
             lineW = Draw.Measure("0000000", Fonts.Mono).Width + Dpi.S(12);
             dateW = -1;
+            fileWSources = -1;
             Clamp();
             Invalidate();
         }
@@ -279,6 +284,47 @@ namespace LogVice
             return w;
         }
 
+        int FileWidth()
+        {
+            if (Data == null) return 0;
+            if (fileWFor != Data || fileWSources != Data.Sources.Count)
+            {
+                fileWFor = Data;
+                fileWSources = Data.Sources.Count;
+                fileW = 0;
+                foreach (LogSource s in Data.Sources) fileW = Math.Max(fileW, Draw.Measure(s.Name ?? "", Fonts.Ui).Width);
+                fileW = Math.Min(fileW + Dpi.S(28), Dpi.S(420));
+            }
+            return fileW;
+        }
+
+        // For the tests: the widths of Component, Date / time, Thread and Log file as drawn.
+        public int[] DrawnWidths()
+        {
+            return ColumnLayout().W;
+        }
+
+        // A width that the person dragged goes back to the one LogVice chooses.
+        public void ResetWidth(int boundary)
+        {
+            int col = boundary == 0 ? 0 : boundary - 1;
+            userSet[col] = false;
+            widths[col] = col == 0 ? Dpi.S(170) : col == 3 ? Dpi.S(170) : col == 1 ? TimeFull : Math.Max(Dpi.S(70), Draw.Measure("000000", Fonts.Mono).Width + Dpi.S(22));
+            Invalidate();
+        }
+
+        // The same as dragging the border: for the tests.
+        public void SetWidth(int col, int width)
+        {
+            widths[col] = width;
+            userSet[col] = true;
+            Invalidate();
+        }
+
+        // A text that was measured to fit is drawn whole: no ellipsis. Windows gives a text on its own a few pixels more than
+        // the same text as a part of a line, and with an ellipsis "2026-12-22 " became "2026-12-2..." in a column with room.
+        public const TextFormatFlags Whole = Draw.Line & ~TextFormatFlags.EndEllipsis;
+
         Cols ColumnLayout()
         {
             Cols c = new Cols();
@@ -293,7 +339,10 @@ namespace LogVice
             int msgMin = Math.Max(Dpi.S(120), (int)(Width * 0.4));
             int[] min = { MinWidth(0), MinWidth(1), MinWidth(2), MinWidth(3) };
             bool[] shown = { true, true, true, MultiFile };
-            c.W = FitWidths(avail, msgMin, widths, min, userSet, shown);
+            int[] want = (int[])widths.Clone();
+            // Log file is as wide as its longest name, up to a limit, unless the person set it. A narrow list takes it back first.
+            if (!userSet[3] && MultiFile) want[3] = Math.Max(want[3], FileWidth());
+            c.W = FitWidths(avail, msgMin, want, min, userSet, shown);
             int fixedW = c.W[0] + c.W[1] + c.W[2] + (MultiFile ? c.W[3] : 0);
             c.MsgW = Math.Max(Dpi.S(120), avail - fixedW);
             c.Comp = c.Msg + c.MsgW;
@@ -470,7 +519,8 @@ namespace LogVice
                 }
                 else
                 {
-                    Draw.Text(g, ts.Substring(0, 11), Fonts.Mono, new Rectangle(tx, y, Math.Min(dateW + 1, tw), rowH), theme.Text3, Draw.Line);
+                    // The column is wide enough for the date and the time, so the date gets the whole column and is not cut.
+                    Draw.Text(g, ts.Substring(0, 10), Fonts.Mono, new Rectangle(tx, y, tw, rowH), theme.Text3, Whole);
                     if (tw > dateW) Draw.Text(g, ts.Substring(11), Fonts.Mono, new Rectangle(tx + dateW, y, tw - dateW, rowH), theme.Text, Draw.Line);
                 }
             }
@@ -530,14 +580,14 @@ namespace LogVice
                 {
                     string seg = text.Substring(last, m.Index - last);
                     int w = TextW(g, seg, f);
-                    Draw.Text(g, seg, f, new Rectangle(x, r.Y, Math.Max(0, Math.Min(w + 1, r.Right - x)), r.Height), theme.Text, Draw.Line);
+                    Draw.Text(g, seg, f, new Rectangle(x, r.Y, Math.Max(0, r.Right - x), r.Height), theme.Text, w <= r.Right - x ? Whole : Draw.Line);
                     x += w;
                 }
                 if (x >= r.Right) break;
                 int mw = TextW(g, m.Value, f);
                 int vis = Math.Min(mw, r.Right - x);
                 Draw.Fill(g, new RectangleF(x - 1, r.Y + Dpi.S(3), vis + 2, r.Height - Dpi.S(6)), Dpi.F(3), theme.Mark);
-                Draw.Text(g, m.Value, f, new Rectangle(x, r.Y, Math.Max(0, vis + 1), r.Height), theme.OnMark, Draw.Line);
+                Draw.Text(g, m.Value, f, new Rectangle(x, r.Y, Math.Max(0, r.Right - x), r.Height), theme.OnMark, vis == mw ? Whole : Draw.Line);
                 x += mw;
                 last = m.Index + m.Length;
             }
@@ -699,6 +749,8 @@ namespace LogVice
             int b = BoundaryAt(e.X, e.Y);
             if (b >= 0 && e.Button == MouseButtons.Left)
             {
+                // A double click gives the column its own width back.
+                if (e.Clicks == 2) { ResetWidth(b); return; }
                 resizing = b;
                 resizeX0 = e.X;
                 resizeW0 = ColumnLayout().W[b == 0 ? 0 : b - 1];

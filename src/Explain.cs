@@ -140,6 +140,33 @@ namespace LogVice
             return null;
         }
 
+        static bool ForcedPackage(Store st, int entry, string msg, Explanation x)
+        {
+            string p = ServicingLines.PackageAfter(msg, ServicingLines.MissingState);
+            if (p != null && ServicingLines.ForcedAbsent(msg))
+                x.Means.Add("CBS found no Current State value for the package " + p + ". It forces the package to absent, so that at least it can be installed again.");
+            else
+            {
+                p = ServicingLines.PackageAfter(msg, ServicingLines.NoVisibility);
+                if (p == null) return false;
+                // The line before it, of the same log, when it is about the same package.
+                bool said = false;
+                for (int i = entry - 1; i >= 0 && i >= entry - 50; i--)
+                {
+                    if (st.Src[i] != st.Src[entry]) continue;
+                    said = ServicingLines.ForcedAbsent(st.Msg[i] ?? "") && ServicingLines.PackageAfter(st.Msg[i], ServicingLines.MissingState) == p;
+                    break;
+                }
+                uint code;
+                bool has = StoryScan.Hresult(msg, out code);
+                x.Means.Add("CBS could not get the visibility of the package " + p + (has ? ": " + StoryText.HresultText(code) : "") + ".");
+                if (said) x.Means.Add("The line before says that the package has no Current State value and is forced to absent.");
+                if (has) { x.Codes.Add(StoryText.HresultText(code)); x.CodeValues.Add(code); }
+            }
+            x.Specific = true;
+            return true;
+        }
+
         public static Explanation For(Store st, int entry, Story story, FindingsResult findings, Func<string, string> nameOf)
         {
             Explanation x = new Explanation();
@@ -162,6 +189,9 @@ namespace LogVice
             if (comp != null) o.Append(" in ").Append(src.Name);
             o.Append(".");
             x.Origin = o.ToString();
+
+            // A package that CBS forced absent: only what the two lines say, and no advice.
+            if (ForcedPackage(st, entry, msg, x)) return x;
 
             // What the line says.
             foreach (Known k in Lines)
@@ -308,7 +338,7 @@ namespace LogVice
             {
                 foreach (uint u in seen)
                 {
-                    string next = ErrorAdvice.Next(u);
+                    string next = ErrorAdvice.Next(u, StoryEngine.ContextOf(st.Sources[st.Src[entry]]));
                     if (!string.IsNullOrEmpty(next) && !x.Check.Contains(next)) x.Check.Add(next);
                 }
             }

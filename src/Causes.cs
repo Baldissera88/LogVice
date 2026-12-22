@@ -211,7 +211,7 @@ namespace LogVice
                         List<string> checks = new List<string>();
                         if (has)
                         {
-                            string next = ErrorAdvice.Next(StoryText.Convert(n));
+                            string next = ErrorAdvice.Next(StoryText.Convert(n), AdviceContext.Install);
                             if (!string.IsNullOrEmpty(next)) checks.Add(next);
                             else checks.Add("Search the inner code " + StoryText.CodeLabel(n) + " with Lookup and in the vendor's documentation.");
                         }

@@ -31,7 +31,7 @@ namespace LogVice
         [Flags]
         enum K
         {
-            None = 0, Enforce = 1, Ime = 2, Agent = 4, Smsts = 8, Cbs = 16, Health = 32, Evt = 64, C2r = 128, Msi = 256, Known = 512, Disc = 1024, Cas = 2048
+            None = 0, Enforce = 1, Ime = 2, Agent = 4, Smsts = 8, Cbs = 16, Health = 32, Evt = 64, C2r = 128, Msi = 256, Known = 512, Disc = 1024, Cas = 2048, Setup = 4096
         }
 
         const int Outcome_Unknown = 0, Outcome_Installed = 1, Outcome_Restart = 2, Outcome_Failed = 3, Outcome_NotDetected = 4, Outcome_Removed = 5,
@@ -63,6 +63,9 @@ namespace LogVice
         sealed class Cluster
         {
             public int Count, Errors, LastSrc = -1, FirstEntry = -1, LastEntry = -1;
+            // The advice contexts of the lines, one bit each; the lines from smsts logs, and the last of them in each run.
+            public int Contexts, TsCount;
+            public Dictionary<TsState, int> TsRuns;
             public long First = Store.NoTime, Last = Store.NoTime;
             public readonly List<int> Samples = new List<int>();
             // The words that the lines wrote after the code, and how many lines wrote each; lines with no words after the code.
@@ -85,6 +88,9 @@ namespace LogVice
         sealed partial class TsFail
         {
             public string Step = "";
+            public int Src;
+            // A later step of the same run started or ended: the task sequence did not stop here.
+            public bool WentOn;
             public uint Code;
             public bool HasCode, Continued;
             public int Entry;
@@ -103,8 +109,9 @@ namespace LogVice
             public long First = Store.NoTime, Last = Store.NoTime;
             public int Ended;
             public long EndCode;
-            public int EndEntry = -1;
-            public long EndTime = Store.NoTime;
+            public int EndEntry = -1, EndRank;
+            public long EndTime = Store.NoTime, Activity = Store.NoTime;
+            public int Series, Src;
             public bool Seen;
         }
 
@@ -175,8 +182,10 @@ namespace LogVice
             readonly Dictionary<string, string> learned = new Dictionary<string, string>(StringComparer.Ordinal);
             readonly TsState[] ts;
             readonly Dictionary<string, KbState>[] kbs;
-            readonly string[] curKb;
-            readonly long[] curKbTime;
+            // smsts.log and its rotated files of one folder are one series; all the runs of all series, in order.
+            readonly int[] seriesOf;
+            readonly List<TsState> tsRuns = new List<TsState>();
+            readonly AdviceContext[] contextOf;
             int rebootAsked = -1;
             long rebootAskedTime = Store.NoTime;
             string rebootKb;
@@ -193,7 +202,7 @@ namespace LogVice
             long mdmFirst = Store.NoTime;
             string mdmCsp, mdmResult;
             readonly HashSet<uint> usedCodes = new HashSet<uint>();
-            bool multi;
+            bool multi, years;
             bool anyKnown;
 
             public Run(Store st, int count, FindingsResult findings, Func<string, string> nameOf, Func<bool> cancelled)
@@ -215,10 +224,13 @@ namespace LogVice
                 curRun = new AppRun[Math.Max(1, nsrc)];
                 ts = new TsState[Math.Max(1, nsrc)];
                 kbs = new Dictionary<string, KbState>[Math.Max(1, nsrc)];
-                curKb = new string[Math.Max(1, nsrc)];
-                curKbTime = new long[Math.Max(1, nsrc)];
+                seriesOf = Series(st);
+                contextOf = new AdviceContext[Math.Max(1, nsrc)];
+                session = new string[Math.Max(1, nsrc)];
+                sessionKbs = new List<string>[Math.Max(1, nsrc)];
+                missing = new string[Math.Max(1, nsrc)];
                 msi = new MsiState[Math.Max(1, nsrc)];
-                for (int s = 0; s < nsrc; s++) kinds[s] = KindOf(st.Sources[s]);
+                for (int s = 0; s < nsrc; s++) { kinds[s] = KindOf(st.Sources[s]); contextOf[s] = ContextOf(st.Sources[s]); }
             }
 
             static bool Name(string name, params string[] parts)
@@ -246,6 +258,8 @@ namespace LogVice
                 if (f == "cm" || f == "cbs" || f == "evt" || f == "c2r" || f == "json" || f == "etl" || f == "sms") k |= K.Known;
                 if (Name(n, "AppDiscovery")) k |= K.Disc;
                 if (Name(n, "CAS.log", "ContentTransferManager", "DataTransferService", "ContentAccess")) k |= K.Cas;
+                // Windows Setup writes in the form of CBS.log, but it is not Windows Update.
+                if (IsSetupLog(s)) k = (k & ~(K.Cbs | K.Msi)) | K.Setup | K.Known;
                 return k;
             }
 
@@ -305,6 +319,8 @@ namespace LogVice
                         prevEntry = i;
                     }
                     byte sv = sev[i];
+                    // A package that servicing forced absent is told as a note, not counted as an error.
+                    if ((k & K.Cbs) != 0 && ForcedAbsent(m, i, t, src)) sv = 1;
                     if (sv >= 2) Repeated(m, i, o, t, sv, src);
                     if (sv == 3)
                     {
@@ -316,7 +332,8 @@ namespace LogVice
                     if ((k & K.Ime) != 0) Ime(m, i, o, t, src);
                     if ((k & K.Agent) != 0) Script(m, i, o, t, src);
                     if ((k & K.Smsts) != 0) Smsts(m, i, o, t, src);
-                    if ((k & K.Cbs) != 0) Update(m, i, o, t, src);
+                    if ((k & K.Cbs) != 0 || (k & K.Evt) != 0 && m.StartsWith("Package ", StringComparison.Ordinal)) Update(m, i, o, t, src);
+                    if ((k & K.Setup) != 0) Setup(i, o, t, src, sv);
                     if ((k & K.Health) != 0) Health(m, i, o, t, src, sv);
                     if ((k & K.Evt) != 0) { long te = EvtTime(i, t); EvtRecord(m, i, o, te, src); Event(m, i, o, te, sv); }
                     if ((k & K.C2r) != 0) C2r(m, i, o, t, src);
@@ -331,6 +348,7 @@ namespace LogVice
                 }
                 EvtAfterPass();
                 multi = first != Store.NoTime && last != Store.NoTime && new DateTime(first).Date != new DateTime(last).Date;
+                years = first != Store.NoTime && last != Store.NoTime && new DateTime(first).Year != new DateTime(last).Year;
                 Story story = Assemble(scanned);
                 story.Milliseconds = sw.ElapsedMilliseconds;
                 return story;
@@ -371,6 +389,17 @@ namespace LogVice
                 }
                 c.Count++;
                 if (sv == 3) c.Errors++;
+                c.Contexts |= 1 << (int)contextOf[src];
+                if ((kinds[src] & K.Smsts) != 0)
+                {
+                    TsState run = ts[seriesOf[src]];
+                    if (run != null)
+                    {
+                        c.TsCount++;
+                        if (c.TsRuns == null) c.TsRuns = new Dictionary<TsState, int>();
+                        c.TsRuns[run] = o;
+                    }
+                }
                 // Event logs list the newest row first: the first and the last are by time, not by position.
                 if (t != Store.NoTime && (c.First == Store.NoTime || t < c.First)) { c.First = t; c.FirstEntry = i; }
                 if (t == Store.NoTime) { if (c.Last == Store.NoTime) { c.LastSrc = src; c.LastEntry = i; } }
@@ -744,8 +773,17 @@ namespace LogVice
 
             void Smsts(string m, int i, int o, long t, int src)
             {
-                TsState s = ts[src];
-                if (s == null) { s = new TsState(); ts[src] = s; }
+                int series = seriesOf[src];
+                TsState s = ts[series];
+                int pointer;
+                bool starts = StepStarts(m, out pointer);
+                if (s == null || starts && NewRun(s, pointer, t)) { s = new TsState(); s.Series = series; ts[series] = s; tsRuns.Add(s); }
+                s.Src = src;
+                if (starts)
+                {
+                    s.Activity = t;
+                    foreach (TsFail x in s.Fails) x.WentOn = true;
+                }
                 if (!s.Seen) { s.Seen = true; s.Rank0 = o; s.First = t; }
                 s.Rank1 = o;
                 if (t != Store.NoTime) s.Last = t;
@@ -759,7 +797,8 @@ namespace LogVice
                     {
                         TsFail f = new TsFail();
                         f.Step = ActionName(m, a + 10);
-                        f.Entry = i; f.Time = t;
+                        f.Entry = i; f.Time = t; f.Src = src;
+                        s.Activity = t;
                         int e = m.IndexOf("Error: ", StringComparison.Ordinal);
                         if (e >= 0)
                         {
@@ -777,7 +816,8 @@ namespace LogVice
                     if (m.IndexOf("Successfully completed the action", StringComparison.Ordinal) >= 0)
                     {
                         string name = ActionName(m, a + 10);
-                        s.LastOk = name; s.LastOkTime = t; s.LastOkEntry = i; s.Steps++;
+                        s.LastOk = name; s.LastOkTime = t; s.LastOkEntry = i; s.Steps++; s.Activity = t;
+                        foreach (TsFail x in s.Fails) if (x.Step != name) x.WentOn = true;
                         AddStepItem(s, src, name, o, true, i, t, "finished successfully");
                         s.Step = null;
                         return;
@@ -795,12 +835,27 @@ namespace LogVice
                     return;
                 }
                 int c = m.IndexOf("ask sequence completed", StringComparison.Ordinal);
-                if (c >= 0)
+                // Only a line that starts with it: "... after the task sequence completed" says nothing about now.
+                if (c >= 0 && c <= 5)
                 {
                     long code;
                     s.Ended = 1;
                     if (StoryScan.Number(m, c + 22, out code) && code != 0) { s.Ended = 2; s.EndCode = code; }
-                    s.EndEntry = i; s.EndTime = t;
+                    s.EndEntry = i; s.EndTime = t; s.EndRank = o;
+                    return;
+                }
+                if (m.IndexOf("execution has been aborted", StringComparison.Ordinal) >= 0 || m.IndexOf("Task Sequence Engine failed", StringComparison.Ordinal) >= 0 || m.IndexOf("Execution of task sequence failed", StringComparison.Ordinal) >= 0)
+                {
+                    s.Ended = 2; s.EndEntry = i; s.EndTime = t; s.EndRank = o;
+                    int last = m.IndexOf("Failed to run the last action", StringComparison.Ordinal);
+                    if (last >= 0)
+                    {
+                        TsFail f = new TsFail();
+                        f.Step = ActionName(m, last + 29); f.Entry = i; f.Time = t; f.Src = src;
+                        uint hr;
+                        if (StoryScan.Hresult(m, out hr)) { f.Code = hr; f.HasCode = true; }
+                        if (!s.Fails.Exists(delegate (TsFail x) { return x.Step == f.Step; })) { TsFailExtra(s, f, o); s.Fails.Add(f); }
+                    }
                     return;
                 }
                 c = m.IndexOf("ask sequence execution failed", StringComparison.Ordinal);
@@ -809,8 +864,58 @@ namespace LogVice
                     uint hr;
                     s.Ended = 2;
                     s.EndCode = StoryScan.Hresult(m, out hr) ? hr : BareCode(m, c);
-                    s.EndEntry = i; s.EndTime = t;
+                    s.EndEntry = i; s.EndTime = t; s.EndRank = o;
                 }
+            }
+
+            // "Start executing the action ..." or "Start executing an instruction. ... Instruction pointer: 0"; -1 without a pointer.
+            static bool StepStarts(string m, out int pointer)
+            {
+                pointer = -1;
+                if (m.Length < 24 || m.IndexOf("xecuting ", StringComparison.Ordinal) < 0) return false;
+                if (m.IndexOf("tart executing an instruction", StringComparison.Ordinal) >= 0)
+                {
+                    int p = m.IndexOf("Instruction pointer: ", StringComparison.Ordinal);
+                    long v;
+                    if (p >= 0 && StoryScan.Number(m, p + 21, out v)) pointer = (int)v;
+                    return true;
+                }
+                return m.IndexOf("tart executing the action", StringComparison.Ordinal) >= 0 || m.IndexOf("Executing the action", StringComparison.Ordinal) >= 0;
+            }
+
+            // A step that starts after a run has ended, at instruction 0 again, or two days after the last step is a new run.
+            static bool NewRun(TsState s, int pointer, long t)
+            {
+                if (s.Steps == 0 && s.Fails.Count == 0 && s.Ended == 0 && s.Step == null) return false;
+                if (s.Ended != 0 || pointer == 0) return true;
+                return t != Store.NoTime && s.Activity != Store.NoTime && t - s.Activity > 2 * TimeSpan.TicksPerDay;
+            }
+
+            // smsts.log and the files it was rotated to (smsts-20261201-145233.log) in one folder are one series.
+            static int[] Series(Store st)
+            {
+                int[] of = new int[Math.Max(1, st.Sources.Count)];
+                Dictionary<string, int> first = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+                for (int s = 0; s < st.Sources.Count; s++)
+                {
+                    of[s] = s;
+                    string name = st.Sources[s].Name ?? "", path = st.Sources[s].Path ?? "";
+                    if (!IsSmstsName(name)) continue;
+                    int cut = path.LastIndexOfAny(new char[] { '\\', '/' });
+                    string dir = cut > 0 ? path.Substring(0, cut) : "";
+                    int f;
+                    if (first.TryGetValue(dir, out f)) of[s] = f;
+                    else first[dir] = s;
+                }
+                return of;
+            }
+
+            static bool IsSmstsName(string n)
+            {
+                if (string.Equals(n, "smsts.log", StringComparison.OrdinalIgnoreCase)) return true;
+                if (n.Length != 25 || !n.StartsWith("smsts-", StringComparison.OrdinalIgnoreCase) || !n.EndsWith(".log", StringComparison.OrdinalIgnoreCase)) return false;
+                for (int i = 6; i < 21; i++) if (i == 14 ? n[i] != '-' : !char.IsDigit(n[i])) return false;
+                return true;
             }
 
             // "error code 80070002": eight hex digits without 0x, after the words "error code". Zero when there are none.
@@ -859,43 +964,7 @@ namespace LogVice
                 return s.Length == 0 ? "a step" : s;
             }
 
-            // ---------- Windows updates ----------
-
-            void Update(string m, int i, int o, long t, int src)
-            {
-                if (m.Length < 24) return;
-                bool hasKb = m.IndexOf("KB", StringComparison.Ordinal) >= 0;
-                string kb = hasKb ? StoryScan.Kb(m) : null;
-                if (kb != null) { curKb[src] = kb; curKbTime[src] = t; }
-                // A line without a KB belongs to the last KB only when it comes soon after it, and only an error line does:
-                // servicing logs many lines with "failed" and a code that are part of normal work.
-                string near = kb;
-                if (near == null && curKb[src] != null && t != Store.NoTime && curKbTime[src] != Store.NoTime && t - curKbTime[src] <= TimeSpan.TicksPerMinute) near = curKb[src];
-                if (m.IndexOf("Reboot required: yes", StringComparison.OrdinalIgnoreCase) >= 0)
-                {
-                    rebootAsked = i; rebootAskedTime = t; rebootKb = near;
-                    return;
-                }
-                string use = kb != null ? kb : sev[i] == 3 ? near : null;
-                if (use == null) return;
-                uint code;
-                if ((sev[i] == 3 || m.IndexOf("ailed", StringComparison.Ordinal) >= 0) && m.IndexOf("0x", StringComparison.Ordinal) >= 0 && StoryScan.Hresult(m, out code) && !BenignServicing(code))
-                {
-                    KbState k = Kb(src, use);
-                    k.Fails++;
-                    if (k.FailEntry < 0) { k.FailEntry = i; k.FailCode = code; k.FailTime = t; k.Rank0 = o; }
-                    k.LastFailTime = t; k.LastOk = false; k.Rank1 = o;
-                    if (k.FailTimes.Count < 200) { k.FailTimes.Add(t); k.FailEntries.Add(i); }
-                    usedCodes.Add(code);
-                    return;
-                }
-                if (kb != null && (m.IndexOf(" is installed", StringComparison.Ordinal) >= 0 || m.IndexOf("installed successfully", StringComparison.OrdinalIgnoreCase) >= 0 || m.IndexOf("nstallation succeeded", StringComparison.OrdinalIgnoreCase) >= 0))
-                {
-                    KbState k = Kb(src, kb);
-                    k.LastOk = true; k.OkEntry = i; k.OkTime = t; k.Rank1 = o;
-                    if (k.FailEntry < 0) k.Rank0 = o;
-                }
-            }
+            // ---------- Windows updates (the lines are read in StoryEngine.Servicing.cs) ----------
 
             KbState Kb(int src, string kb)
             {
@@ -903,12 +972,6 @@ namespace LogVice
                 KbState k;
                 if (!kbs[src].TryGetValue(kb, out k)) { k = new KbState(); k.Kb = kb; k.Src = src; kbs[src][kb] = k; }
                 return k;
-            }
-
-            // Codes that CBS and Windows Update write in their normal work: a package that does not apply, or one that is not there.
-            static bool BenignServicing(uint code)
-            {
-                return code == 0x800F0805 || code == 0x800F081E || code == 0x80240017 || code == 0x800F080C;
             }
 
             // ---------- client health ----------
@@ -1073,12 +1136,14 @@ namespace LogVice
                 story.From = first;
                 story.To = last;
                 story.MultiDay = multi;
+                story.Years = years;
                 List<StoryFact> facts = new List<StoryFact>();
                 int appsTotal, appsBad;
                 string appsHeadline;
                 Apps(facts, out appsTotal, out appsBad, out appsHeadline);
                 string tsHeadline = Tasks(facts);
                 Updates(facts);
+                ServicingFacts(facts);
                 Scripts(facts);
                 Msis(facts);
                 Policies(facts);
@@ -1110,7 +1175,7 @@ namespace LogVice
                     if (f.Severity == FactSeverity.Problem) anyProblem = true;
                     else if (f.Severity == FactSeverity.Warning) anyWarning = true;
                 }
-                string range = StoryText.Range(first, last, multi);
+                string range = StoryText.Range(first, last, multi, years);
                 string logs = StoryText.Plural(nsrc, "log", "logs");
                 if (count == 0 || nsrc == 0)
                 {
@@ -1148,6 +1213,7 @@ namespace LogVice
                         story.Verdict = StoryVerdict.Warnings;
                         string w = (firstWarn.Sentence.Length > 0 ? firstWarn.Sentence : firstWarn.Title).TrimEnd('.');
                         story.Headline = firstWarn.Members > 1 && pw == firstWarn.Members && firstWarn.Fact != null
+                            && firstWarn.Fact.Log.Length > 0
                             ? "No failures, but " + StoryText.Plural(pw, "warning", "warnings") + " in " + firstWarn.Fact.Log + "."
                             : "No failures, but " + StoryText.Plural(pw, "warning", "warnings") + ": " + w + (pw > Math.Max(1, firstWarn.Members) ? " and more" : "") + ".";
                     }
@@ -1155,7 +1221,7 @@ namespace LogVice
                 if (story.Verdict == StoryVerdict.Problems && story.Top != null)
                 {
                     int others = 0;
-                    for (int k = 1; k < story.Problems.Count; k++) if (story.Problems[k].Severity == FactSeverity.Problem) others++;
+                    for (int k = 1; k < story.Problems.Count; k++) if (story.Problems[k].Severity == FactSeverity.Problem) others += story.Problems[k].Kind == "update" ? Math.Max(1, story.Problems[k].Members) : 1;
                     story.Headline = (story.Top.Kind == "cluster" ? ClusterHeadline(story.Top) : story.Top.Sentence) + (others > 0 ? " " + StoryText.Plural(others, "other problem", "other problems") + "." : "");
                     // Repeated codes are warnings, and they are counted as such: by their number, and the log they are in.
                     int rw = 0;
@@ -1166,7 +1232,7 @@ namespace LogVice
                         if (q.Severity != FactSeverity.Warning) continue;
                         rw += Math.Max(1, q.Members);
                         if (q.Kind == "cluster") repeated = true;
-                        if (q.Members > 1) group = q;
+                        if (q.Members > 1 && q.Fact != null && q.Fact.Log.Length > 0) group = q;
                     }
                     if (repeated && rw > 0)
                         story.Headline += " Also " + StoryText.Plural(rw, "warning", "warnings") + (group != null && group.Fact != null && rw == group.Members ? " in " + group.Fact.Log : "") + ".";
@@ -1354,7 +1420,7 @@ namespace LogVice
 
             string Fmt(long t)
             {
-                return StoryText.Clock(t, multi);
+                return StoryText.Clock(t, multi, false, years);
             }
 
             string RanText(AppRun r)
@@ -1399,7 +1465,7 @@ namespace LogVice
                 if (r.Outcome == Outcome_Retry) return "Another install held the Windows Installer. Look for the install that ran at the same time.";
                 if (!r.HasExit || GoodExit(r.Exit)) return "";
                 uint u = StoryText.Convert(r.Exit);
-                string next = ErrorAdvice.Next(u);
+                string next = ErrorAdvice.Next(u, AdviceContext.Install);
                 if (!string.IsNullOrEmpty(next)) return next;
                 if (StoryText.ExitMeaning(r.Exit) == null) return "Code " + StoryText.CodeLabel(r.Exit) + " is not in LogVice's tables. Search it with Lookup and in the vendor's documentation.";
                 return "Read the lines just before the exit code, and the installer's own log.";
@@ -1437,31 +1503,36 @@ namespace LogVice
                 facts.Add(f);
             }
 
+            static bool Reportable(TsState x)
+            {
+                return x.Seen && (x.Steps > 0 || x.Fails.Count > 0 || x.Ended != 0 || x.Step != null);
+            }
+
             string Tasks(List<StoryFact> facts)
             {
                 string headline = null;
-                for (int s = 0; s < nsrc; s++)
+                int runCount = 0;
+                foreach (TsState x in tsRuns) if (Reportable(x)) runCount++;
+                foreach (TsState x in tsRuns)
                 {
-                    TsState x = ts[s];
-                    if (x == null || !x.Seen) continue;
-                    if (x.Steps == 0 && x.Fails.Count == 0 && x.Ended == 0) continue;
+                    if (!Reportable(x)) continue;
+                    int s = x.Src;
                     string total = x.First != Store.NoTime && x.Last != Store.NoTime && x.Last > x.First ? " in " + StoryText.Duration(x.Last - x.First) : "";
                     TsFail stop = null;
-                    foreach (TsFail f in x.Fails) if (!f.Continued) stop = f;
+                    foreach (TsFail f in x.Fails) if (!f.Continued && (x.Ended == 2 || !f.WentOn)) stop = f;
                     bool failedEnd = x.Ended == 2 || stop != null && x.Ended != 1;
-                    if (stop == null && x.Ended == 2) { }
                     foreach (TsFail f in x.Fails)
                     {
-                        if (!f.Continued) continue;
+                        if (failedEnd && !f.Continued && (f == stop || !f.WentOn)) continue;
                         StoryFact w = new StoryFact();
                         w.Severity = FactSeverity.Warning; w.Kind = "ts"; w.Weight = 8; w.Time = f.Time; w.Entry = f.Entry;
                         w.Text = "Task sequence step '" + f.Step + "' failed" + (f.HasCode ? " with " + StoryText.HresultText(f.Code) : "") + ", but the task sequence went on with the next step.";
                         w.Short = "step '" + f.Step + "' failed, and the task sequence went on";
-                        w.Why = "The step is set to continue on error. Check that it does not need to succeed. The lines before it in smsts.log say why it failed.";
+                        w.Why = (f.Continued ? "The step is set to continue on error. " : "") + "Check that it does not need to succeed. The lines before it in smsts.log say why it failed.";
                         w.Covers = new int[] { f.Entry };
                         if (f.HasCode) usedCodes.Add(f.Code);
                         facts.Add(w);
-                        TagLast(facts, new TsTag(x, f, s, true));
+                        TagLast(facts, new TsTag(x, f, f.Src, true));
                     }
                     if (failedEnd)
                     {
@@ -1481,105 +1552,38 @@ namespace LogVice
                         p.Covers = new int[] { p.Entry, x.EndEntry };
                         if (known) usedCodes.Add(code);
                         facts.Add(p);
-                        TagLast(facts, new TsTag(x, stop, s, false));
+                        TagLast(facts, new TsTag(x, stop, stop != null ? stop.Src : s, false));
                         if (headline == null) headline = p.Short + ".";
                         StoryItem it = new StoryItem();
-                        it.Kind = "ts"; it.Src = s; it.Name = "Task sequence"; it.FromRank = x.Rank0; it.ToRank = x.Rank1; it.OutcomeEntry = p.Entry; it.Severity = FactSeverity.Problem;
+                        it.Kind = "ts"; it.Src = runCount > 1 || seriesOf[s] != s ? -1 : s; it.Name = "Task sequence"; it.FromRank = x.Rank0; it.ToRank = x.Rank1; it.OutcomeEntry = p.Entry; it.Severity = FactSeverity.Problem;
                         it.Outcome = step != null ? "failed at step '" + step + "'" : "failed";
                         items.Add(it);
                     }
                     else if (x.Ended == 1)
                     {
                         StoryFact g = new StoryFact();
-                        g.Severity = FactSeverity.Good; g.Kind = "good"; g.Weight = 4; g.Time = x.EndTime; g.Entry = x.EndEntry;
+                        g.Severity = runCount > 1 ? FactSeverity.Info : FactSeverity.Good; g.Kind = runCount > 1 ? "tsrun" : "good"; g.Weight = 4; g.Time = x.EndTime; g.Entry = x.EndEntry;
                         g.Text = "The task sequence finished" + total + (x.Steps > 0 ? ", " + StoryText.Plural(x.Steps, "step", "steps") + " completed" : "") + ".";
+                        g.Short = "The task sequence finished";
                         facts.Add(g);
-                        TagLast(facts, new GoodTag("task sequence finished"));
+                        if (runCount > 1) TagLast(facts, new RunTag(true));
+                        else TagLast(facts, new GoodTag("task sequence finished"));
+                    }
+                    else
+                    {
+                        string step = x.Step ?? x.LastOk;
+                        if (step == null) continue;
+                        TsFail before = x.Fails.Count > 0 ? x.Fails[x.Fails.Count - 1] : null;
+                        StoryFact g = new StoryFact();
+                        g.Severity = FactSeverity.Info; g.Kind = "tsrun"; g.Weight = 4; g.Time = x.Last; g.Entry = x.Step != null ? x.StepEntry : x.LastOkEntry;
+                        g.Text = "The task sequence log ends " + (x.Step != null ? "at" : "after") + " step '" + step + "'; LogVice can't see how it ended." + (before != null ? " Step '" + before.Step + "' failed before that." : "");
+                        g.Short = "The task sequence log ends at step '" + step + "'";
+                        g.Covers = new int[] { g.Entry };
+                        facts.Add(g);
+                        TagLast(facts, new RunTag(false));
                     }
                 }
                 return headline;
-            }
-
-            void Updates(List<StoryFact> facts)
-            {
-                MergeKbs();
-                List<string> okNames = new List<string>();
-                int okEntry = -1;
-                for (int s = 0; s < nsrc; s++)
-                {
-                    if (kbs[s] == null) continue;
-                    foreach (KeyValuePair<string, KbState> kv in kbs[s])
-                    {
-                        KbState k = kv.Value;
-                        if (k.Fails > 0 && !k.LastOk)
-                        {
-                            StoryFact f = new StoryFact();
-                            f.Severity = FactSeverity.Problem; f.Kind = "update"; f.Weight = 9; f.Time = k.LastFailTime; f.Entry = k.FailEntry;
-                            f.Text = "Windows update " + k.Kb + " failed" + (k.LastFailTime != Store.NoTime ? " at " + Fmt(k.LastFailTime) : "") + " with " + StoryText.HresultText(k.FailCode) + (k.Fails > 1 ? ". It failed in " + k.Fails + " lines." : ".");
-                            f.Short = "Windows update " + k.Kb + " failed (0x" + k.FailCode.ToString("X8", CultureInfo.InvariantCulture) + ")";
-                            f.Why = UpdateWhy(k.FailCode);
-                            f.Covers = new int[] { k.FailEntry };
-                            AddUpdateItem(k, f);
-                            facts.Add(f);
-                            TagLast(facts, new KbTag(k, false));
-                        }
-                        else if (k.Fails > 0 && k.LastOk)
-                        {
-                            StoryFact f = new StoryFact();
-                            f.Severity = FactSeverity.Warning; f.Kind = "update"; f.Weight = 6; f.Time = k.OkTime; f.Entry = k.FailEntry;
-                            f.Text = "Windows update " + k.Kb + " installed at " + Fmt(k.OkTime) + " after it failed at " + Fmt(k.FailTime) + " with " + StoryText.HresultText(k.FailCode) + ".";
-                            f.Short = "Windows update " + k.Kb + " needed another try";
-                            f.Why = UpdateWhy(k.FailCode);
-                            f.Covers = new int[] { k.FailEntry, k.OkEntry };
-                            AddUpdateItem(k, f);
-                            facts.Add(f);
-                            TagLast(facts, new KbTag(k, true));
-                        }
-                        else if (k.LastOk)
-                        {
-                            okNames.Add(k.Kb);
-                            if (okEntry < 0) okEntry = k.OkEntry;
-                        }
-                    }
-                }
-                if (okNames.Count > 0)
-                {
-                    okNames.Sort(StringComparer.Ordinal);
-                    StoryFact g = new StoryFact();
-                    g.Severity = FactSeverity.Good; g.Kind = "good"; g.Weight = 2; g.Time = Store.NoTime; g.Entry = okEntry;
-                    g.Text = okNames.Count == 1 ? "Windows update " + okNames[0] + " installed." : StoryText.Plural(okNames.Count, "Windows update", "Windows updates") + " installed: " + NameList(okNames, 4) + ".";
-                    facts.Add(g);
-                    TagLast(facts, new GoodTag(StoryText.Plural(okNames.Count, "Windows update", "Windows updates") + " installed"));
-                }
-                if (rebootAsked >= 0 && (lastBoot == Store.NoTime || rebootAskedTime == Store.NoTime || lastBoot < rebootAskedTime))
-                {
-                    StoryFact f = new StoryFact();
-                    f.Severity = FactSeverity.Info; f.Kind = "update"; f.Weight = 5; f.Time = rebootAskedTime; f.Entry = rebootAsked;
-                    f.Text = "A restart is needed to finish " + (rebootKb != null ? "the update " + rebootKb : "a Windows update") + ".";
-                    f.Why = "Restart the device. Servicing finishes the update during the restart.";
-                    facts.Add(f);
-                    TagLast(facts, new RestartTag(rebootKb));
-                }
-            }
-
-            void AddUpdateItem(KbState k, StoryFact f)
-            {
-                StoryItem it = new StoryItem();
-                it.Kind = "update"; it.Name = "Windows update " + k.Kb; it.FromRank = Math.Max(0, k.Rank0); it.ToRank = Math.Max(k.Rank0, k.Rank1);
-                it.OutcomeEntry = f.Entry; it.Severity = f.Severity; it.Src = k.Src;
-                it.Outcome = k.LastOk ? "installed after it failed with " + StoryText.HresultText(k.FailCode) : "failed with " + StoryText.HresultText(k.FailCode);
-                items.Add(it);
-            }
-
-            static string UpdateWhy(uint code)
-            {
-                string next = ErrorAdvice.Next(code);
-                if (!string.IsNullOrEmpty(next)) return next;
-                foreach (FindingRule r in FindingRules.All)
-                {
-                    if (r.Id.StartsWith("wu-0x", StringComparison.Ordinal) && string.Equals(r.Id.Substring(3), "0x" + code.ToString("x", CultureInfo.InvariantCulture), StringComparison.Ordinal)) return r.Next[0];
-                }
-                return "Search CBS.log and WindowsUpdate.log for the lines just before the error.";
             }
 
             void Scripts(List<StoryFact> facts)
@@ -1652,7 +1656,7 @@ namespace LogVice
                         f.Severity = FactSeverity.Problem;
                         f.Text = "The Windows Installer log " + src + " says the " + (x.Removal ? "removal" : "install") + " of " + x.Product + " failed" + (x.Code >= 0 ? " with " + StoryText.ExitText(x.Code) : "") + "." + (x.Action != null ? " The action that failed was " + x.Action + "." : "");
                         f.Short = x.Product + " (MSI failed" + (x.Code >= 0 ? " " + StoryText.CodeLabel(x.Code) : "") + ")";
-                        f.Why = x.Code >= 0 && !string.IsNullOrEmpty(ErrorAdvice.Next(StoryText.Convert(x.Code))) ? ErrorAdvice.Next(StoryText.Convert(x.Code)) : "Read the lines just above the failed action in the MSI log.";
+                        f.Why = x.Code >= 0 && !string.IsNullOrEmpty(ErrorAdvice.Next(StoryText.Convert(x.Code), AdviceContext.Install)) ? ErrorAdvice.Next(StoryText.Convert(x.Code), AdviceContext.Install) : "Read the lines just above the failed action in the MSI log.";
                         if (x.ActionEntry >= 0) f.Entry = x.ActionEntry;
                         f.Covers = new int[] { x.OutcomeEntry, x.ActionEntry, x.ExitEntry };
                         it.Severity = FactSeverity.Problem; it.Outcome = "failed" + (x.Code >= 0 ? " with " + StoryText.ExitText(x.Code) : "");
@@ -1714,7 +1718,17 @@ namespace LogVice
                     if (c.Count < 3 || usedCodes.Contains(kv.Key)) continue;
                     bool known = StoryText.Known(kv.Key);
                     StoryFact f = new StoryFact();
-                    f.Severity = known && c.Errors >= 20 ? FactSeverity.Problem : FactSeverity.Warning; f.Kind = "cluster"; f.Weight = 5;
+                    AdviceContext context = AdviceContext.General;
+                    foreach (AdviceContext a in new AdviceContext[] { AdviceContext.Install, AdviceContext.TaskSequence, AdviceContext.Update, AdviceContext.Setup })
+                        if (c.Contexts == 1 << (int)a) context = a;
+                    // Lines from servicing or Setup among others: only the advice that fits everywhere.
+                    if (c.Contexts != 1 << (int)context && (c.Contexts & (1 << (int)AdviceContext.Update | 1 << (int)AdviceContext.Setup)) != 0) context = AdviceContext.Setup;
+                    // Every line is from a task sequence run that finished: it went on despite them.
+                    bool wentOn = c.TsRuns != null && c.TsCount == c.Count;
+                    if (wentOn) foreach (KeyValuePair<TsState, int> run in c.TsRuns) if (run.Key.Ended != 1 || run.Value > run.Key.EndRank) wentOn = false;
+                    // Servicing and Setup write codes in their normal work, and an NT status is only decoded: neither is made a problem.
+                    bool serious = known && c.Errors >= 20 && !wentOn && context != AdviceContext.Update && context != AdviceContext.Setup && !NtStatus.IsNt(kv.Key);
+                    f.Severity = serious ? FactSeverity.Problem : FactSeverity.Warning; f.Kind = "cluster"; f.Weight = 5;
                     f.Time = c.Last; f.Entry = c.FirstEntry;
                     string label = "0x" + kv.Key.ToString("X8", CultureInfo.InvariantCulture);
                     string head;
@@ -1728,8 +1742,9 @@ namespace LogVice
                     string span = SpanText(c.First, c.Last);
                     string where = nsrc > 1 && c.LastEntry >= 0 ? ", in " + st.Sources[srcOf[c.LastEntry]].Name : "";
                     f.Text = head + " \u2014 " + StoryText.Times(c.Count) + (span.Length > 0 ? ", " + span : "") + where;
+                    if (wentOn) f.Text += " \u2014 the task sequence went on";
                     f.Short = label + " " + StoryText.Times(c.Count);
-                    string next = ErrorAdvice.Next(kv.Key);
+                    string next = ErrorAdvice.Next(kv.Key, context);
                     f.Why = !string.IsNullOrEmpty(next) ? next : "";
                     f.Covers = c.Samples.ToArray();
                     of[f] = kv;

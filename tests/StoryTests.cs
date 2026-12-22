@@ -328,7 +328,7 @@ namespace LogVice.Tests
             u = StoryFind(s, "update", "KB5099001 installed at 10:05 after it failed at 09:03");
             Check(u != null && u.Severity == FactSeverity.Warning, "an update that worked on the second try is a warning (" + StoryDump(s) + ")");
             StoryFact r = StoryFind(s, "update", "A restart is needed");
-            Check(r != null && r.Text.Contains("KB5099001") && r.Severity == FactSeverity.Info, "a pending restart is said (" + StoryDump(s) + ")");
+            Check(r != null && r.Text == "A restart is needed to finish a Windows update." && r.Severity == FactSeverity.Info, "a pending restart is said, without a KB that its line does not name (" + StoryDump(s) + ")");
 
             // A restart that came after the request clears it.
             st = StoryStore(

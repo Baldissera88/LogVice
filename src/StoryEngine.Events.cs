@@ -184,6 +184,10 @@ namespace LogVice
                         kbs[s].Remove(kb);
                         bool timesKnown = a.OkTime != Store.NoTime || b.OkTime != Store.NoTime;
                         a.Fails += b.Fails;
+                        a.Notes += b.Notes;
+                        a.NoteEntries.AddRange(b.NoteEntries);
+                        if (b.NoteEntry >= 0 && a.NoteEntry < 0) { a.NoteEntry = b.NoteEntry; a.NoteCode = b.NoteCode; }
+                        a.LastNoteTime = Later(a.LastNoteTime, b.LastNoteTime);
                         a.FailTimes.AddRange(b.FailTimes);
                         a.FailEntries.AddRange(b.FailEntries);
                         a.StartTimes.AddRange(b.StartTimes);
@@ -195,8 +199,17 @@ namespace LogVice
                         if (a.OkTime != Store.NoTime && a.LastFailTime != Store.NoTime) a.LastOk = a.OkTime > a.LastFailTime;
                         else a.LastOk = a.LastOk && b.LastOk;
                         if (timesKnown && a.Fails == 0) a.LastOk = a.OkEntry >= 0;
+                        if (b.StateEntry >= 0 && (a.StateEntry < 0 || b.StateTime > a.StateTime)) { a.StateEntry = b.StateEntry; a.StateTime = b.StateTime; }
                         a.Others.Add(new int[] { b.Src, b.Rank0, b.Rank1 });
                     }
+                }
+                // A package state Installed that is later than the last failure, also when another log says it.
+                foreach (KbState k in main.Values)
+                {
+                    if (k.LastOk || k.StateEntry < 0 || k.StateTime == Store.NoTime || (k.Fails == 0 && k.Notes == 0)) continue;
+                    long last = Later(k.LastFailTime, k.LastNoteTime);
+                    if (last == Store.NoTime || k.StateTime < last) continue;
+                    k.LastOk = true; k.OkEntry = k.StateEntry; k.OkTime = k.StateTime;
                 }
             }
 

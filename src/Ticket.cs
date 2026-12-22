@@ -6,6 +6,20 @@ namespace LogVice
     using System.Text;
     using System.Text.RegularExpressions;
 
+    // Where a code was seen. The same code needs other advice in Windows servicing than in a task sequence.
+    public enum AdviceContext
+    {
+        // A log that LogVice has no kind for: the advice of the error base.
+        General = 0,
+        // An app or script install: ConfigMgr, Intune or Windows Installer.
+        Install = 1,
+        TaskSequence = 2,
+        // Windows servicing and Windows Update: CBS, DISM, Windows Update logs and events.
+        Update = 3,
+        // Windows Setup: setupact.log, setuperr.log and the other Panther logs.
+        Setup = 4
+    }
+
     // What to do next for error codes that deployments often hit. LogVice's own Codes table says what a code means,
     // this adds what to try.
     public static class ErrorAdvice
@@ -63,13 +77,43 @@ namespace LogVice
             { 0x87D30067, new Entry("Error unzipping downloaded content.", "Check free disk space. If it keeps happening, upload the .intunewin file again.") },
             { 0x87D300C9, new Entry("The unmonitored process is in progress, however it may time out.", "The install command was still running when the agent stopped watching it. Check that the command is silent and does not wait for input.") },
             { 0x80004005, new Entry("Unspecified error.", "A general error. The log lines just before it usually name the real problem.") },
-            { 0x80070490, new Entry("Element not found.", "In a task sequence this often means a driver, disk or setting the step expected is missing. Check the step's lines in smsts.log.") },
-            { 0x800700A1, new Entry("The specified path is not valid.", "In a task sequence this often means the drive or partition the step uses does not exist. Check the disk and partition steps.") },
+            { 0x80070490, new Entry("Element not found.", "Something the operation looked for was not there. The log lines just before the error usually name it.") },
+            { 0x800700A1, new Entry("The specified path is not valid.", "Check the path that the lines before the error name.") },
             { 0x80091007, new Entry("The hash value is not correct.", "The downloaded content does not match the package. Update the distribution points or redistribute the package.") },
-            { 0x8007000E, new Entry("Not enough memory resources are available.", "In Windows PE, give the device or virtual machine more memory, or raise the scratch space of the boot image.") },
+            { 0x8007000E, new Entry("Not enough memory resources are available.", "Close other programs or restart the device, then try again.") },
             { 0x87D00324, new Entry("The application was not detected after installation completed.", "The installer finished, but the detection method did not find the app. Check the detection method against what the installer writes.") },
             { 0x87D00607, new Entry("The content for this deployment was not found on a distribution point.", "Distribute the content to a distribution point in the device's boundary group, or allow fallback.") },
             { 0x87D00213, new Entry("The job timed out before it finished.", "The installer ran longer than the maximum run time. Check that it is silent and does not wait for input.") }
+        };
+
+        // Advice that only fits a task sequence.
+        static readonly Dictionary<uint, string> InTaskSequence = new Dictionary<uint, string>
+        {
+            { 0x80070490, "In a task sequence this often means a driver, disk or setting the step expected is missing. Check the step's lines in smsts.log." },
+            { 0x800700A1, "In a task sequence this often means the drive or partition the step uses does not exist. Check the disk and partition steps." },
+            { 0x8007000E, "In Windows PE, give the device or virtual machine more memory, or raise the scratch space of the boot image." }
+        };
+
+        const string RepairStore = "Check the component store: run DISM /Online /Cleanup-Image /RestoreHealth, then sfc /scannow, then try the update again.";
+
+        // Advice for Windows servicing and Windows Update. A code that is not here gets none of the installer advice.
+        static readonly Dictionary<uint, string> InServicing = new Dictionary<uint, string>
+        {
+            { 0x80070002, "A file that servicing needs was not found. " + RepairStore },
+            { 0x80070490, RepairStore },
+            { 0x80070005, "Access was denied. Security software can block servicing: check its logs, restart the device and try the update again." },
+            { 0x80070020, "A file was in use. Restart the device, then try the update again." },
+            { 0x80070070, "Free disk space, then try the update again." },
+            { 0x800704C7, "Something stopped the operation, often a restart or a time limit. Try the update again." },
+            { 0x8007000E, "Restart the device, then try the update again." },
+            { 0x80091007, "The downloaded file did not match. Download the update again." },
+            { 0x80190193, "The server refused the request. Check the update source and the proxy." }
+        };
+
+        // These mean the same wherever they are seen.
+        static readonly HashSet<uint> Everywhere = new HashSet<uint>
+        {
+            0x80072EE2, 0x80072EE7, 0x80072F8F, 0x80072F76, 0x80190190, 0x80190191, 0x80190194, 0x80004005, 0x80070490, 0x800700A1
         };
 
         static Entry Find(uint u)
@@ -88,8 +132,31 @@ namespace LogVice
 
         public static string Next(uint code)
         {
+            return Next(code, AdviceContext.General);
+        }
+
+        // The advice for a code where it was seen, or null when there is none that fits there.
+        public static string Next(uint code, AdviceContext context)
+        {
+            string s;
             Entry e = Find(code);
-            return e == null ? null : e.Next;
+            switch (context)
+            {
+                case AdviceContext.General:
+                case AdviceContext.Install:
+                    return e == null ? null : e.Next;
+                case AdviceContext.TaskSequence:
+                    if (InTaskSequence.TryGetValue(code, out s)) return s;
+                    return e == null ? null : e.Next;
+                case AdviceContext.Update:
+                    if (InServicing.TryGetValue(code, out s)) return s;
+                    break;
+                case AdviceContext.Setup:
+                    // Setup runs outside the installed Windows: the servicing commands do not apply to it.
+                    if (code == 0x80070070) return "Free disk space, then run Setup again.";
+                    break;
+            }
+            return e != null && Everywhere.Contains(code) ? e.Next : null;
         }
     }
 
@@ -247,6 +314,7 @@ namespace LogVice
             }
             bool marks = input.Marked >= 0;
             List<uint> codes = new List<uint>();
+            Dictionary<uint, AdviceContext> seen = new Dictionary<uint, AdviceContext>();
             for (int r = 0; r < n; r++)
             {
                 int i = input.Rows[r];
@@ -284,7 +352,13 @@ namespace LogVice
                     string[] nl = note.Replace("\r\n", "\n").Split('\n');
                     for (int k = 0; k < nl.Length; k++) sb.Append(indent).Append(k == 0 ? "Note: " : "      ").Append(nl[k].TrimEnd()).Append("\r\n");
                 }
-                foreach (uint u in Codes.Find(st.Msg[i])) if (!codes.Contains(u)) codes.Add(u);
+                AdviceContext context = StoryEngine.ContextOf(st.Sources[st.Src[i]]);
+                foreach (uint u in Codes.Find(st.Msg[i]))
+                {
+                    AdviceContext was;
+                    if (!codes.Contains(u)) { codes.Add(u); seen[u] = context; }
+                    else if (seen.TryGetValue(u, out was) && was != context) seen[u] = AdviceContext.General;
+                }
             }
             if (input.Omitted > 0) sb.Append("\u2026 ").Append(input.Omitted.ToString("N0", CultureInfo.InvariantCulture)).Append(" more selected rows are not copied. The limit is ").Append(MaxRows).Append(" rows.\r\n");
 
@@ -292,7 +366,7 @@ namespace LogVice
             if (codes.Count > 0)
             {
                 sb.Append("\r\nError codes in these lines\r\n");
-                foreach (uint u in codes) sb.Append(CodeLine(u)).Append("\r\n");
+                foreach (uint u in codes) sb.Append(CodeLine(u, seen[u])).Append("\r\n");
             }
             return sb.ToString();
         }
@@ -300,13 +374,18 @@ namespace LogVice
         // 1603 (0x00000643)  Fatal error during installation. What to try.
         public static string CodeLine(uint u)
         {
+            return CodeLine(u, AdviceContext.General);
+        }
+
+        public static string CodeLine(uint u, AdviceContext context)
+        {
             Codes.Info d = Codes.Describe(u);
             string label = u < 0x10000 ? d.Title + " (0x" + u.ToString("X8", CultureInfo.InvariantCulture) + ")" : d.Title;
             string meaning = d.Text;
             if (string.IsNullOrEmpty(meaning)) meaning = ErrorAdvice.Meaning(u);
             StringBuilder sb = new StringBuilder(label).Append("  ");
             sb.Append(string.IsNullOrEmpty(meaning) ? "Not in the built-in table." : Sentence(meaning));
-            string next = ErrorAdvice.Next(u);
+            string next = ErrorAdvice.Next(u, context);
             if (!string.IsNullOrEmpty(next)) sb.Append(' ').Append(Sentence(next));
             return sb.ToString();
         }

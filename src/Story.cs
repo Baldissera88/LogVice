@@ -67,6 +67,8 @@ namespace LogVice
         public int Logs, Entries;
         public long From = Store.NoTime, To = Store.NoTime;
         public bool MultiDay;
+        // The logs span more than one calendar year, so dates are written with the year.
+        public bool Years;
         public readonly List<StoryItem> Items = new List<StoryItem>();
         // The facts as problems, ordered Problem, Warning, Note; and one row for what went well, or null.
         public readonly List<Problem> Problems = new List<Problem>();
@@ -78,7 +80,7 @@ namespace LogVice
 
         public string Range
         {
-            get { return StoryText.Range(From, To, MultiDay); }
+            get { return StoryText.Range(From, To, MultiDay, Years); }
         }
 
         // The item that a row belongs to: the smallest one whose rows hold it. Null when none.
@@ -117,7 +119,7 @@ namespace LogVice
 
         public string Time(long t)
         {
-            return StoryText.Clock(t, MultiDay);
+            return StoryText.Clock(t, MultiDay, false, Years);
         }
 
         // A copy to change: the problems are copies too. The facts and items are shared, they are never changed.
@@ -125,7 +127,7 @@ namespace LogVice
         {
             Story c = new Story();
             c.Verdict = Verdict; c.Headline = Headline; c.More = More; c.Logs = Logs; c.Entries = Entries; c.From = From; c.To = To;
-            c.MultiDay = MultiDay; c.Version = Version; c.Scanned = Scanned; c.Milliseconds = Milliseconds;
+            c.MultiDay = MultiDay; c.Years = Years; c.Version = Version; c.Scanned = Scanned; c.Milliseconds = Milliseconds;
             c.Facts.AddRange(Facts);
             c.Items.AddRange(Items);
             foreach (Problem p in Problems) c.Problems.Add(p.Clone());
@@ -149,7 +151,9 @@ namespace LogVice
                     if (shown >= TextLimit) break;
                     shown++;
                     string tm = p.Last == Store.NoTime ? "" : Time(p.Last);
-                    sb.Append("- ").Append(tm.Length > 0 ? tm + "  " : "").Append(p.Sentence.Length > 0 ? p.Sentence : p.Title).Append("\r\n");
+                    sb.Append("- ").Append(tm.Length > 0 ? tm + "  " : "").Append(p.Sentence.Length > 0 ? p.Sentence : p.Title);
+                    if (p.Age.Length > 0) sb.Append(" (").Append(p.Age).Append(')');
+                    sb.Append("\r\n");
                     if (p.Meta.Length > 0 && p.Meta != p.Sentence) sb.Append("    ").Append(p.Meta).Append("\r\n");
                     if (p.Cause != null && p.Cause.Text.Length > 0)
                     {
@@ -200,6 +204,7 @@ namespace LogVice
                     sb.Append("<li>");
                     if (p.Last != Store.NoTime) sb.Append("<b>").Append(Exporter.Escape(Time(p.Last))).Append("</b> ");
                     sb.Append(Exporter.Escape(p.Sentence.Length > 0 ? p.Sentence : p.Title));
+                    if (p.Age.Length > 0) sb.Append(" (").Append(Exporter.Escape(p.Age)).Append(')');
                     if (p.Meta.Length > 0 && p.Meta != p.Sentence) sb.Append("<br>").Append(Exporter.Escape(p.Meta));
                     if (p.Cause != null && p.Cause.Text.Length > 0)
                     {
@@ -251,6 +256,7 @@ namespace LogVice
             if (from == Store.NoTime && to == Store.NoTime) return "";
             if (to == Store.NoTime || to <= from) return "at " + Clock(from == Store.NoTime ? to : from, withDate, true);
             if (from == Store.NoTime) return "at " + Clock(to, withDate, true);
+            if (withDate && from != Store.NoTime && to != Store.NoTime && new DateTime(from).Year != new DateTime(to).Year) return "from " + Clock(from, true, false, true) + " to " + Clock(to, true, false, true);
             if (Clock(from, withDate) != Clock(to, withDate)) return "from " + Clock(from, withDate) + " to " + Clock(to, withDate);
             string a = Clock(from, withDate, true), b = Clock(to, withDate, true);
             return a == b ? "at " + a : "from " + a + " to " + b;
@@ -263,11 +269,34 @@ namespace LogVice
             return new DateTime(t).ToString(withDate ? "d MMM HH:mm:ss" : "HH:mm:ss", CultureInfo.InvariantCulture);
         }
 
+        // The same, with the year when year is true.
+        public static string Clock(long t, bool withDate, bool seconds, bool year)
+        {
+            if (!year || !withDate || t == Store.NoTime) return Clock(t, withDate, seconds);
+            return new DateTime(t).ToString(seconds ? "d MMM yyyy HH:mm:ss" : "d MMM yyyy HH:mm", CultureInfo.InvariantCulture);
+        }
+
         public static string Range(long from, long to, bool withDate)
         {
+            return Range(from, to, withDate, false);
+        }
+
+        public static string Range(long from, long to, bool withDate, bool year)
+        {
             if (from == Store.NoTime || to == Store.NoTime) return "";
-            string a = Clock(from, withDate), b = Clock(to, withDate);
-            return a == b ? a : a + "\u2013" + b;
+            string a = Clock(from, withDate, false, year), b = Clock(to, withDate, false, year);
+            return a == b ? a : a + (year && withDate ? " \u2013 " : "\u2013") + b;
+        }
+
+        // "10 months before the newest line" for a time more than 30 days before it, else "".
+        public static string Age(long t, long newest)
+        {
+            if (t == Store.NoTime || newest == Store.NoTime || newest - t <= 30 * TimeSpan.TicksPerDay) return "";
+            DateTime a = new DateTime(t), b = new DateTime(newest);
+            int months = (b.Year - a.Year) * 12 + b.Month - a.Month;
+            if (a.AddMonths(months) > b) months--;
+            string what = months < 2 ? Plural((int)((b - a).TotalDays), "day", "days") : months < 24 ? Plural(months, "month", "months") : Plural(months / 12, "year", "years");
+            return what + " before the newest line";
         }
 
         public static string Duration(long ticks)

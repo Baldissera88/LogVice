@@ -27,6 +27,7 @@ namespace LogVice
         {
             string[] all = Demo.Write();
             string page = Program.Options.Shot != null ? Program.Options.Page : null;
+            if (page == "story-years" || page == "story-all") return Demo.TwoYears(Path.Combine(Path.GetDirectoryName(all[0]), "servicing"));
             if (page != "story-detect" && page != "story-events" && page != "story-aad" && page != "explain-aad") return Demo.LookAround(all);
             List<string> keep = new List<string>();
             foreach (string p in Demo.CmPaths(all))
@@ -262,6 +263,8 @@ namespace LogVice
             else if (page == "findings" || page == "findings-rows") ShotFindings(page == "findings-rows");
             else if (page == "story-collapsed") { stPanel.SetCollapsed(true); FitStory(); }
             else if (page == "story" || page == "story-detect") { stPanel.SetCollapsed(false); FitStory(); }
+            else if (page == "story-years") { stPanel.SetCollapsed(false); FitStory(); }
+            else if (page == "story-all") { stPanel.SetCollapsed(false); FitStory(); shotQueue.Enqueue(delegate { stPanel.SetShowAll(true); }); }
             else if (page == "story-events") shotQueue.Enqueue(delegate { ShotAsEvents(); });
             else if (page == "story-aad") { shotQueue.Enqueue(delegate { ShotAsAad(); }); shotQueue.Enqueue(delegate { stPanel.SetCollapsed(false); FitStory(); }); }
             else if (page == "explain-aad") { shotQueue.Enqueue(delegate { ShotAsAad(); }); shotQueue.Enqueue(delegate { ShowShotPage(ShotExplainAad(), true); }); }

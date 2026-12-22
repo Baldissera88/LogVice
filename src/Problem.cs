@@ -90,6 +90,8 @@ namespace LogVice
         public string Fallback = "";
         // The line that Show the lines selects, or -1.
         public int KeyEntry = -1;
+        // "10 months before the newest line" for what is old in logs that span more than a month, else "".
+        public string Age = "";
         // The fact it came from.
         public StoryFact Fact;
         // The app name, for an app problem; "" otherwise.
@@ -141,6 +143,7 @@ namespace LogVice
                 c.Log = l;
             }
             c.Fallback = Fallback; c.KeyEntry = KeyEntry; c.Fact = Fact;
+            c.Age = Age;
             c.App = App; c.Also = Also; c.Rule = Rule; c.RuleProductCode = RuleProductCode;
             c.Service = Service; c.Reason = Reason; c.EventId = EventId;
             c.Members = Members; c.Codes.AddRange(Codes); c.Parts.AddRange(Parts);
@@ -214,6 +217,21 @@ namespace LogVice
     // A problem as text for a ticket and as HTML.
     public static class ProblemText
     {
+        // The sentence of a problem as a row shows it: with its code and what the code means, when the sentence has not got it.
+        public static string RowText(Problem p)
+        {
+            string s = p.Sentence.Length > 0 ? p.Sentence : p.Title;
+            if (!p.HasCode || p.CodeText.Length == 0 || s.IndexOf(p.CodeText, StringComparison.OrdinalIgnoreCase) >= 0) return s;
+            uint u = StoryText.Convert(p.Code);
+            string code = u >= 0x10000 ? StoryText.HresultText(u) : StoryText.ExitText(p.Code);
+            int dot = s.IndexOf(". ", StringComparison.Ordinal);
+            string head = (dot > 0 ? s.Substring(0, dot) : s).TrimEnd('.');
+            string rest = dot > 0 ? s.Substring(dot + 1) : "";
+            bool failed = head.EndsWith("failed to install", StringComparison.Ordinal) || head.EndsWith("could not be removed", StringComparison.Ordinal)
+                || head.EndsWith("failed", StringComparison.Ordinal) || head.IndexOf("failed at step '", StringComparison.Ordinal) >= 0;
+            return head + (failed ? " with " + code : " \u2014 " + code) + "." + rest;
+        }
+
         public static string Ticket(Problem p, Story story)
         {
             if (p == null) return "";

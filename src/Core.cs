@@ -1299,7 +1299,7 @@ namespace LogVice
             if (u < 0x10000) return W32.TryGetValue((int)u, out text) ? text : null;
             if (Hr.TryGetValue(u, out text)) return text;
             if ((u & 0xFFFF0000) == 0x80070000 && W32.TryGetValue((int)(u & 0xFFFF), out text)) return text;
-            return null;
+            return NtStatus.Text(u);
         }
 
         public static Info Describe(uint u)
@@ -1320,7 +1320,7 @@ namespace LogVice
             bool w32 = false;
             d.Title = string.Format(CultureInfo.InvariantCulture, "0x{0:X8}", u);
             d.Sub = unchecked((int)u).ToString(CultureInfo.InvariantCulture);
-            if (!Hr.TryGetValue(u, out text))
+            if (!Hr.TryGetValue(u, out text) && (text = NtStatus.Text(u)) == null)
             {
                 if (fac == 7)
                 {

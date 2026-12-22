@@ -131,6 +131,7 @@ namespace LogVice.Tests
             FindingsTextSearch();
             StoryTests();
             StoryFormatTests();
+            Story350Tests();
             ProblemTests();
             DiagnosisTests();
             RelatedLogsTests();

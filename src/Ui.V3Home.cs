@@ -694,8 +694,10 @@ namespace LogVice
             if (hi >= lo && lo != long.MaxValue)
             {
                 DateTime a = new DateTime(lo), b = new DateTime(hi);
-                string from = a.ToString("d MMM HH:mm", CultureInfo.InvariantCulture);
-                string to = a.Date == b.Date ? b.ToString("HH:mm", CultureInfo.InvariantCulture) : b.ToString("d MMM HH:mm", CultureInfo.InvariantCulture);
+                // Over two years the dates say which.
+                string date = a.Year != b.Year ? "d MMM yyyy HH:mm" : "d MMM HH:mm";
+                string from = a.ToString(date, CultureInfo.InvariantCulture);
+                string to = a.Date == b.Date ? b.ToString("HH:mm", CultureInfo.InvariantCulture) : b.ToString(date, CultureInfo.InvariantCulture);
                 parts.Add(from + " to " + to);
             }
             if (reading) parts.Add("Still reading");

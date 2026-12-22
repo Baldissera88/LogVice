@@ -32,6 +32,8 @@ namespace LogVice
         public string Text = "";
         public StoryFact Fact;
         public Problem Problem;
+        // Muted: how old the row is, or "".
+        public string Age = "";
         // Only the first problems get the cause, the rule and what to check.
         public bool Detail;
         // 0 for the first problem with details, 1 for the second.
@@ -74,6 +76,10 @@ namespace LogVice
         bool fromProblems;
         // 0 nothing hidden, 1 the hidden rows are all known problems of Findings, 2 all are repeated codes, 3 other.
         int moreKind;
+        // Every row, in a list that scrolls, because the person asked for the ones that did not fit.
+        bool showAll, barDrag;
+        int scroll, contentBottom, barGrab;
+        public event EventHandler MoreToggled;
         int tipRow = -2;
         PanelItem tipLink;
         public ToolTip Tips;
@@ -162,6 +168,38 @@ namespace LogVice
             get { return hiddenFacts > 0 ? "and " + hiddenFacts + " more" : ""; }
         }
 
+        public bool ShowsAll
+        {
+            get { return showAll; }
+        }
+
+        public int ScrollOffset
+        {
+            get { return scroll; }
+        }
+
+        public int ScrollMax
+        {
+            get { return showAll ? Math.Max(0, contentBottom - moreTop) : 0; }
+        }
+
+        public void ScrollTo(int y)
+        {
+            scroll = Math.Max(0, Math.Min(y, ScrollMax));
+            Invalidate();
+        }
+
+        // "and N more" for rows that no other place lists, and "Show fewer" again.
+        public void SetShowAll(bool all)
+        {
+            showAll = all;
+            scroll = 0;
+            kb = -1;
+            kbHeader = true;
+            Relayout();
+            if (MoreToggled != null) MoreToggled(this, EventArgs.Empty);
+        }
+
         public bool IsCollapsed
         {
             get { return collapsed; }
@@ -180,6 +218,7 @@ namespace LogVice
             busy = reading;
             tipRow = -2;
             hotLink = null;
+            if (reading || story == Story.None) { showAll = false; scroll = 0; }
             MakeRows();
             AccessibleDescription = reading ? "Reading" : story.Headline;
             Relayout();
@@ -198,11 +237,12 @@ namespace LogVice
                     PanelRow r = new PanelRow();
                     r.Severity = p.Severity;
                     r.Time = p.Last;
-                    r.Text = p.Sentence.Length > 0 ? p.Sentence : p.Title;
+                    r.Text = ProblemText.RowText(p);
+                    r.Age = p.Age;
                     r.Problem = p;
                     r.Fact = p.Fact;
                     bool group = p.Id.StartsWith("group|", StringComparison.Ordinal);
-                    if (p.Status != ProblemStatus.Note && (detail < 2 || group)) { r.Ordinal = Math.Min(detail, 1); detail++; r.Detail = true; FillSub(r, p); }
+                    if (p.Status != ProblemStatus.Note && p.Status != ProblemStatus.Good && (detail < 2 || group || p.Kind == "setup")) { r.Ordinal = Math.Min(detail, 1); detail++; r.Detail = true; FillSub(r, p); }
                     rows.Add(r);
                 }
                 if (story.Good != null)
@@ -242,7 +282,8 @@ namespace LogVice
                 if (day == DateTime.MinValue) day = d;
                 else if (d != day) many = true;
             }
-            foreach (PanelRow r in rows) r.TimeText = r.Time == Store.NoTime ? "" : StoryText.Clock(r.Time, many);
+            // Logs that span two years write the year: "20 Nov" alone would not say which.
+            foreach (PanelRow r in rows) r.TimeText = r.Time == Store.NoTime ? "" : StoryText.Clock(r.Time, many || story.Years, false, story.Years);
         }
 
         // Cut from the widest time label, with the font and the scale that are in use.
@@ -346,6 +387,18 @@ namespace LogVice
             int one = Fonts.Ui.Height;
             int lines = TextLines(r.Text);
             int y = top + Dpi.S(5) + lines * one;
+            if (r.Age.Length > 0)
+            {
+                // After the text on its line when there is room, else on a line of its own.
+                int aw = Draw.Measure(r.Age, Fonts.Small).Width + Dpi.S(6);
+                int tw = lines == 1 ? Draw.Measure(r.Text, Fonts.Ui).Width : TextWidth;
+                PanelItem a = new PanelItem();
+                a.Kind = 6;
+                a.Text = r.Age;
+                if (lines == 1 && tw + Dpi.S(14) + aw <= TextWidth) a.R = new Rectangle(TextLeft + tw + Dpi.S(14), top + Dpi.S(5), aw, one);
+                else { a.R = new Rectangle(TextLeft, y + Dpi.S(1), TextWidth, Fonts.Small.Height); y += Fonts.Small.Height + Dpi.S(1); }
+                items.Add(a);
+            }
             if (level > 0 && r.Detail)
             {
                 int sm = Fonts.Small.Height;
@@ -418,6 +471,32 @@ namespace LogVice
             int extra = fromProblems ? 0 : story.More;
             int minFloor = 0;
             int want = Collapsed;
+            if (showAll && Expanded && Width > 40)
+            {
+                int y = HeaderHeight + Dpi.S(2);
+                int moreRow = Fonts.Ui.Height + Dpi.S(10);
+                foreach (PanelRow r in rows)
+                {
+                    List<PanelItem> items = new List<PanelItem>();
+                    int h = RowHeight(r, r.Detail ? 2 : 0, y, items);
+                    rowTop.Add(y);
+                    rowH.Add(h);
+                    rowItems.Add(items);
+                    y += h;
+                }
+                visibleFacts = rows.Count;
+                contentBottom = y;
+                want = Math.Max(Collapsed, Math.Min(y + moreRow + Dpi.S(8) + Gap, maxHeight));
+                // "Show fewer" stays at the foot; the rows scroll above it.
+                moreH = moreRow;
+                moreTop = Math.Max(HeaderHeight, want - Gap - Dpi.S(8) - moreRow);
+                scroll = Math.Max(0, Math.Min(scroll, ScrollMax));
+                if (Height != want) Height = want;
+                PlaceButtons();
+                Invalidate();
+                return;
+            }
+            scroll = 0;
             if (Expanded && Width > 40)
             {
                 int y = HeaderHeight + Dpi.S(2);
@@ -548,45 +627,108 @@ namespace LogVice
 
             if (!Expanded) return;
             using (Pen p = new Pen(Theme.Mix(theme.Card, tint, 0.25f))) g.DrawLine(p, Dpi.S(12), HeaderHeight - Dpi.S(2), Width - Dpi.S(13), HeaderHeight - Dpi.S(2));
+            if (showAll) g.SetClip(new Rectangle(0, HeaderHeight, Width, Math.Max(0, moreTop - HeaderHeight)));
             for (int k = 0; k < visibleFacts; k++)
             {
                 PanelRow f = rows[k];
-                Rectangle r = new Rectangle(Dpi.S(6), rowTop[k], Width - Dpi.S(13), rowH[k]);
+                Rectangle r = new Rectangle(Dpi.S(6), rowTop[k] - scroll, Width - Dpi.S(13), rowH[k]);
+                if (r.Bottom < HeaderHeight || r.Top > Height) continue;
                 bool isHot = hotRow == k;
                 bool isKb = kb == k && Focused;
                 if (isHot) Draw.Fill(g, r, Dpi.F(6), theme.Hover);
                 if (isKb && ShowFocusCues) Draw.Stroke(g, new RectangleF(r.X, r.Y, r.Width - 1, r.Height - 1), Dpi.F(6), theme.Accent, Dpi.F(1.5f));
                 float dd = Dpi.F(8);
-                Draw.Fill(g, new RectangleF(Dpi.S(37), r.Y + Dpi.S(5) + (Fonts.Ui.Height - dd) / 2f, dd, dd), dd / 2f, StoryLook.Tint(theme, f.Severity));
+                Draw.Fill(g, new RectangleF(Dpi.S(37), r.Y + Dpi.S(5) + (Fonts.Ui.Height - dd) / 2f, dd, dd), dd / 2f, StoryLook.Tint(theme, f.Problem != null && f.Problem.Status == ProblemStatus.Good ? FactSeverity.Good : f.Severity));
                 string tm = f.TimeText;
                 Draw.Text(g, tm, Fonts.Small, new Rectangle(Dpi.S(54), r.Y + Dpi.S(5), TextLeft - Dpi.S(54) - Dpi.S(4), Fonts.Ui.Height), theme.Text3, Draw.Line);
                 int one = Fonts.Ui.Height;
                 int lines = TextLines(f.Text);
                 Rectangle tr = new Rectangle(TextLeft, r.Y + Dpi.S(5), TextWidth, lines * one + Dpi.S(2));
                 Draw.Text(g, f.Text, Fonts.Ui, tr, theme.Text, Draw.Wrap | TextFormatFlags.EndEllipsis);
-                foreach (PanelItem it in rowItems[k])
+                foreach (PanelItem placed in rowItems[k])
                 {
+                    PanelItem it = placed;
+                    Rectangle ir = new Rectangle(it.R.X, it.R.Y - scroll, it.R.Width, it.R.Height);
+                    if (it.Kind == 6)
+                    {
+                        Draw.Text(g, it.Text, Fonts.Small, ir, theme.Text3, Draw.Line);
+                        continue;
+                    }
                     if (it.Kind == 5)
                     {
-                        Draw.Text(g, it.Text, Fonts.Small, it.R, theme.Accent, Draw.Line);
-                        if (ReferenceEquals(it, hotLink)) using (Pen p = new Pen(theme.Accent)) g.DrawLine(p, it.R.X, it.R.Bottom - 1, it.R.X + it.R.Width - Dpi.S(4), it.R.Bottom - 1);
+                        Draw.Text(g, it.Text, Fonts.Small, ir, theme.Accent, Draw.Line);
+                        if (ReferenceEquals(it, hotLink)) using (Pen p = new Pen(theme.Accent)) g.DrawLine(p, ir.X, ir.Bottom - 1, ir.X + ir.Width - Dpi.S(4), ir.Bottom - 1);
                         continue;
                     }
                     Font font = Fonts.Small;
                     Color c = it.Kind == 1 ? theme.Text : it.Kind == 2 ? theme.Text3 : theme.Text2;
-                    Draw.Text(g, it.Text, font, it.R, c, Draw.Wrap | TextFormatFlags.EndEllipsis);
-                    if (it.Kind == 1 && ReferenceEquals(it, hotLink)) using (Pen p = new Pen(theme.Accent)) g.DrawLine(p, it.R.X, it.R.Bottom - 1, it.R.Right - 1, it.R.Bottom - 1);
+                    Draw.Text(g, it.Text, font, ir, c, Draw.Wrap | TextFormatFlags.EndEllipsis);
+                    if (it.Kind == 1 && ReferenceEquals(it, hotLink)) using (Pen p = new Pen(theme.Accent)) g.DrawLine(p, ir.X, ir.Bottom - 1, ir.Right - 1, ir.Bottom - 1);
                 }
             }
-            if (hiddenFacts > 0)
+            if (showAll)
+            {
+                g.ResetClip();
+                if (ScrollMax > 0) Draw.Fill(g, Thumb(), Dpi.F(2), theme.Thumb);
+            }
+            if (hiddenFacts > 0 || showAll)
             {
                 Rectangle r = new Rectangle(Dpi.S(6), moreTop, Width - Dpi.S(13), moreH);
                 bool isHot = hotRow == -3;
                 if (isHot) Draw.Fill(g, r, Dpi.F(6), theme.Hover);
                 if (kb == -3 && Focused && ShowFocusCues) Draw.Stroke(g, new RectangleF(r.X, r.Y, r.Width - 1, r.Height - 1), Dpi.F(6), theme.Accent, Dpi.F(1.5f));
-                string moreText = "and " + hiddenFacts + " more" + (moreKind == 1 ? ". Show them in Findings" : moreKind == 2 ? ". Show their lines" : "");
+                string moreText = showAll ? "Show fewer" : "and " + hiddenFacts + " more" + (moreKind == 1 ? ". Show them in Findings" : moreKind == 2 ? ". Show their lines" : ". Show them all");
                 Draw.Text(g, moreText, Fonts.Small, new Rectangle(TextLeft, r.Y, TextWidth, r.Height), theme.Accent, Draw.Line);
             }
+        }
+
+        RectangleF Thumb()
+        {
+            float room = moreTop - HeaderHeight, total = contentBottom - HeaderHeight;
+            float len = Math.Max(Dpi.F(24), room * room / Math.Max(1f, total));
+            float top = HeaderHeight + (room - len) * scroll / Math.Max(1, ScrollMax);
+            return new RectangleF(Width - Dpi.F(8), top, Dpi.F(4), len);
+        }
+
+        protected override void OnMouseWheel(MouseEventArgs e)
+        {
+            if (showAll && ScrollMax > 0)
+            {
+                ScrollTo(scroll - e.Delta * Fonts.Ui.Height * 3 / 120);
+                HandledMouseEventArgs h = e as HandledMouseEventArgs;
+                if (h != null) h.Handled = true;
+            }
+            base.OnMouseWheel(e);
+        }
+
+        protected override void OnMouseDown(MouseEventArgs e)
+        {
+            base.OnMouseDown(e);
+            if (e.Button != MouseButtons.Left || !showAll || ScrollMax == 0 || e.X < Width - Dpi.S(14) || e.Y < HeaderHeight || e.Y >= moreTop) return;
+            RectangleF t = Thumb();
+            barDrag = true;
+            barGrab = e.Y >= t.Top && e.Y < t.Bottom ? (int)(e.Y - t.Top) : (int)(t.Height / 2);
+            DragBar(e.Y);
+        }
+
+        void DragBar(int y)
+        {
+            float room = moreTop - HeaderHeight - Thumb().Height;
+            ScrollTo((int)((y - barGrab - HeaderHeight) / Math.Max(1f, room) * ScrollMax));
+        }
+
+        protected override void OnMouseUp(MouseEventArgs e)
+        {
+            base.OnMouseUp(e);
+            barDrag = false;
+        }
+
+        // Scrolls so that the row is in view.
+        void Reveal(int k)
+        {
+            if (!showAll || k < 0 || k >= rowTop.Count) return;
+            if (rowTop[k] - scroll < HeaderHeight) ScrollTo(rowTop[k] - HeaderHeight);
+            else if (rowTop[k] + rowH[k] - scroll > moreTop) ScrollTo(rowTop[k] + rowH[k] - moreTop);
         }
 
         void DrawChevron(Graphics g, int x, int cy, bool right, Color c)
@@ -608,8 +750,9 @@ namespace LogVice
         {
             if (p.Y < HeaderHeight) return -2;
             if (!Expanded) return -1;
-            for (int k = 0; k < visibleFacts; k++) if (p.Y >= rowTop[k] && p.Y < rowTop[k] + rowH[k]) return k;
-            if (hiddenFacts > 0 && p.Y >= moreTop && p.Y < moreTop + moreH) return -3;
+            if ((hiddenFacts > 0 || showAll) && p.Y >= moreTop && p.Y < moreTop + moreH) return -3;
+            if (showAll && p.Y >= moreTop) return -1;
+            for (int k = 0; k < visibleFacts; k++) if (p.Y + scroll >= rowTop[k] && p.Y + scroll < rowTop[k] + rowH[k]) return k;
             return -1;
         }
 
@@ -617,13 +760,14 @@ namespace LogVice
         PanelItem LinkAt(Point p, int row)
         {
             if (row < 0 || row >= visibleFacts) return null;
-            foreach (PanelItem it in rowItems[row]) if (it.Hit > 0 && it.R.Contains(p)) return it;
+            foreach (PanelItem it in rowItems[row]) if (it.Hit > 0 && it.R.Contains(p.X, p.Y + scroll)) return it;
             return null;
         }
 
         protected override void OnMouseMove(MouseEventArgs e)
         {
             base.OnMouseMove(e);
+            if (barDrag) { DragBar(e.Y); return; }
             int h = HitTest(e.Location);
             int newHot = h >= 0 || h == -3 ? h : -1;
             PanelItem link = LinkAt(e.Location, h);
@@ -675,8 +819,10 @@ namespace LogVice
             if (h == -2) { if (ToggleClicked != null) ToggleClicked(this, EventArgs.Empty); }
             else if (h == -3)
             {
-                if (moreKind == 2) { if (HiddenClicked != null) HiddenClicked(HiddenProblems()); }
-                else if (moreKind != 3 && FindingsClicked != null) FindingsClicked(this, EventArgs.Empty);
+                if (showAll) SetShowAll(false);
+                else if (moreKind == 3) SetShowAll(true);
+                else if (moreKind == 2) { if (HiddenClicked != null) HiddenClicked(HiddenProblems()); }
+                else if (FindingsClicked != null) FindingsClicked(this, EventArgs.Empty);
             }
             else if (h >= 0 && h < visibleFacts)
             {
@@ -698,7 +844,8 @@ namespace LogVice
                 e.Handled = true;
                 if (kbHeader) { kbHeader = false; kb = visibleFacts > 0 ? 0 : -1; }
                 else if (kb >= 0 && kb < visibleFacts - 1) kb++;
-                else if (kb >= 0 && hiddenFacts > 0) kb = -3;
+                else if (kb >= 0 && (hiddenFacts > 0 || showAll)) kb = -3;
+                Reveal(kb);
                 Invalidate();
             }
             else if (e.KeyCode == Keys.Up && Expanded)
@@ -707,6 +854,7 @@ namespace LogVice
                 if (kb == -3) kb = visibleFacts - 1;
                 else if (kb > 0) kb--;
                 else { kb = -1; kbHeader = true; }
+                Reveal(kb);
                 Invalidate();
             }
             else if (e.KeyCode == Keys.Enter || e.KeyCode == Keys.Space)
@@ -897,6 +1045,7 @@ namespace LogVice
                 stPanel.SetCollapsed(fold);
                 FitStory();
             };
+            stPanel.MoreToggled += delegate { FitDetail(); };
             split.Panel1.Resize += delegate { FitStory(); };
         }
 
@@ -1229,7 +1378,7 @@ namespace LogVice
             HashSet<int> set = new HashSet<int>(rows);
             foreach (Problem p in s.Problems)
             {
-                if (p.Status == ProblemStatus.Note) continue;
+                if (p.Status == ProblemStatus.Note || p.Status == ProblemStatus.Good) continue;
                 bool hit = set.Contains(p.KeyEntry) || (p.Cause != null && set.Contains(p.Cause.Entry));
                 if (!hit) foreach (int e in p.Evidence) if (set.Contains(e)) { hit = true; break; }
                 if (hit) return p;

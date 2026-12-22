@@ -248,6 +248,95 @@ namespace LogVice
             return path;
         }
 
+        // Servicing, task sequence and Setup logs of a PC over two years, for the pictures of What happened.
+        public static string[] TwoYears(string folder)
+        {
+            Directory.CreateDirectory(folder);
+            StringBuilder persist = new StringBuilder(), cbs = new StringBuilder(), act = new StringBuilder(), err = new StringBuilder();
+            Action<StringBuilder, DateTime, string, string, string> line = delegate (StringBuilder sb, DateTime t, string level, string comp, string msg)
+            {
+                sb.Append(t.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture)).Append(", ").Append(level.PadRight(20)).Append(comp.PadRight(7)).Append(msg).Append("\r\n");
+            };
+
+            // Setup on 5 February 2026.
+            DateTime s = new DateTime(2026, 2, 5, 8, 57, 0);
+            for (int k = 0; k < 40; k++) line(act, s.AddSeconds(k * 27), "Info", "MOUPG", "Processing setup object " + (k + 1) + " of 40");
+            for (int k = 0; k < 4; k++)
+            {
+                line(act, s.AddMinutes(2 + k * 6), "Error", "SP", "Failed to read a setting. Status = 0xC000000D");
+                line(err, s.AddMinutes(2 + k * 6), "Error", "SP", "Failed to read a setting. Status = 0xC000000D");
+            }
+            line(err, s.AddMinutes(19), "Error", "CSI", "Failed to open the file of the Contoso VPN filter driver.");
+
+            // Servicing of the same day, an update that failed and one that was tried again.
+            DateTime u = new DateTime(2026, 2, 5, 9, 12, 0);
+            line(persist, u, "Info", "CBS", "Exec: Processing package KB5099004 (Update for Windows 11).");
+            line(persist, u.AddMinutes(2), "Error", "CBS", "Failed to install package KB5099004 [HRESULT = 0x800f0922 - CBS_E_INSTALLERS_FAILED]");
+            line(persist, u.AddMinutes(3), "Info", "CBS", "Exec: Processing package KB5049981.");
+            line(persist, u.AddMinutes(4), "Error", "CBS", "Failed to install package KB5049981 [HRESULT = 0x800f0831 - CBS_E_STORE_CORRUPTION]");
+            line(persist, u.AddMinutes(9), "Info", "CBS", "Exec: The package KB5049981 is installed.");
+
+            // November: two updates fail the same way; forced absent packages; codes that repeat.
+            DateTime n = new DateTime(2026, 11, 20, 8, 4, 30);
+            line(persist, n, "Info", "CBS", "Exec: Processing package KB5099002.");
+            line(persist, n.AddSeconds(8), "Info", "CBS", "Plan: Package: Shared-4C2A9C01~31bf3856ad364e35~amd64~~10.0.22621.7641, current: Installed, pending: Default, start: Installed, applicable: Installed");
+            foreach (string p in new string[] { "Microsoft-OneCore-DirectX-Database-FOD-Package", "Microsoft-Windows-Kernel-LA57-FoD-Package" })
+            {
+                line(persist, n.AddSeconds(8), "Info", "CBS", "Missing Current State value for package: " + p + "~31bf3856ad364e35~amd64~~10.0.22621.1, force absent so at least it can be re-installed");
+                line(persist, n.AddSeconds(8), "Error", "CBS", "Failed to get visibility for package: " + p + "~31bf3856ad364e35~amd64~~10.0.22621.1 [HRESULT = 0x80070490 - ERROR_NOT_FOUND]");
+            }
+            line(persist, n.AddSeconds(9), "Info", "CBS", "Package Format: PSFX");
+            line(persist, n.AddMinutes(1), "Error", "CBS", "Failed to install package KB5099002 [HRESULT = 0x80070490 - ERROR_NOT_FOUND]");
+            line(persist, n.AddMinutes(2), "Error", "CBS", "Failed to install package KB5099003 [HRESULT = 0x80070490 - ERROR_NOT_FOUND]");
+            for (int k = 0; k < 6; k++) line(persist, n.AddMinutes(3 + k), "Warning", "CSI", "Provider returned 0x83750009 for a manifest.");
+            line(persist, new DateTime(2026, 11, 20, 8, 15, 0), "Error", "CBS", "Applicability of KB5050021 could not be evaluated, it failed with 0x800f0831");
+            for (int k = 0; k < 6; k++) line(persist, new DateTime(2026, 12, 3, 10, 3, 0).AddDays(k * 2.8), "Warning", "CBS", "Could not read a session file. [HRESULT = 0xd000003a]");
+            DateTime c = new DateTime(2026, 12, 22, 9, 5, 0);
+            for (int k = 0; k < 60; k++) line(cbs, c.AddSeconds(k * 3), "Info", "CBS", k % 2 == 0 ? "CBS Engine already deactivated" : "CbsCoreFinalize: PackageTrackerFinalize");
+
+            List<string> paths = new List<string>();
+            paths.Add(Text(folder, "CBS.log", cbs));
+            paths.Add(Text(folder, "CbsPersist_20261214081500.log", persist));
+            paths.Add(Text(folder, "setupact.log", act));
+            paths.Add(Text(folder, "setuperr.log", err));
+            // Three task sequences: one finished, one failed, and one in February that finished although codes repeated.
+            paths.Add(Text(folder, "smsts-20251203-101500.log", TsRun(new DateTime(2025, 12, 1, 14, 17, 49), 0)));
+            paths.Add(Text(folder, "smsts-20251203-221500.log", TsRun(new DateTime(2025, 12, 1, 22, 40, 0), 1)));
+            paths.Add(Text(folder, "smsts.log", TsRun(new DateTime(2026, 2, 5, 9, 18, 0), 2)));
+            return paths.ToArray();
+        }
+
+        static string Text(string folder, string name, StringBuilder sb)
+        {
+            string path = Path.Combine(folder, name);
+            File.WriteAllText(path, sb.ToString(), new UTF8Encoding(false));
+            return path;
+        }
+
+        static StringBuilder TsRun(DateTime t, int how)
+        {
+            StringBuilder sb = new StringBuilder();
+            string[] steps = { "Partition Disk", "Apply Operating System", "Install Contoso VPN", "Setup Windows and Configuration Manager" };
+            for (int i = 0; i < steps.Length; i++)
+            {
+                DateTime at = t.AddMinutes(i * 2);
+                sb.Append(CmLine(at, "TSManager", 2916, 1, "Start executing an instruction. Instruction name: " + steps[i] + ". Instruction pointer: " + i));
+                if (how == 2 && i == 1)
+                {
+                    for (int k = 0; k < 9; k++) sb.Append(CmLine(at.AddSeconds(5 + k), "OSDSetup", 100, 2, "Query returned 0x80041002"));
+                    for (int k = 0; k < 11; k++) sb.Append(CmLine(at.AddSeconds(20 + k), "TSManager", 100, 2, "Could not start the service (0x80070422)"));
+                }
+                if (how == 1 && i == 2)
+                {
+                    sb.Append(CmLine(at.AddSeconds(40), "TSManager", 2916, 3, "Failed to run the action: " + steps[i] + ". Fatal error during installation. (Error: 00000643; Source: Windows)"));
+                    return sb;
+                }
+                sb.Append(CmLine(at.AddSeconds(90), "TSManager", 2916, 1, "Successfully completed the action (" + steps[i] + ") with the exit win32 code 0"));
+            }
+            sb.Append(CmLine(t.AddMinutes(8), "TSManager", 2916, 1, "Task sequence completed 0x00000000"));
+            return sb;
+        }
+
         static string CmLine(DateTime t, string comp, int thread, int type, string msg)
         {
             return "<![LOG[" + msg + "]LOG]!><time=\"" + t.ToString("HH:mm:ss.fff", CultureInfo.InvariantCulture) + BiasText(t) + "\" date=\"" + t.ToString("MM-dd-yyyy", CultureInfo.InvariantCulture)
