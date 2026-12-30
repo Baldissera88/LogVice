@@ -6,7 +6,8 @@ All versions of LogVice, newest first. LogVice was called Trace Lens up to versi
 
 | Version | Highlights | Upgrade |
 |---|---|---|
-| **3.5.0** (latest) | What happened is more careful with Windows updates and Setup: a KB is failed only when a line says so, the advice fits the log, years and old failures are marked, every row can be shown, and the date and log file columns fit | Run the MSI, or select Install in the status bar or on the bar when LogVice says a new version is out. It replaces Trace Lens and any earlier version |
+| **3.6.0** (latest) | Check this PC: one click opens this PC's logs from the last 7 days and says what went wrong. What happened catches Intune app failures it missed and no longer blames what later worked, big CBS logs open faster, and Live notices a log that was replaced or deleted | Run the MSI, or select Install in the status bar or on the bar when LogVice says a new version is out. It replaces Trace Lens and any earlier version |
+| 3.5.0 | What happened is more careful with Windows updates and Setup: a KB is failed only when a line says so, the advice fits the log, years and old failures are marked, every row can be shown, and the date and log file columns fit | |
 | 3.4.1 | What happened reads better for logs that repeat the same codes: a time column that fits, the log's own words for a code, and repeated codes in one row | |
 | 3.4.0 | What happened is better at telling what went wrong: the cause of a failed MSI install, a download that failed before the install, the detection rule, the step of a task sequence, and what the Windows event logs say | |
 | 3.3.1 | The update waits for another installation to finish, and tries again, instead of stopping with "Another installation is running" | |
@@ -37,6 +38,43 @@ All versions of LogVice, newest first. LogVice was called Trace Lens up to versi
 | 1.1.0 | Windows 11 style with light and dark themes | |
 
 ![LogVice in the Vice theme](docs/images/main-vice.png)
+
+## LogVice 3.6.0
+
+31 December 2026.
+
+| | |
+|---|---|
+| Product code | `{0F507A6A-2AC1-4995-81B4-683F18DA5629}` |
+| Upgrade code | `{2A8DF866-E6D4-4A44-ABAC-C64CA0D367B3}` (unchanged) |
+| Files | `LogVice.msi`, `LogVice.exe`, `SHA256SUMS.txt` |
+
+LogVice 3.6.0 gets you to the answer with one click, and the answer is more often right. The window is the one you know.
+
+### New
+
+- **Check this PC.** The first card on the start page opens this PC's ConfigMgr, Intune and Windows logs from the last 7 days and shows what went wrong, the most likely cause and what to check. Logs that need administrator rights are named, not asked for. Nothing is changed or sent. Also in the command palette, and as `--check-pc`.
+- **Intune app failures** that only the reports in AppWorkload.log tell about are now found. Before, such a log could get "No problems found".
+- **More causes of a failed MSI install**, in the package's own words: a full disk, a folder without rights, and a launch condition that was not met. An install that did not start (1619, 1625) is told too.
+- **A failed update scan** is named, with its code and what to check.
+
+### Changed
+
+- **What failed and then worked is not a problem.** A script, policy, download, software update or scan that later worked is one quiet note with both times.
+- **Copy for ticket** says each thing once. The button in What happened is now **Copy summary**.
+- **A calmer window.** Recent logs come before the views on the start page, Live, Watch and Save are grey while no log is open, and the second Findings button is gone. The demo logs are now under **Try with demo logs**.
+- **What to check** stays visible for the first problem in a small window, and "and N more" counts problems, warnings and notes apart.
+- **CBS logs open faster**, in about half the time in our tests with a 200 MB log.
+- **The start does less before the window is shown**, and logs on network drives are looked for in the background. `--timing` measures the start in finer steps.
+
+### Fixed
+
+- Notes that Windows Installer writes in every healthy MSI log are no longer counted as errors.
+- Exit code 1 of a script is no longer explained as a Windows error.
+- Live reads a log again when it was replaced by a new file or was empty at first, and says so when a log is deleted.
+- Letters such as æ, ø and å are right in ANSI logs where the first one comes late in the file.
+- The new layout starts on Home, not on an empty Logs page.
+- Ctrl+E is in the list of keyboard shortcuts.
 
 ## LogVice 3.5.0
 
@@ -777,13 +815,14 @@ LogVice needs Windows 10, Windows 11 or Windows Server 2016 or later. It runs on
 
 | Package | How to upgrade from an earlier version |
 | --- | --- |
-| LogVice.msi | Run the 3.5.0 MSI. It replaces Trace Lens or an earlier LogVice in place, with no uninstall needed |
+| LogVice.msi | Run the 3.6.0 MSI. It replaces Trace Lens or an earlier LogVice in place, with no uninstall needed |
 | LogVice.exe (portable) | Delete TraceLens.exe and use LogVice.exe. Your settings are copied on first start |
 
 | MSI setting | Value |
 | --- | --- |
 | Install command | `msiexec /i LogVice.msi /qn` |
-| Uninstall command | `msiexec /x {BA65557A-5200-416F-A49D-E3927549D40C} /qn` |
+| Uninstall command | `msiexec /x {0F507A6A-2AC1-4995-81B4-683F18DA5629} /qn` |
+| Product code (3.6.0) | `{0F507A6A-2AC1-4995-81B4-683F18DA5629}` |
 | Product code (3.5.0) | `{BA65557A-5200-416F-A49D-E3927549D40C}` |
 | Product code (3.4.1) | `{B4D18453-4696-4C65-ABDA-E7F1E02FD02E}` |
 | Product code (3.4.0) | `{4B775112-1C92-4092-89E0-077973CB8E29}` |
@@ -820,7 +859,7 @@ LogVice needs Windows 10, Windows 11 or Windows Server 2016 or later. It runs on
 | Install context | System, per machine |
 | Restart | Not needed |
 
-In Intune or ConfigMgr, add 3.5.0 as a new app that supersedes the earlier version and detects the new product code. Devices then upgrade without an uninstall step.
+In Intune or ConfigMgr, add 3.6.0 as a new app that supersedes the earlier version and detects the new product code. Devices then upgrade without an uninstall step.
 
 ## Known limitations
 

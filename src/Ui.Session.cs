@@ -227,17 +227,49 @@ namespace LogVice
             }
         }
 
+        // A session on another computer, or with logs there, is read and looked through in the background.
         void OpenSession(string path, Landing extra)
         {
-            Session s;
-            try { s = Session.Load(path); }
-            catch (Exception ex)
+            int gen = ++openGen;
+            pickGen++;
+            if (!PathCheck.Slow(path))
             {
-                Problem("The session " + Path.GetFileName(path) + " could not be opened. " + ex.Message);
-                return;
+                Session s;
+                try { s = Session.Load(path); }
+                catch (Exception ex) { SessionFailed(path, ex); return; }
+                if (!s.Sources.Exists(delegate (SessionSource x) { return PathCheck.Slow(x.ToPath()); }))
+                {
+                    Telemetry.Count("session_opened");
+                    ApplySession(s, path, extra);
+                    return;
+                }
             }
-            Telemetry.Count("session_opened");
-            ApplySession(s, path, extra);
+            status.LeftText = "Looking for the logs\u2026";
+            status.Invalidate();
+            System.Threading.ThreadPool.QueueUserWorkItem(delegate
+            {
+                Session s = null;
+                Exception failed = null;
+                List<string> found = null, missing = null;
+                try
+                {
+                    s = Session.Load(path);
+                    s.Split(out found, out missing);
+                }
+                catch (Exception ex) { failed = ex; }
+                SafeInvoke(delegate
+                {
+                    if (gen != openGen) return;
+                    if (failed != null) { UpdateStatus(); SessionFailed(path, failed); return; }
+                    Telemetry.Count("session_opened");
+                    ApplyFound(s, found, missing, path, extra);
+                });
+            });
+        }
+
+        void SessionFailed(string path, Exception ex)
+        {
+            Problem("The session " + Path.GetFileName(path) + " could not be opened. " + ex.Message);
         }
 
         void Problem(string text)
@@ -251,6 +283,11 @@ namespace LogVice
         {
             List<string> found, missing;
             s.Split(out found, out missing);
+            ApplyFound(s, found, missing, recentPath, extra);
+        }
+
+        void ApplyFound(Session s, List<string> found, List<string> missing, string recentPath, Landing extra)
+        {
             if (found.Count == 0)
             {
                 Problem(s.Sources.Count == 0 ? "This session has no logs." : "None of the logs of this session could be found.");

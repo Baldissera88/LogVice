@@ -119,7 +119,6 @@ namespace LogVice
         public LogGrid()
         {
             TabStop = true;
-            AllowDrop = true;
             widths = new int[] { Dpi.S(170), Dpi.S(200), Dpi.S(70), Dpi.S(170) };
             SetDensity(1);
             headH = Dpi.S(36);

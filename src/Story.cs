@@ -146,7 +146,19 @@ namespace LogVice
             if (Problems.Count > 0 || Good != null)
             {
                 int shown = 0;
-                foreach (Problem p in Problems)
+                // A quiet stretch in the logs is only worth a line in a ticket when there is nothing else to tell.
+                List<Problem> told = new List<Problem>();
+                foreach (Problem p in Problems) if (p.Id != "gap") told.Add(p);
+                if (told.Count == 0) told.AddRange(Problems);
+                // A finding's sentence is long: when the headline is that sentence, it is not written twice.
+                string top = told.Count > 0 && told[0].Kind == "finding" ? told[0].Sentence : "";
+                if (top.Length > 0 && Headline.StartsWith(top, StringComparison.Ordinal))
+                {
+                    string rest0 = Headline.Substring(top.Length).Trim();
+                    sb.Length = 0;
+                    if (rest0.Length > 0) sb.Append(rest0).Append("\r\n");
+                }
+                foreach (Problem p in told)
                 {
                     if (shown >= TextLimit) break;
                     shown++;
@@ -154,7 +166,8 @@ namespace LogVice
                     sb.Append("- ").Append(tm.Length > 0 ? tm + "  " : "").Append(p.Sentence.Length > 0 ? p.Sentence : p.Title);
                     if (p.Age.Length > 0) sb.Append(" (").Append(p.Age).Append(')');
                     sb.Append("\r\n");
-                    if (p.Meta.Length > 0 && p.Meta != p.Sentence) sb.Append("    ").Append(p.Meta).Append("\r\n");
+                    // The time is already in front of the sentence.
+                    if (p.Meta.Length > 0 && p.Meta != p.Sentence && p.Meta != tm) sb.Append("    ").Append(p.Meta).Append("\r\n");
                     if (p.Cause != null && p.Cause.Text.Length > 0)
                     {
                         sb.Append("    ").Append(p.Cause.Certain ? "Most likely cause: " : "Where it failed: ").Append(p.Cause.Text);
@@ -166,7 +179,7 @@ namespace LogVice
                     if (p.Rule.Length > 0) sb.Append("    ").Append(p.Rule).Append("\r\n");
                     foreach (string c in p.Checks) sb.Append("    Check: ").Append(c).Append("\r\n");
                 }
-                int rest = Problems.Count - shown;
+                int rest = told.Count - shown;
                 if (rest > 0) sb.Append("- and ").Append(rest.ToString(CultureInfo.InvariantCulture)).Append(" more\r\n");
                 if (Good != null) sb.Append("- ").Append(Good.Sentence.Length > 0 ? Good.Sentence : Good.Title).Append("\r\n");
                 return sb.ToString();
@@ -463,6 +476,22 @@ namespace LogVice
                 if (Number(m, k + mk.Length, out code)) return true;
             }
             return false;
+        }
+
+        // "Powershell exit code is 1" in a script log: a code that the script chose. Windows codes (large ones) are not meant.
+        public static bool ScriptExit(string m, string logName, string comp, out long code)
+        {
+            code = 0;
+            string where = (logName ?? "") + " " + (comp ?? "");
+            bool script = where.IndexOf("AgentExecutor", StringComparison.OrdinalIgnoreCase) >= 0 || where.IndexOf("HealthScripts", StringComparison.OrdinalIgnoreCase) >= 0
+                || m.IndexOf("Powershell exit code", StringComparison.OrdinalIgnoreCase) >= 0 || m.IndexOf("remediation script", StringComparison.OrdinalIgnoreCase) >= 0
+                || m.IndexOf("detection script", StringComparison.OrdinalIgnoreCase) >= 0 || m.IndexOf("policy result", StringComparison.Ordinal) >= 0;
+            if (!script) return false;
+            int k = m.IndexOf("xit code", StringComparison.Ordinal);
+            if (k < 0) return false;
+            k += 8;
+            if (string.CompareOrdinal(m, k, " is", 0, 3) == 0) k += 3;
+            return Number(m, k, out code) && code >= 0 && code < 256;
         }
 
         // A number after up to a few separators: " : = (". Decimal with an optional minus, or 0x hex.

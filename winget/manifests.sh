@@ -80,7 +80,7 @@ Author: Daniel L. Baldissera
 PackageName: LogVice
 PackageUrl: https://github.com/$repo
 License: Vice Tools License (free to use)
-LicenseUrl: https://github.com/$repo/blob/main/LICENSE
+LicenseUrl: https://github.com/$repo/blob/v$version/LICENSE
 Copyright: Copyright (c) 2026 Daniel L. Baldissera
 ShortDescription: Log viewer for ConfigMgr, Intune and Windows logs, in the spirit of CMTrace.
 Description: |-
@@ -107,7 +107,7 @@ EOF
 ReleaseNotesUrl: https://github.com/$repo/releases/tag/v$version
 Documentations:
 - DocumentLabel: Changelog
-  DocumentUrl: https://github.com/$repo/blob/main/CHANGELOG.md
+  DocumentUrl: https://github.com/$repo/blob/v$version/CHANGELOG.md
 ManifestType: defaultLocale
 ManifestVersion: $schema
 EOF

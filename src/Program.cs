@@ -8,7 +8,7 @@ namespace LogVice
 
     public static class Program
     {
-        public const string BuildDate = "22 December 2026";
+        public const string BuildDate = "31 December 2026";
         public const string Developer = "Daniel L. Baldissera";
         public static string ScriptPath;
 
@@ -190,6 +190,8 @@ namespace LogVice
         public string View;
         // --errors: only errors and warnings.
         public bool Errors;
+        // --check-pc: Check this PC at start.
+        public bool CheckPc;
         // --watch: open the logs, start watching and keep the window minimised.
         public bool Watch;
         // --layout new|classic: the layout for this run only. Null when not given.
@@ -249,6 +251,7 @@ namespace LogVice
                 else if (low == "--timing") { }
                 else if (low == "--errors") o.Errors = true;
                 else if (low == "--watch") o.Watch = true;
+                else if (low == "--check-pc") o.CheckPc = true;
                 else if (low == "--fold") o.Fold = true;
                 else if (low == "--shot" && more) o.Shot = args[++i];
                 else if (low == "--theme" && more) o.Theme = args[++i];

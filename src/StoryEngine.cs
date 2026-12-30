@@ -31,7 +31,7 @@ namespace LogVice
         [Flags]
         enum K
         {
-            None = 0, Enforce = 1, Ime = 2, Agent = 4, Smsts = 8, Cbs = 16, Health = 32, Evt = 64, C2r = 128, Msi = 256, Known = 512, Disc = 1024, Cas = 2048, Setup = 4096
+            None = 0, Enforce = 1, Ime = 2, Agent = 4, Smsts = 8, Cbs = 16, Health = 32, Evt = 64, C2r = 128, Msi = 256, Known = 512, Disc = 1024, Cas = 2048, Setup = 4096, Upd = 8192, Wua = 16384
         }
 
         const int Outcome_Unknown = 0, Outcome_Installed = 1, Outcome_Restart = 2, Outcome_Failed = 3, Outcome_NotDetected = 4, Outcome_Removed = 5,
@@ -134,6 +134,8 @@ namespace LogVice
             public bool Ok;
             public string Where = "";
             public int Src = -1;
+            // The policy id, or "".
+            public string Id = "";
         }
 
         sealed partial class MsiState
@@ -145,6 +147,8 @@ namespace LogVice
             public string Action;
             public long Time = Store.NoTime;
             public bool Seen, Removal;
+            // A line of the log says that something failed.
+            public bool HadFail;
         }
 
         sealed class Gap
@@ -258,6 +262,8 @@ namespace LogVice
                 if (f == "cm" || f == "cbs" || f == "evt" || f == "c2r" || f == "json" || f == "etl" || f == "sms") k |= K.Known;
                 if (Name(n, "AppDiscovery")) k |= K.Disc;
                 if (Name(n, "CAS.log", "ContentTransferManager", "DataTransferService", "ContentAccess")) k |= K.Cas;
+                if (Name(n, "UpdatesDeployment", "UpdatesHandler")) k |= K.Upd;
+                if (Name(n, "WUAHandler")) k |= K.Wua;
                 // Windows Setup writes in the form of CBS.log, but it is not Windows Update.
                 if (IsSetupLog(s)) k = (k & ~(K.Cbs | K.Msi)) | K.Setup | K.Known;
                 return k;
@@ -321,6 +327,8 @@ namespace LogVice
                     byte sv = sev[i];
                     // A package that servicing forced absent is told as a note, not counted as an error.
                     if ((k & K.Cbs) != 0 && ForcedAbsent(m, i, t, src)) sv = 1;
+                    // A report that says an app went wrong is an error line, so the log is never called fine.
+                    if ((k & K.Ime) != 0 && DeltaSaysError(m)) sv = 3;
                     if (sv >= 2) Repeated(m, i, o, t, sv, src);
                     if (sv == 3)
                     {
@@ -340,6 +348,7 @@ namespace LogVice
                     if ((k & K.Msi) != 0 && m.Length > 20 && (m.IndexOf("Product: ", StringComparison.Ordinal) >= 0 || m.IndexOf("Return value", StringComparison.Ordinal) >= 0 || m.IndexOf("MainEngineThread", StringComparison.Ordinal) >= 0 || m.IndexOf("Verbose logging started", StringComparison.Ordinal) >= 0)) Msi(m, i, o, t, src);
                     if ((k & K.Disc) != 0) Disc(m, i, o, t, src);
                     if ((k & K.Cas) != 0) CasLine(m, i, o, t, src);
+                    if ((k & (K.Upd | K.Cas | K.Wua)) != 0) Outcomes(m, i, t, src, k);
                 }
                 for (int s = 0; s < nsrc; s++)
                 {
@@ -500,6 +509,7 @@ namespace LogVice
                 if (m.IndexOf("\"Name\":\"", StringComparison.Ordinal) > 0 && m.Length > 60) LogNames.Find(m, learned);
                 if (m.Length > 80 && m.IndexOf("DetectionRule", StringComparison.Ordinal) > 0) Detection.FromPolicyLine(m, rules);
                 if (m.IndexOf("Win32App", StringComparison.Ordinal) < 0 && m.IndexOf("StatusService", StringComparison.Ordinal) < 0) return;
+                if (m.IndexOf("Report delta:", StringComparison.Ordinal) >= 0) { Delta(m, i, o, t, src); return; }
                 AppRun r = curRun[src];
                 if (m.IndexOf("ownload", StringComparison.Ordinal) >= 0 || m.IndexOf("CTM job", StringComparison.Ordinal) >= 0) DlLine(m, i, o, t, src, r);
                 int at;
@@ -730,7 +740,7 @@ namespace LogVice
                     ScriptRun s = new ScriptRun();
                     string pn = id != null ? AppName(id, null) : null;
                     s.Name = pn == null ? "a script policy" : pn.StartsWith("app ", StringComparison.Ordinal) ? "policy " + pn.Substring(4) : pn;
-                    s.Time = t; s.Entry = i; s.Rank = o; s.Ok = ok; s.Where = Label(i);
+                    s.Time = t; s.Entry = i; s.Rank = o; s.Ok = ok; s.Where = Label(i); s.Id = id ?? "";
                     long code;
                     int e = m.IndexOf("(exit code ", StringComparison.Ordinal);
                     if (e >= 0 && StoryScan.Number(m, e + 11, out code)) s.Code = code; else s.Code = ok ? 0 : -999;
@@ -1102,6 +1112,7 @@ namespace LogVice
                             if (!s.Seen) { s.Rank0 = Math.Max(0, o - 400); s.Seen = true; }
                             s.Product = name; s.Outcome = ok ? 1 : 2; s.OutcomeEntry = i; s.Time = t; s.Rank1 = o;
                             s.Removal = rest.StartsWith("Removal", StringComparison.OrdinalIgnoreCase);
+                            if (bad) s.HadFail = true;
                         }
                     }
                     return;
@@ -1110,10 +1121,11 @@ namespace LogVice
                 if (r >= 0)
                 {
                     long code;
-                    if (StoryScan.Number(m, r + 30, out code)) { s.Code = code; s.ExitEntry = i; if (s.Time == Store.NoTime) s.Time = t; s.Rank1 = Math.Max(s.Rank1, o); }
+                    if (StoryScan.Number(m, r + 30, out code)) { s.Code = code; s.ExitEntry = i; if (s.Time == Store.NoTime) s.Time = t; s.Rank1 = Math.Max(s.Rank1, o); if (!MsiGood(code)) s.HadFail = true; }
                     return;
                 }
                 int v = m.IndexOf("Return value 3", StringComparison.Ordinal);
+                if (v >= 0) s.HadFail = true;
                 if (v > 0 && m.IndexOf("Action ended", StringComparison.Ordinal) >= 0 && s.Action == null)
                 {
                     int a = m.IndexOf(": ", m.IndexOf("Action ended", StringComparison.Ordinal), StringComparison.Ordinal);
@@ -1147,6 +1159,8 @@ namespace LogVice
                 Scripts(facts);
                 Msis(facts);
                 Policies(facts);
+                ScanFacts(facts);
+                RecoveredFacts(facts);
                 HealthFacts(facts);
                 foreach (StoryFact f in extra) facts.Add(f);
                 Clusters(facts);
@@ -1485,6 +1499,7 @@ namespace LogVice
                 f.Text = fin.Name + (fin.Outcome == Outcome_Removed ? " was removed" : fin.Outcome == Outcome_Restart ? " installed, with a restart needed," : " installed") + " at " + Fmt(f.Time) + " on attempt " + attempt + ". " + (l.IndexOf(bad) == 0 ? "The first attempt" : "Attempt " + (l.IndexOf(bad) + 1)) + AfterWhen(bad) + " " + what + ".";
                 f.Short = fin.Name + " (needed " + attempt + " attempts)";
                 f.Why = AppWhy(bad);
+                if (f.Why.IndexOf("Add /l*v", StringComparison.OrdinalIgnoreCase) >= 0) f.Why = "";
                 if (bad.ReportCode != 0) usedCodes.Add(bad.ReportCode);
                 f.Covers = new int[] { bad.ExitEntry, bad.DetectEntry, bad.EndEntry };
                 facts.Add(f);
@@ -1592,6 +1607,12 @@ namespace LogVice
                 foreach (ScriptRun s in scripts)
                 {
                     if (s.Ok) { ok++; if (okEntry < 0) okEntry = s.Entry; continue; }
+                    // A later run of the same script worked: one quiet note, told once. "A remediation script" has no name to match on.
+                    if (!s.Name.StartsWith("A ", StringComparison.Ordinal))
+                    {
+                        ScriptRun later = LaterOk(scripts, s, delegate (ScriptRun a) { return a.Name; });
+                        if (later != null) { Note(facts, "Script " + s.Name, s.Time, s.Entry, later.Time); continue; }
+                    }
                     StoryFact f = new StoryFact();
                     f.Severity = FactSeverity.Problem; f.Kind = "script"; f.Weight = 8; f.Time = s.Time; f.Entry = s.Entry;
                     f.Text = (s.Name.StartsWith("A ", StringComparison.Ordinal) ? s.Name : "Script " + s.Name) + " failed at " + Fmt(s.Time) + " with exit code " + StoryText.CodeLabel(s.Code) + " (the script's own code; its output in " + s.Where + ".log says why).";
@@ -1617,6 +1638,8 @@ namespace LogVice
                 foreach (ScriptRun p in policies)
                 {
                     if (p.Ok) continue;
+                    ScriptRun later = p.Id.Length > 0 ? LaterOk(policies, p, delegate (ScriptRun a) { return a.Id; }) : null;
+                    if (later != null) { Note(facts, p.Name == "a script policy" ? "A script policy (" + p.Id.Substring(0, 8) + "\u2026)" : p.Name, p.Time, p.Entry, later.Time); continue; }
                     bool dup = false;
                     foreach (ScriptRun s in scripts)
                         if (!s.Ok && s.Time != Store.NoTime && p.Time != Store.NoTime && Math.Abs(s.Time - p.Time) <= 10 * TimeSpan.TicksPerSecond) dup = true;
@@ -1645,7 +1668,8 @@ namespace LogVice
                 for (int s = 0; s < nsrc; s++)
                 {
                     MsiState x = msi[s];
-                    if (x == null || x.Product == null) continue;
+                    if (x == null) continue;
+                    if (x.Product == null) { MsiNoProduct(facts, s, x); continue; }
                     string src = st.Sources[s].Name;
                     StoryFact f = new StoryFact();
                     f.Kind = "msi"; f.Weight = 9; f.Time = x.Time; f.Entry = x.OutcomeEntry;
@@ -1815,7 +1839,7 @@ namespace LogVice
             {
                 foreach (Finding fd in findings.Items)
                 {
-                    if (CoveredFinding(fd, facts)) continue;
+                    if (CoveredFinding(fd, facts) || AllRecovered(fd)) continue;
                     StoryFact f = new StoryFact();
                     f.Severity = fd.Rule.Severity == FindingSeverity.Problem ? FactSeverity.Problem : fd.Rule.Severity == FindingSeverity.Warning ? FactSeverity.Warning : FactSeverity.Info;
                     f.Kind = "finding"; f.Weight = 4;
@@ -1854,7 +1878,7 @@ namespace LogVice
 
             void FirstError(List<StoryFact> facts, bool problem)
             {
-                if (firstErr < 0) return;
+                if (firstErr < 0 || !SkipSettledErrors()) return;
                 foreach (StoryFact f in facts)
                 {
                     foreach (int e in f.Covers) if (e == firstErr) return;

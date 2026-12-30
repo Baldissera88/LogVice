@@ -41,7 +41,7 @@ namespace LogVice
             StyleSub(recent, m);
             FillRecent(recent, m);
             Menus.Separator(m);
-            Menus.Add(m, "Look around with demo logs", delegate { OpenDemo(); });
+            Menus.Add(m, "Try with demo logs", delegate { OpenDemo(); });
             return m;
         }
 
@@ -170,6 +170,7 @@ namespace LogVice
         {
             if (newLayout && topBar != null) topBar.SetCrumb(Breadcrumb.For(demoMode, Demo.Computer, OpenPaths(), cmp != null ? cmp.NameA : null, cmp != null ? cmp.NameB : null));
             if (cmp != null) { header.Subtitle = "Comparing " + cmp.NameA + " with " + cmp.NameB; return; }
+            if (check != null && st.Sources.Count > 0 && check.Holds(st.Sources)) { header.Subtitle = "This PC \u00b7 " + CheckPc.Period + " \u00b7 " + (st.Sources.Count == 1 ? "1 log" : st.Sources.Count + " logs merged by time"); return; }
             header.Subtitle = HeaderText.Subtitle(demoMode, Demo.Computer, OpenPaths());
         }
 

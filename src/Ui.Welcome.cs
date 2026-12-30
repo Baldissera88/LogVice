@@ -8,6 +8,16 @@ namespace LogVice
     // A large choice on the start page: a glyph, a title and one or two plain sentences.
     public sealed class WelcomeCard : FlatControl
     {
+        // The one main action of the start page: it has the accent colour.
+        public bool Primary;
+
+        public static WelcomeCard CheckPcCard()
+        {
+            WelcomeCard c = new WelcomeCard(Glyph.Shield, "Check this PC", "Opens this PC's ConfigMgr, Intune and Windows logs from the last 7 days and tells you what went wrong.");
+            c.Primary = true;
+            return c;
+        }
+
         public Glyph Glyph;
         public string Title, Desc;
 
@@ -43,8 +53,9 @@ namespace LogVice
             Graphics g = e.Graphics;
             g.Clear(Surface);
             RectangleF r = new RectangleF(0, 0, Width, Height);
-            Draw.Fill(g, r, Dpi.F(8), down ? Theme.Over(T.Card, T.Pressed) : hover ? Theme.Mix(T.Card, T.Accent, T.IsDark ? 0.08f : 0.05f) : T.Card);
-            Draw.Stroke(g, r, Dpi.F(8), hover || (Focused && ShowFocusCues) ? T.Accent : T.Divider, 1f);
+            float tint = (T.IsDark ? 0.08f : 0.05f) + (Primary ? 0.08f : 0f);
+            Draw.Fill(g, r, Dpi.F(8), down ? Theme.Over(T.Card, T.Pressed) : hover || Primary ? Theme.Mix(T.Card, T.Accent, hover || !Primary ? tint : tint - 0.04f) : T.Card);
+            Draw.Stroke(g, r, Dpi.F(8), Primary || hover || (Focused && ShowFocusCues) ? T.Accent : T.Divider, Primary ? Dpi.F(1.5f) : 1f);
             int s = Dpi.S(26);
             Draw.Icon(g, Glyph, new RectangleF(Dpi.S(20), Dpi.S(20), s, s), T.Accent);
             int x = TextX, tw = Math.Max(0, Width - x - Dpi.S(20));
@@ -227,9 +238,10 @@ namespace LogVice
         readonly WelcomeHead head = new WelcomeHead(HeadTitle, HeadDesc);
         Vice.Shared.VersionChip versionChip;
         Vice.Shared.VersionBar versionBar;
-        readonly WelcomeCard cOpen, cBrowse, cFollow, cLook;
+        readonly WelcomeCard cCheck, cOpen, cBrowse, cFollow;
         public readonly FlatButton ResumeButton;
-        readonly FlatButton bCollect;
+        // The smaller ways in, on one row under the cards.
+        readonly FlatButton bDemo, bCompare, bCollect;
         // "Try the new UI": fixed at the top right, it does not scroll.
         readonly FlatButton bTry;
         readonly FluentTextBox search;
@@ -241,7 +253,7 @@ namespace LogVice
         public event Action<string[]> OpenRecent;
         public event Action<RecentEntry> PinToggled, RecentRemoved;
         public event Action<LogLocation> OpenLocation;
-        public event EventHandler OpenRequested, BrowseRequested, FollowRequested, DemoRequested, ResumeRequested, CollectRequested;
+        public event EventHandler OpenRequested, BrowseRequested, FollowRequested, DemoRequested, ResumeRequested, CollectRequested, CheckRequested;
         public event Action<string[]> CompareRequested;
         public event EventHandler TryNewLayout;
         int recentY, locY, footY, emptyY, contentH, scrollY;
@@ -253,14 +265,20 @@ namespace LogVice
             TabStop = false;
             SetStyle(ControlStyles.Selectable, false);
             AllowDrop = true;
+            cCheck = WelcomeCard.CheckPcCard();
             cOpen = new WelcomeCard(Glyph.Open, "Open a log", "Choose log files, or drop them in this window. Several files are merged by time.");
             cBrowse = new WelcomeCard(Glyph.Browse, "Browse logs", "ConfigMgr, Intune and Windows logs found on this PC, or on another computer you connect to.");
             cFollow = new WelcomeCard(Glyph.Follow, "Follow an item", "Pick an app, update or package and see every client log line about it in one timeline.");
-            cLook = new WelcomeCard(Glyph.Rows, "Look around", "Open made-up ConfigMgr and Intune logs from a made-up laptop. Nothing on this PC is read.");
             cOpen.Click += delegate { if (OpenRequested != null) OpenRequested(this, EventArgs.Empty); };
             cBrowse.Click += delegate { if (BrowseRequested != null) BrowseRequested(this, EventArgs.Empty); };
             cFollow.Click += delegate { if (FollowRequested != null) FollowRequested(this, EventArgs.Empty); };
-            cLook.Click += delegate { if (DemoRequested != null) DemoRequested(this, EventArgs.Empty); };
+            cCheck.Click += delegate { if (CheckRequested != null) CheckRequested(this, EventArgs.Empty); };
+            bDemo = new FlatButton("Try with demo logs", Glyph.Rows);
+            bDemo.Outline = true;
+            bDemo.Click += delegate { if (DemoRequested != null) DemoRequested(this, EventArgs.Empty); };
+            bCompare = new FlatButton("Compare two logs\u2026", Glyph.Merge);
+            bCompare.Outline = true;
+            bCompare.Click += delegate { if (CompareRequested != null) CompareRequested(null); };
             ResumeButton = new FlatButton("Back to the log", Glyph.Back);
             ResumeButton.Outline = true;
             ResumeButton.Visible = false;
@@ -279,8 +297,11 @@ namespace LogVice
             Controls.Add(cOpen);
             Controls.Add(cBrowse);
             Controls.Add(cFollow);
-            Controls.Add(cLook);
+            Controls.Add(cCheck);
+            Controls.SetChildIndex(cCheck, Controls.GetChildIndex(cOpen));
             Controls.Add(ResumeButton);
+            Controls.Add(bDemo);
+            Controls.Add(bCompare);
             Controls.Add(bCollect);
             Controls.Add(search);
             Controls.Add(bTry);
@@ -330,11 +351,13 @@ namespace LogVice
         {
             get
             {
+                yield return cCheck;
                 yield return cOpen;
                 yield return cBrowse;
                 yield return cFollow;
-                yield return cLook;
                 yield return ResumeButton;
+                yield return bDemo;
+                yield return bCompare;
                 yield return bCollect;
                 yield return bTry;
                 foreach (Control b in ViewButtons()) yield return b;
@@ -502,7 +525,7 @@ namespace LogVice
         protected override void OnLayout(LayoutEventArgs e)
         {
             base.OnLayout(e);
-            if (cOpen == null || Width <= 0) return;
+            if (cOpen == null || bCompare == null || Width <= 0) return;
             if (bTry.Visible)
             {
                 bTry.AutoWidth();
@@ -517,7 +540,7 @@ namespace LogVice
             int headH = head.Measure(cw);
             int barH0 = versionBar != null && versionBar.Wanted ? versionBar.Measure(cw) : 0;
             int vcH = barH0 > 0 ? barH0 + Dpi.S(16) : 0;
-            WelcomeCard[] wc = { cOpen, cBrowse, cFollow, cLook };
+            WelcomeCard[] wc = { cCheck, cOpen, cBrowse, cFollow };
             int cardsH = 0;
             int[] heights = new int[wc.Length];
             for (int i = 0; i < wc.Length; i += cols)
@@ -538,9 +561,20 @@ namespace LogVice
             int locBody = cards.Count > 0 ? cardRows * (cardH + gap) - gap : Fonts.Ui.Height + Dpi.S(8);
             int footH = Draw.WrapHeight(Foot, Fonts.Small, cw);
             int usageH = usage != null ? usage.Measure(cw) : 0;
-            int collectH = bCollect.Height + Dpi.S(14);
+            // The small buttons wrap to a second row in a narrow window.
+            FlatButton[] small = { bDemo, bCompare, bCollect };
+            Point[] at = new Point[small.Length];
+            int bx = 0, by = 0;
+            for (int i = 0; i < small.Length; i++)
+            {
+                small[i].AutoWidth();
+                if (bx > 0 && bx + small[i].Width > cw) { bx = 0; by += small[i].Height + Dpi.S(8); }
+                at[i] = new Point(bx, by);
+                bx += small[i].Width + Dpi.S(8);
+            }
+            int smallH = by + bCollect.Height + Dpi.S(14);
             int viewsH = views.Measure(cw) + Dpi.S(22);
-            int total = headH + Dpi.S(20) + vcH + resumeH + cardsH + collectH + viewsH + (usageH > 0 ? usageH + Dpi.S(20) : 0) + Dpi.S(32) + recentHead + recentBody + Dpi.S(32) + labelH + Dpi.S(8) + locBody + Dpi.S(32) + footH;
+            int total = headH + Dpi.S(20) + vcH + resumeH + cardsH + smallH + viewsH + (usageH > 0 ? usageH + Dpi.S(20) : 0) + Dpi.S(32) + recentHead + recentBody + Dpi.S(32) + labelH + Dpi.S(8) + locBody + Dpi.S(32) + footH;
             contentH = total + Dpi.S(56);
             int max = Math.Max(0, contentH - Height);
             if (scrollY > max) scrollY = max;
@@ -572,16 +606,17 @@ namespace LogVice
                 for (int k = 0; k < r * cols; k += cols) ry += heights[k] + gap;
                 wc[i].SetBounds(x0 + c * (colW + gap), ry, colW, heights[i]);
             }
-            bCollect.AutoWidth();
-            bCollect.SetBounds(x0, cy + cardsH + Dpi.S(14), Math.Min(bCollect.Width, cw), bCollect.Height);
-            views.SetBounds(x0, cy + cardsH + collectH + Dpi.S(14), cw, views.Measure(cw));
-            y += cardsH + collectH + viewsH + Dpi.S(32);
+            for (int i = 0; i < small.Length; i++)
+                small[i].SetBounds(x0 + at[i].X, cy + cardsH + Dpi.S(14) + at[i].Y, Math.Min(small[i].Width, cw), small[i].Height);
+            y += cardsH + smallH + Dpi.S(24);
             if (usageH > 0)
             {
                 usage.SetBounds(x0, y - Dpi.S(12), cw, usageH);
                 y += usageH + Dpi.S(20);
             }
             recentY = y;
+            // Nothing to search while the list is empty.
+            search.Visible = allRecent.Count > 0;
             search.SetBounds(x0 + cw - Math.Min(Dpi.S(260), cw / 2), y - Dpi.S(2), Math.Min(Dpi.S(260), cw / 2), search.Height);
             y += recentHead;
             emptyY = y;
@@ -591,7 +626,9 @@ namespace LogVice
                 y += itemH;
             }
             if (rows.Count == 0) y += recentBody;
-            y += Dpi.S(32);
+            y += Dpi.S(20);
+            views.SetBounds(x0, y, cw, views.Measure(cw));
+            y += viewsH + Dpi.S(20);
             locY = y;
             y += labelH + Dpi.S(8);
             for (int i = 0; i < cards.Count; i++)

@@ -110,8 +110,8 @@ namespace LogVice
         {
             if (!FindingsOn) return "Known problems are turned off.";
             if (st.Sources.Count == 0 || cmp != null) return "Open some logs to see the known problems in them.";
-            if (loading || fdBusy > 0) return fdResult.Any ? fdResult.Summary() + ". Still looking\u2026" : "Looking for known problems\u2026";
-            return fdResult.Any ? fdResult.Summary() : "No known problems found";
+            if (loading || fdBusy > 0) return fdResult.Any ? fdResult.KindsSummary() + ". Still looking\u2026" : "Looking for known problems\u2026";
+            return fdResult.Any ? fdResult.KindsSummary() : "No known problems found";
         }
 
         void FindingsToPage(Control host)

@@ -383,7 +383,11 @@ namespace LogVice
                 }
             }
             // At once, then every 6 hours, one check at a time: the version card runs it and shows the answer.
-            OpenVersionCard();
+            AfterFirstPaint(delegate
+            {
+                OpenVersionCard();
+                StartTiming.Mark("Update check started");
+            });
         }
 
         void UpdateFound(UpdateInfo r)

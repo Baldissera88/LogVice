@@ -140,7 +140,6 @@ namespace LogVice
             Text = TitlePrefix + "LogVice";
             Font = Fonts.Ui;
             KeyPreview = true;
-            AllowDrop = true;
             StartPosition = FormStartPosition.CenterScreen;
             Size = new Size(Dpi.S(1360), Dpi.S(880));
             MinimumSize = new Size(Dpi.S(760), Dpi.S(520));
@@ -178,6 +177,7 @@ namespace LogVice
             BuildCompareBar();
             BuildFilterBar();
             BuildContent();
+            BuildCheckBar();
             status = new StatusBar();
             status.Dock = DockStyle.Bottom;
 
@@ -188,6 +188,7 @@ namespace LogVice
             info.Action.Click += delegate { ShowWhatsNew(); };
 
             Controls.Add(content);
+            Controls.Add(checkBar);
             Controls.Add(filterBar);
             Controls.Add(timeline);
             Controls.Add(cmpBar);
@@ -203,7 +204,8 @@ namespace LogVice
             hlMenu = NewMenu();
             rules = HighlightRule.Load();
 
-            foreach (Control c in new Control[] { this, header, chipRow, timeline, filterBar, grid, start, detailCard, tMsg, drop, status }) HookDrop(c);
+            // Registered after the first paint (OnLoad).
+            start.AllowDrop = false;
             grid.Tint = Settings.GetBool("Tint", true);
             grid.ShowLines = Settings.GetBool("LineNumbers", true);
             grid.SetDensity(Settings.GetInt("Density", 1, 0, 2));
@@ -418,6 +420,7 @@ namespace LogVice
             SyncShell();
             if (on && !loading && st.Sources.Count > 0) tailTimer.Start();
             else tailTimer.Stop();
+            if (liveGone != null) UpdateStatus();
         }
 
         void BuildFilterBar()
@@ -475,6 +478,7 @@ namespace LogVice
             start = new StartPage();
             start.Dock = DockStyle.Fill;
             start.OpenRequested += delegate { PickFiles(false, null); };
+            start.CheckRequested += delegate { CheckThisPc(); };
             start.BrowseRequested += delegate { OpenBrowse(null); };
             start.FollowRequested += delegate { FollowItemDialog(null); };
             start.CollectRequested += delegate { ShowCollect(null); };
@@ -650,6 +654,7 @@ namespace LogVice
             ResumeLayout(true);
             SyncTimeline();
             if (v == ViewKind.Logs) ShowStart();
+            SyncCheckBar();
             if (LogsHidden) { }
             else if (v == ViewKind.Logs) { if (grid.Visible && st.Sources.Count > 0 && !homeMode) grid.Focus(); }
             else if (v == ViewKind.Browse) browse.FocusList();
@@ -814,13 +819,18 @@ namespace LogVice
 
         protected override void OnHandleCreated(EventArgs e)
         {
+            StartTiming.Mark("Window handle made");
             base.OnHandleCreated(e);
+            StartTiming.Mark("Handle events");
             NativeMethods.StyleWindow(Handle, theme);
+            StartTiming.Mark("Window styled");
         }
 
         protected override void OnLoad(EventArgs e)
         {
+            StartTiming.Mark("Load begins");
             base.OnLoad(e);
+            StartTiming.Mark("Load events");
             if (!eggMode && Program.Options.Size.IsEmpty && Program.Options.Shot == null) RestoreWindow();
             try
             {
@@ -830,19 +840,47 @@ namespace LogVice
             }
             catch (Exception) { }
             FitDetail();
+            StartTiming.Mark("Window placed");
             lastDir = Settings.Get("LastFolder");
             // A screenshot shows nothing from this PC: no recent files and no folders found on it.
             bool shot = Program.Options.Shot != null;
             RefreshRecent();
+            StartTiming.Mark("Recent list");
             if (shot) start.SetLocations(new List<LogLocation>());
             else if (!eggMode) Discover();
+            StartTiming.Mark("Folder search started");
             if (!eggMode && !shot) CheckUpgraded();
+            StartTiming.Mark("Upgrade note");
             if (!eggMode) StartUpdateCheck();
+            StartTiming.Mark("Update check prepared");
+            AfterFirstPaint(delegate
+            {
+                foreach (Control c in new Control[] { this, header, chipRow, timeline, filterBar, grid, start, detailCard, tMsg, drop, status }) HookDrop(c);
+                StartTiming.Mark("Drag and drop registered");
+            });
             RefreshCounts();
+            StartTiming.Mark("Counts");
             ShowStart();
+            StartTiming.Mark("Start page shown");
             ShowDetails();
             UpdateSubtitle();
             UpdateStatus();
+            // The new layout starts on Home when nothing is about to be opened.
+            StartOptions so = Program.Options;
+            if (newLayout && !eggMode && startPaths.Length == 0 && !so.Demo && so.View == null && so.SessionPath == null) ShowPlace(ShellPlaces.Home, null, true);
+            StartTiming.Mark("Load ends");
+        }
+
+        // Runs once, when the window has been painted and has nothing else waiting.
+        void AfterFirstPaint(Action a)
+        {
+            EventHandler idle = null;
+            idle = delegate
+            {
+                Application.Idle -= idle;
+                if (!IsDisposed) Safe.Run(a);
+            };
+            Application.Idle += idle;
         }
 
         protected override void OnShown(EventArgs e)
@@ -852,12 +890,13 @@ namespace LogVice
             if (StartTiming.On)
             {
                 EventHandler idle = null;
-                idle = delegate { Application.Idle -= idle; StartTiming.Mark("Ready (first idle)"); };
+                idle = delegate { Application.Idle -= idle; StartTiming.Mark("Ready (first idle)"); StartTiming.Done(); };
                 Application.Idle += idle;
             }
             ShotAtStart();
             WatchAtStart();
             if (eggMode) StartEgg();
+            else if (Program.Options.CheckPc) { CheckThisPc(); if (Program.Options.Shot != null) StartShot(); }
             else if (Program.Options.SessionPath != null) OpenSession(Program.Options.SessionPath, Landing.From(Program.Options));
             else if (Program.Options.View != null) { OpenStartView(Program.Options.View, startPaths); if (Program.Options.Shot != null) StartShot(); }
             else if (Program.Options.Demo) { landing = Landing.From(Program.Options); OpenDemo(); }
@@ -928,12 +967,29 @@ namespace LogVice
             filterBar.Visible = chipRow.Visible = viewKind == ViewKind.Logs && !showStart && !LogsHidden;
             SyncCompareBar();
             bReload.Enabled = has && cmp == null;
+            SyncToolbar();
             Check(bHome, viewKind == ViewKind.Logs && showStart);
             SyncTimeline();
             SyncFindings();
             ResumeLayout(true);
             content.PerformLayout();
             content.Invalidate(true);
+        }
+
+        // Live, Watch and Save are greyed while nothing is open. Their settings stay, so they come back by themselves.
+        void SyncToolbar()
+        {
+            bool open = st.Sources.Count > 0;
+            bool live = cmp == null && (open || loading);
+            bool save = open && !loading;
+            bool watch = watching || open && !loading && cmp == null;
+            if (bLive.Enabled != live) { bLive.Enabled = live; bLive.Invalidate(); }
+            if (bSave.Enabled != save) { bSave.Enabled = save; bSave.Invalidate(); }
+            if (bWatch != null && bWatch.Enabled != watch) { bWatch.Enabled = watch; bWatch.Invalidate(); }
+            if (topBar == null) return;
+            if (topBar.Live.Enabled != live) { topBar.Live.Enabled = live; topBar.Live.Invalidate(); }
+            if (topBar.Save.Enabled != save) { topBar.Save.Enabled = save; topBar.Save.Invalidate(); }
+            if (topBar.Watch.Enabled != watch) { topBar.Watch.Enabled = watch; topBar.Watch.Invalidate(); }
         }
 
         string FilesLabel()
@@ -1307,6 +1363,12 @@ namespace LogVice
 
         void OpenFiles(string[] paths, bool merge, bool keep)
         {
+            OpenFiles(paths, merge, keep, null);
+        }
+
+        // run: the logs are those of a check of this PC.
+        void OpenFiles(string[] paths, bool merge, bool keep, CheckRun run)
+        {
             bool wasCompare = cmp != null;
             if (wasCompare) { merge = false; EndCompare(); }
             Landing land = keep ? null : landing;
@@ -1316,18 +1378,51 @@ namespace LogVice
             if (!keep) demoMode = (demoNext && !merge) || (merge && keepDemo);
             keepDemo = false;
             demoNext = false;
-            List<string> found = new List<string>();
-            foreach (string p in paths)
+            bool skip = skipHistory;
+            skipHistory = false;
+            int gen = ++openGen;
+            if (!keep) pickGen++;
+            bool back = navigating;
+            if (!PathCheck.AnySlow(paths))
             {
-                if (string.IsNullOrEmpty(p)) continue;
-                if (EventLogs.IsChannel(p)) { found.Add(p); continue; }
-                try { if (File.Exists(p)) found.Add(Path.GetFullPath(p)); } catch (Exception) { }
+                OpenFound(PathCheck.Run(paths), merge, keep, wasCompare, skip, land, recentSession, false, run, back);
+                return;
             }
+            // Files on another computer are looked for in the background, so the window stays usable.
+            tailTimer.Stop();
+            if (!keep && land == null) afterView = null;
+            status.LeftText = "Looking for the logs\u2026";
+            status.Invalidate();
+            string[] asked = (string[])paths.Clone();
+            System.Threading.ThreadPool.QueueUserWorkItem(delegate
+            {
+                Found there = PathCheck.Run(asked);
+                SafeInvoke(delegate { if (gen == openGen && cmp == null) OpenFound(there, merge, keep, wasCompare, skip, land, recentSession, true, run, back); });
+            });
+        }
+
+        // Each open counts up, so an older one that is still looking for its files is dropped.
+        int openGen;
+
+        void OpenFound(Found there, bool merge, bool keep, bool wasCompare, bool skip, Landing land, string recentSession, bool later, CheckRun run, bool back)
+        {
+            List<string> found = there.Paths;
             if (found.Count == 0)
             {
+                if (later && bLive.Checked && st.Sources.Count > 0) tailTimer.Start();
+                if (later) UpdateStatus();
                 MessageBox.Show(this, "None of those logs could be found.", "LogVice", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
+            // A check stays with its logs: read again, merged into, or reached with Back.
+            if (run == null) run = keep || merge ? check : back && lastCheck != null && lastCheck.Matches(found) ? lastCheck : null;
+            check = run;
+            if (checkBar != null && !merge && !keep)
+            {
+                checkBar.Set(run != null && back && run.Incomplete ? CheckPc.Line(run) : "", false, false);
+                SyncCheckBar();
+            }
+            liveGone = null;
             if (newLayout && (activePage != null || viewKind != ViewKind.Logs)) ShowPlace(ShellPlaces.Logs, OpenState, true);
             if (viewKind != ViewKind.Logs) ShowView(ViewKind.Logs);
             homeMode = false;
@@ -1336,8 +1431,7 @@ namespace LogVice
                 if (merge) return;
                 if (loadTok != null) loadTok.State = 2;
             }
-            if (!keep && !skipHistory && !wasCompare) RecordHistory();
-            skipHistory = false;
+            if (!keep && !skip && !wasCompare) RecordHistory();
             tailTimer.Stop();
             Store target;
             if (merge && st.Sources.Count > 0) target = st;
@@ -1369,7 +1463,7 @@ namespace LogVice
             {
                 afterView = delegate { Landed(land); };
             }
-            else if (!keep) afterView = null;
+            else if (!keep && !later) afterView = null;
             if (!keep) sessionLoad = recentSession;
             reloading = keep;
             st = target;
@@ -1390,12 +1484,7 @@ namespace LogVice
             LoadToken tok = new LoadToken();
             loadTok = tok;
             loading = true;
-            long total = 0;
-            foreach (string p in found)
-            {
-                if (EventLogs.IsChannel(p)) continue;
-                try { total += new FileInfo(p).Length; } catch (Exception) { }
-            }
+            long total = there.Bytes;
             grid.Busy = true;
             grid.BusyTitle = "Reading " + EventLogs.DisplayName(found[0]);
             grid.BusyText = "0 of " + Fmt.Size(total);
@@ -1404,7 +1493,11 @@ namespace LogVice
             string[] ps = found.ToArray();
             chosenPaths = ps;
             partsAdded = 0;
-            bool expand = AutoMerge;
+            // A check has picked its own parts, by their date.
+            bool expand = AutoMerge && (run == null || merge);
+            // Only the logs of the check are cut at its first day; a file merged in by hand is read whole.
+            Dictionary<string, long> since = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
+            if (run != null) foreach (string p in run.Paths) since[p] = run.From;
             List<string> already = new List<string>();
             if (merge) foreach (LogSource src0 in target.Sources) already.Add(src0.Path);
             Stopwatch sw = Stopwatch.StartNew();
@@ -1428,7 +1521,7 @@ namespace LogVice
                         SafeInvoke(delegate { if (tok == loadTok) partsAdded = extra; });
                     }
                 }
-                LoadAll(target, list, tok, size);
+                LoadAll(target, list, tok, size, since);
             }, TaskCreationOptions.LongRunning)
                 .ContinueWith(delegate (Task t)
                 {
@@ -1438,7 +1531,7 @@ namespace LogVice
                 });
         }
 
-        void LoadAll(Store s, string[] paths, LoadToken tok, long total)
+        void LoadAll(Store s, string[] paths, LoadToken tok, long total, Dictionary<string, long> since)
         {
             long done = 0, lastTick = -1000;
             Stopwatch clock = Stopwatch.StartNew();
@@ -1446,6 +1539,8 @@ namespace LogVice
             for (int k = 0; k < paths.Length; k++)
             {
                 srcs[k] = new LogSource(paths[k], s.Sources.Count);
+                long from;
+                if (since.TryGetValue(paths[k], out from)) srcs[k].NotBefore = from;
                 s.Sources.Add(srcs[k]);
             }
             int workers = Math.Max(1, Math.Min(Environment.ProcessorCount, 6));
@@ -1503,6 +1598,7 @@ namespace LogVice
 
         static void ReadOne(Store s, LogSource src, LoadToken tok, Action<long> progress)
         {
+            src.Started = true;
             try
             {
                 Loader.ReadAll(s, src, tok, progress);
@@ -1548,6 +1644,15 @@ namespace LogVice
             }
             loading = false;
             loadTok = null;
+            CheckRun run = check;
+            bool checking = run != null;
+            if (checking && !CheckLoaded(s, tok))
+            {
+                // Nothing from the period: leave the window empty, with the message.
+                CloseSources(s);
+                st = s = new Store();
+                grid.Data = s;
+            }
             try { s.Trim(1 << 16); } catch (OutOfMemoryException) { }
             s.BuildOrder();
             StringBuilder errs = new StringBuilder();
@@ -1555,13 +1660,13 @@ namespace LogVice
             List<string> ok = new List<string>();
             foreach (LogSource src in s.Sources)
             {
-                if (src.Error != null) errs.Append(src.Name).Append(": ").Append(src.Error).Append("\r\n");
+                if (src.Error != null) { if (check == null || !check.Has(src.Path)) errs.Append(src.Name).Append(": ").Append(src.Error).Append("\r\n"); }
                 else ok.Add(src.Path);
                 bytes += src.Pos;
             }
             loadSummary = Fmt.Size(bytes) + " read in " + el.TotalSeconds.ToString("0.0", CultureInfo.InvariantCulture) + " s" +
                 (tok.State == 1 ? ", stopped early" : "") + (tok.Oom ? ", out of memory" : "");
-            if (!reloading && !eggMode && !demoMode && ok.Count > 0)
+            if (!reloading && !eggMode && !demoMode && !checking && ok.Count > 0)
             {
                 bool single = s.Sources.Count == ok.Count && partsAdded > 0 && chosenPaths != null && chosenPaths.Length + partsAdded == ok.Count;
                 Settings.AddRecent(sessionLoad != null ? new string[] { sessionLoad } : single ? chosenPaths : ok.ToArray());
@@ -1590,6 +1695,8 @@ namespace LogVice
             NamesLearn(0);
             WatchAfterLoad();
             VisitLogs();
+            if (checking && s.Sources.Count == 0 && newLayout) ShowPlace(ShellPlaces.Home, null, false);
+            SyncCheckBar();
             if (bLive.Checked) tailTimer.Start();
             if (notes.Length > 0) Note(notes.ToString().Trim());
             else if (partsAdded > 0 && !reloading) Note(string.Format("Auto-merge added {0} more part{1} of the same log.", partsAdded, partsAdded == 1 ? "" : "s"));
@@ -1598,6 +1705,8 @@ namespace LogVice
                 MessageBox.Show(this, "Windows ran out of memory for this process while reading. Showing what was read.\r\n\r\nClose other large apps, or open fewer files at once.", "LogVice", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             List<string> denied = new List<string>();
             foreach (LogSource src in s.Sources) if (src.Denied) denied.Add(src.Path);
+            // What a check could not read is in its own line, with no questions. A file merged in by hand is told as usual.
+            if (checking) denied.RemoveAll(run.Has);
             if (denied.Count > 0 && !Program.IsAdmin && !eggMode)
             {
                 StringBuilder names = new StringBuilder();
@@ -1632,17 +1741,22 @@ namespace LogVice
             status.Progress = on ? 0f : -1f;
             if (on) { FindingsClear(); StoryClear(); }
             ShowStart();
+            SyncCheckBar();
             UpdateStatus();
             SyncShell();
         }
 
         // ---------- live tail ----------
 
+        // The name of a followed log that is no longer there, shown in the status bar while Live is on.
+        string liveGone;
+
         void TailTick()
         {
             if (loading || st.Sources.Count == 0) return;
             int before = st.Count;
             bool rolled = false;
+            string gone = null;
             foreach (LogSource src in st.Sources)
             {
                 if (src.EventChannel)
@@ -1650,23 +1764,27 @@ namespace LogVice
                     try { EventLogs.ReadMore(st, src); } catch (Exception) { }
                     continue;
                 }
-                if (src.Fs == null || src.Enc == null) continue;
+                if (src.Enc == null) continue;
                 try
                 {
-                    long len = src.Fs.Length;
-                    if (len < src.Pos) { rolled = true; break; }
-                    FileInfo fi = new FileInfo(src.Path);
-                    if (fi.Exists && fi.Length < src.Pos) { rolled = true; break; }
-                    if (len > src.Pos) Loader.ReadMore(st, src);
+                    TailState now = TailCheck.Look(src);
+                    if (now == TailState.Reload) { rolled = true; break; }
+                    if (now == TailState.Gone) gone = src.Name;
+                    else if (now == TailState.Grown) Loader.ReadMore(st, src);
                 }
                 catch (IOException) { }
                 catch (UnauthorizedAccessException) { }
             }
             if (rolled)
             {
-                Note("A log rolled over. Reloading.");
+                Note("A log changed. Reloading.");
                 Reload();
                 return;
+            }
+            if (gone != liveGone)
+            {
+                liveGone = gone;
+                UpdateStatus();
             }
             if (st.Count > before) OnAppended(before);
         }
@@ -1979,6 +2097,8 @@ namespace LogVice
             foreach (int id in ids)
             {
                 string name = st.CompNames[id];
+                // All its rows were older than a check looks.
+                if (cnt[id] == 0) continue;
                 ToolStripMenuItem mi = Item(name, cnt[id].ToString("N0"), true, delegate { compName = name; UpdateCompButton(); RebuildView(false); });
                 mi.Checked = name == compName;
                 compMenu.Items.Add(mi);
@@ -2557,6 +2677,7 @@ namespace LogVice
                     string sel = n > 1 ? string.Format("{0:N0} rows selected", n) : p >= 0 ? string.Format("Row {0:N0}", p + 1) : "";
                     text = sel.Length > 0 && loadSummary.Length > 0 ? sel + "   \u00b7   " + loadSummary : sel + loadSummary;
                 }
+                if (liveGone != null && bLive.Checked) text = liveGone + " is gone or out of reach. Live waits for it.";
                 status.LeftText = text;
             }
             status.RightText = StatusRight();

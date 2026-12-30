@@ -211,7 +211,7 @@ namespace LogVice
             }
             catch (Exception) { }
             if (file && src.Size == 0) { try { src.Size = new FileInfo(src.Path).Length; } catch (Exception) { } }
-            EventLogQuery q = new EventLogQuery(target, pt);
+            EventLogQuery q = src.NotBefore == long.MinValue ? new EventLogQuery(target, pt) : new EventLogQuery(target, pt, Query(0, src.NotBefore));
             q.Session = session;
             long n = 0;
             try
@@ -253,7 +253,7 @@ namespace LogVice
             if (session == null) return;
             string computer, channel;
             Split(src.Path, out computer, out channel);
-            EventLogQuery q = new EventLogQuery(channel, PathType.LogName, "*[System[EventRecordID>" + src.LastRecord.ToString(CultureInfo.InvariantCulture) + "]]");
+            EventLogQuery q = new EventLogQuery(channel, PathType.LogName, Query(src.LastRecord, src.NotBefore));
             q.Session = session;
             using (EventLogReader r = new EventLogReader(q))
             {
@@ -264,6 +264,15 @@ namespace LogVice
                     using (e) Add(st, src, e);
                 }
             }
+        }
+
+        // The events after a record, and none older than notBefore (local ticks; long.MinValue for no limit).
+        public static string Query(long after, long notBefore)
+        {
+            string record = "EventRecordID>" + after.ToString(CultureInfo.InvariantCulture);
+            if (notBefore == long.MinValue) return "*[System[" + record + "]]";
+            string since = new DateTime(notBefore, DateTimeKind.Local).ToUniversalTime().ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", CultureInfo.InvariantCulture);
+            return "*[System[" + (after > 0 ? record + " and " : "") + "TimeCreated[@SystemTime>='" + since + "']]]";
         }
 
         public static string Explain(Exception ex, string computer)

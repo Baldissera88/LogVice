@@ -8,6 +8,7 @@ All logs, names and computers in the pictures are made up.
 
 - [The window](#the-window)
 - [The new layout](#the-new-layout)
+- [Check this PC](#check-this-pc)
 - [Opening logs](#opening-logs)
 - [Browse logs](#browse-logs)
 - [Collect logs](#collect-logs)
@@ -48,7 +49,7 @@ All logs, names and computers in the pictures are made up.
 | Detail pane | Under the list. It shows the selected row in full, its note, and the error codes in it |
 | Status bar | A message on the left. On the right the number of entries, the files, their size and the LogVice version. When a new version is out, a note with **Install** |
 
-The **Live** button follows the open logs while they are written. It flashes when new lines arrive. **Reload** (F5) reads the files again.
+The **Live** button follows the open logs while they are written. It flashes when new lines arrive. When a log is replaced by a new file, LogVice reads it again. When a log is deleted, the status bar says so and Live waits for it. **Reload** (F5) reads the files again. Live, Watch, Save and Reload are grey while no log is open.
 
 The detail pane shows the time, the time since the previous row, the component, the thread (also in hex), the log file and the highlight rule. Its buttons filter by this thread or component, hide earlier or later rows, copy the row, and copy it for a ticket.
 
@@ -85,6 +86,19 @@ LogVice 3.0 has a second layout beside the classic one. It is optional. LogVice 
 
 **Policy.** Administrators can fix the layout for everyone with the policy **Layout of the LogVice window** (`Layout`, Classic or New). LogVice then uses that layout, ignores `--layout`, and shows no button, menu entry or setting to change it. See [Deploy with Intune or ConfigMgr](#deploy-with-intune-or-configmgr).
 
+## Check this PC
+
+Select **Check this PC** on the start page, or type "check" in the command palette (Ctrl+K). From a script: `LogVice.exe --check-pc`.
+
+![The answer after Check this PC](images/check-vice.png)
+
+LogVice opens this PC's ConfigMgr, Intune and Windows logs from the last 7 days, merges them by time and shows [What happened](#what-happened-and-explain-this-line) on top: what failed, the most likely cause and what to check.
+
+- **What it reads.** The logs of the five built-in views with their rolled-over parts, and the System and Application event logs. Windows Update ETL traces are left out, because they are slow to read. Rows older than 7 days are not loaded.
+- **What it could not read.** It never asks for anything first. When some logs need administrator rights, a line above the list says how many, with **Restart as administrator**, which runs the check again. At most 60 files and 200 MB are read, and the line names what was left out.
+- **When nothing is wrong** it says so with the period, for example "No problems found in 12 logs from the last 7 days." When some logs could not be read, it says that not all logs were checked.
+- **Nothing is changed or sent.** The logs are opened read-only and stay on this PC. A check is not added to Recent.
+
 ## Opening logs
 
 1. Press Ctrl+O, or select **Open** and **Open files**. Pick one or more files.
@@ -98,7 +112,7 @@ Other ways to open logs:
 - **Rolled-over parts.** ConfigMgr and Windows roll logs over into `.lo_` files and dated copies. With **Auto-merge** on (Settings > Reading), LogVice adds those parts by itself: `.lo_`, dated copies, `CbsPersist_*` and `WindowsUpdate.*.etl`.
 - **Recent.** **Open > Recent files** and the **Recent** list on the start page hold the logs and sessions you opened. Search the list, and pin an entry from its menu to keep it at the top.
 - **Collect and compare.** **Open > Collect logs** and **Open > Compare two logs** have their own sections below: [Collect logs](#collect-logs) and [Compare two logs](#compare-two-logs).
-- **Look around.** **Open > Look around** opens made-up ConfigMgr, Intune and agent logs of the laptop CONTOSO-LT0417. Nothing on your PC is read.
+- **Demo logs.** **Open > Try with demo logs** opens made-up ConfigMgr, Intune and agent logs of the laptop CONTOSO-LT0417. Nothing on your PC is read.
 - **Wildcards.** From the command line, `LogVice.exe "C:\Windows\CCM\Logs\CcmExec*.lo*"` opens every match.
 
 Files are opened read-only with full sharing, so clients keep writing and rolling them.
@@ -363,14 +377,14 @@ LogVice reads the logs you opened and says what happened in a few lines, above t
 ![What happened above the log list](images/main-vice.png)
 
 - **The headline** has a dot (green for healthy, yellow for warnings, red for problems) and one sentence: the first problem, for example "Contoso Timesheet 4.2 failed to install. 2 other problems."
-- **The rows** below it are the problems, ordered problems first, then warnings, then good news. Each has a time and one sentence. Select a row to go to its line. The whole text of a row is shown, so there is no tooltip. When rows do not fit, "and N more" counts them: it opens Findings when they are in Findings, shows the lines of repeated codes, or else shows all rows in the panel, with scrolling. The time is the time alone when every row is from one day, has the date when they are not, and the year when the logs span more than one year. Rows of the same severity have the newest first; when the logs span more than 30 days, an older row says how long before the newest line it is. A code is shown with what it means, and updates that failed the same way are one row.
+- **The rows** below it are the problems, ordered problems first, then warnings, then good news. Each has a time and one sentence. Select a row to go to its line. The whole text of a row is shown, so there is no tooltip. When rows do not fit, "and N more problems and warnings" counts them, with the notes counted apart: it opens Findings when they are in Findings, shows the lines of repeated codes, or else shows all rows in the panel, with scrolling. The time is the time alone when every row is from one day, has the date when they are not, and the year when the logs span more than one year. Rows of the same severity have the newest first; when the logs span more than 30 days, an older row says how long before the newest line it is. A code is shown with what it means, and updates that failed the same way are one row.
 - **The first two problems** have more under the sentence, when there is room: **Most likely cause**, such as the custom action that failed in the installer's own log, or **Where it failed** when LogVice can only say where; the detection rule of an app that was not detected; **What to check**; and the links **Go to the line** (the line that says so) and **Open the MSI log** (the installer's log, merged into the list, read-only). When the logs do not say why, it says "LogVice can't tell the cause from these logs" and never guesses. With less room the panel shows less, down to the sentences alone.
 - **What it reads:** app installs and what the detection said afterwards (ConfigMgr AppEnforce and Intune), task sequence steps, Windows Update and CBS, scripts and remediations, MDM commands, client health, Office click-to-run and MSI logs, errors that repeat, the first error with the three lines before it, long gaps and restarts, and Findings.
-- **What counts as a failure:** an app is failed only when its last attempt failed; when an app failed and a later attempt worked, it is a warning with both times. Exit codes 0, 1707, 3010 and 1641 are never failures (3010 and 1641 say a restart is needed, and an app that is only found after that restart is not called "not detected"). 1618 means another install was running: the client tries again by itself, so it is a warning, not a failure. After an uninstall, "not detected" is the goal; still detected is the problem.
+- **What counts as a failure:** an app is failed only when its last attempt failed; when an app failed and a later attempt worked, it is a warning with both times. A script, policy, download, software update or update scan that failed and later worked is one quiet note, "failed at 09:00 and worked at 10:00". They are matched on the same ID only. Exit codes 0, 1707, 3010 and 1641 are never failures (3010 and 1641 say a restart is needed, and an app that is only found after that restart is not called "not detected"). 1618 means another install was running: the client tries again by itself, so it is a warning, not a failure. After an uninstall, "not detected" is the goal; still detected is the problem.
 - **Windows updates:** a KB is failed only when a line says that installing it failed (for example "Failed to install package", a package that "failed to be changed to the Installed state", or event 20 of Windows Update Client). A line that only names a KB together with an error is a warning, "An error was logged for KB…". A KB that installed later, in any of the open logs, is not failed. The advice for a code depends on the log it was found in.
 - **Task sequences:** smsts.log and the files it was rotated to are read together, and each run says whether it finished, failed, or where the log ends.
 - **Windows Setup:** setupact.log and setuperr.log give one row with the errors they logged. LogVice does not say whether Setup succeeded.
-- **Copy** puts the story on the clipboard. **Findings** opens the Findings panel. The arrow folds the panel, and LogVice remembers it. It starts open when there are problems or warnings, and folded when all is healthy.
+- **Copy summary** puts the story on the clipboard. The arrow folds the panel, and LogVice remembers it. It starts open when there are problems or warnings, and folded when all is healthy.
 - **Settings > Log list > Show What happened above the log list** turns it off. The palette (Ctrl+K) has "Show/Hide What happened" and "Copy what happened".
 
 **A log that repeats codes.** A code that repeats is a warning. When LogVice's tables know it as an error that matters it is a problem, but it still comes after failed installs and services. For a code that is not in the tables the row uses the words that the log writes after the code, when every line has the same words, and never a meaning of its own. When one log has more than three repeated codes they are one row, with the codes under it and **Show them**, which shows only their lines in the list (clear the filter to bring the rest back). An unknown code has one short line, "Not in LogVice's tables", and **Look up**.
@@ -391,7 +405,7 @@ Right-click a row and choose **Explain this line**, or select it and press Ctrl+
 
 The window shows where the line comes from, what it means, the codes in it with their names, which install, step or update it belongs to and what came of it, and what to check. **Look up** opens the code in Lookup, and **Go to that line** selects the row that matters. When LogVice has nothing specific to say, it says so.
 
-**Windows event logs.** Open the Application, System, Windows Update Client or device management logs (Look around, Browse and Collect include them) and What happened reads them too. An event counts only when its provider and its ID both match. It uses Windows Installer events (the status of an install, as evidence, not as a guessed cause), Service Control Manager events (a service that failed, with the reason the event gives), restarts (an unexpected restart is a warning; a restart that something asked for is a note; a later start of the device ends "restart pending"), Windows Update Client events (attempts and codes), device management events (the policy or CSP path that failed), crashes of the Intune and ConfigMgr programs and msiexec, and DNS timeouts. Explain this line has a short text for each of these events and says "LogVice has no text for event N" for any other.
+**Windows event logs.** Open the Application, System, Windows Update Client or device management logs (Check this PC, Browse and Collect include them) and What happened reads them too. An event counts only when its provider and its ID both match. It uses Windows Installer events (the status of an install, as evidence, not as a guessed cause), Service Control Manager events (a service that failed, with the reason the event gives), restarts (an unexpected restart is a warning; a restart that something asked for is a note; a later start of the device ends "restart pending"), Windows Update Client events (attempts and codes), device management events (the policy or CSP path that failed), crashes of the Intune and ConfigMgr programs and msiexec, and DNS timeouts. Explain this line has a short text for each of these events and says "LogVice has no text for event N" for any other.
 
 ### Look for related logs
 
@@ -556,7 +570,7 @@ A session is a `.logvice` file with the logs you have open, the filters, the sea
 
 Logs that are missing are named in the status bar, and the rest open. Paths are saved as they are. A session holds no secrets, only the paths and the words you searched for. It is plain JSON, so a script can write one too.
 
-**Back** and **Forward** (Alt+Left and Alt+Right, or the mouse buttons) go through the sets of logs you had open. Opening, merging, Browse logs, Follow an item, a session and Look around each add a step. Reload does not. LogVice keeps the last 30.
+**Back** and **Forward** (Alt+Left and Alt+Right, or the mouse buttons) go through the sets of logs you had open. Opening, merging, Browse logs, Follow an item, a session and the demo logs each add a step. Reload does not. LogVice keeps the last 30.
 
 ## Copy for ticket
 
@@ -682,6 +696,7 @@ LogVice.exe C:\Temp\CONTOSO-LT0417.logvice
 | `--find <text>` | Searches for the text, starting from the selected row. Use `--line` or `--time` to choose the row first |
 | `--filter <text>` | Only shows rows that contain the text |
 | `--errors` | Only shows errors and warnings |
+| `--check-pc` | Runs [Check this PC](#check-this-pc) at the start |
 | `--view "<name>"` | Opens a saved view: its logs, filter, time limit and Live setting. File names after it replace the logs of the view. See [Saved views](#saved-views) |
 | `--watch` | Opens the logs, turns Live on and starts watching with the LogVice window minimised. See [Watch window](#watch-window) |
 | `--theme <name>` | Uses this theme for this run only: Light, Dark, Vice, Terminal, Amber, Synthwave or System |
@@ -881,7 +896,7 @@ A build of LogVice that was made without a destination for the data has no usage
 | The update check says "GitHub could not be reached", or another reason | The text says why, and under it in Settings > Updates **Details** gives the exact status for a ticket. *GitHub asked LogVice to wait* is GitHub's limit of 60 calls an hour for each public address, shared by every PC and Vice tool behind the same office address: LogVice checks again after the time shown and meanwhile reads the release page of github.com instead. *The proxy asked for a sign-in* is a 407 from the company proxy. *The connection to GitHub was not trusted* means a proxy that inspects HTTPS uses a certificate Windows does not trust. *github.com could not be found* means no DNS or no internet. *GitHub did not answer in time* is a slow or blocked connection. *GitHub answered with 403* or another status comes from GitHub or a filter in between. The company can allow `api.github.com`, `github.com`, `objects.githubusercontent.com` and `release-assets.githubusercontent.com` (and `raw.githubusercontent.com` for the release notes), or turn the check off with the policy `DisableUpdateCheck` |
 | The update says "Another installation is running" | Windows Installer installs one thing at a time, and something else was installing (Windows Update, Intune, Configuration Manager, Office or another program). From 3.3.1 on, LogVice waits for up to 10 minutes and tries again by itself, and says "Waiting for another installation to finish". If it still fails, wait until the other installation is done and select **Retry**. An update to 3.3.1 itself is run by the older LogVice, which does not wait: select **Retry** |
 | The update does not install | Users without administrator rights cannot install the MSI. Deploy the new version with Intune or ConfigMgr and turn off the update check |
-| LogVice is slow to start | Start it once with `LogVice.exe --timing`, or with `--timing` after a log path. `%TEMP%\LogVice-start.txt` then shows how long each step took. A long time before LogVice's own code ran points at Windows, .NET or antivirus scanning the exe; a long time loading the logs points at the logs themselves. Send the file with Help > Report a problem |
+| LogVice is slow to start | Start it once with `LogVice.exe --timing`, or with `--timing` after a log path. `%TEMP%\LogVice-start.txt` then shows how long each step took and, when one takes more than a second, what LogVice was waiting for. A long time before LogVice's own code ran points at Windows, .NET or antivirus scanning the exe; a long time loading the logs points at the logs themselves. Send the file with Help > Report a problem |
 | The error timeline is not there | It is hidden for logs without times, and in a comparison. Check Settings > Log list > **Show the error timeline** |
 | Collect logs says some folders were left out | They need administrator rights, or are not on that computer. `LogVice-collect.txt` in the zip says which and why. Select **Restart as administrator** and collect again |
 | Settings says usage data is not available | The build has no destination for it, or your organization turned it off with the policy `DisableUsageData` |

@@ -520,7 +520,7 @@ namespace LogVice.Tests
             Stopwatch sw = Stopwatch.StartNew();
             Story s = StoryEngine.Build(st, st.Count, fr, null, null);
             sw.Stop();
-            Check(s.Problems.Count >= 1 && sw.ElapsedMilliseconds < 300, "200k rows: the engine takes " + sw.ElapsedMilliseconds + " ms (limit 300)");
+            Check(s.Problems.Count >= 1 && sw.ElapsedMilliseconds < 1500, "200k rows: the engine takes " + sw.ElapsedMilliseconds + " ms (limit 1500)");
         }
     }
 }

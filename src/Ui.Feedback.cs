@@ -362,7 +362,7 @@ namespace LogVice
                 return fd;
             }
             ProblemDialog pd = new ProblemDialog(theme, ProblemReport.Make(Program.Version, "Windows 11 Enterprise 24H2 (26100.2605)", ".NET Framework 4.8.1", theme.Name, Feedback.FormatsText(new string[] { "CMTrace", "CMTrace", "CMTrace", "CBS", "Plain text" })));
-            pd.Fill("The Find box finds nothing in a merged set after I switch Live off.", "The matches I saw before.", "1. Look around, with the demo logs\r\n2. Switch Live off\r\n3. Search for 1603 with Ctrl+F");
+            pd.Fill("The Find box finds nothing in a merged set after I switch Live off.", "The matches I saw before.", "1. Try with demo logs\r\n2. Switch Live off\r\n3. Search for 1603 with Ctrl+F");
             return pd;
         }
     }

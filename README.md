@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <img alt="Version 3.5.0" src="https://img.shields.io/badge/version-3.5.0-005fb8">
+  <img alt="Version 3.6.0" src="https://img.shields.io/badge/version-3.6.0-005fb8">
   <a href="../../actions/workflows/build.yml"><img alt="Build" src="../../actions/workflows/build.yml/badge.svg"></a>
   <img alt="Windows 10, 11 and Server 2016 or later" src="https://img.shields.io/badge/Windows-10%20%7C%2011%20%7C%20Server%202016%2B-0078d4">
   <img alt=".NET Framework 4.8 included in Windows" src="https://img.shields.io/badge/.NET%20Framework-4.8%20(in%20Windows)-512bd4">
@@ -24,6 +24,7 @@ LogVice is a log viewer for endpoint admins. It opens ConfigMgr and Intune logs 
 
 ## What you can do
 
+- **[Check this PC](docs/GUIDE.md#check-this-pc).** One click opens this PC's ConfigMgr, Intune and Windows logs from the last 7 days and tells you what went wrong, and what to check.
 - **Read big logs fast.** Files open in the background, several logs merge into one timeline, and Live follows them as they are written.
 - **See where it went wrong.** Errors are red and warnings yellow. The [error timeline](docs/GUIDE.md#error-timeline) shows when they happened: click a bar to jump there, drag to show only that time.
 - **Understand error codes.** A code such as `1603` or `0x87D00324` is a link, and the detail pane says what it means and what to try.
@@ -87,13 +88,14 @@ LogVice 3.0 has a second layout beside the classic one. It is optional: LogVice 
 
 ## Quick start
 
-1. **Open or drop a log.** Press Ctrl+O, or drop one or more files on the window. Several files are merged by time. No log at hand? Select **Start** and then **Look around** for made-up logs.
-2. **Read the colours and counts.** Red rows are errors and yellow rows are warnings. The boxes at the top count entries, errors, warnings and information. Select one to show or hide those rows. The strip under them is the error timeline.
-3. **Find and filter.** Ctrl+F finds text, F3 goes to the next match and F8 to the next error. Type in the filter box to show only rows that contain the text.
-4. **Look up an error.** Select a row. A code in the message is a link, and the detail pane says what it means. Ctrl+L looks up any code.
-5. **See the known problems.** Press F6 to open Findings, which lists what LogVice found and what to check next. **Views** opens the logs and filter for a task, and Ctrl+Shift+W opens the Watch window.
-6. **Mark what matters.** Ctrl+F2 bookmarks the selected rows, and Ctrl+Shift+M adds a note.
-7. **Hand it on.** Ctrl+Shift+C copies the selected rows as plain text for a ticket. **Save** has the session, the CSV and the HTML report. **Open > Collect logs** makes the zip, and **Open > Compare two logs** compares two runs.
+1. **Is this the PC with the problem?** Select **Check this PC** on the start page. LogVice opens the right logs and lands on the answer.
+2. **Open or drop a log.** Press Ctrl+O, or drop one or more files on the window. Several files are merged by time. No log at hand? Select **Start** and then **Try with demo logs**.
+3. **Read the colours and counts.** Red rows are errors and yellow rows are warnings. The boxes at the top count entries, errors, warnings and information. Select one to show or hide those rows. The strip under them is the error timeline.
+4. **Find and filter.** Ctrl+F finds text, F3 goes to the next match and F8 to the next error. Type in the filter box to show only rows that contain the text.
+5. **Look up an error.** Select a row. A code in the message is a link, and the detail pane says what it means. Ctrl+L looks up any code.
+6. **See the known problems.** Press F6 to open Findings, which lists what LogVice found and what to check next. **Views** opens the logs and filter for a task, and Ctrl+Shift+W opens the Watch window.
+7. **Mark what matters.** Ctrl+F2 bookmarks the selected rows, and Ctrl+Shift+M adds a note.
+8. **Hand it on.** Ctrl+Shift+C copies the selected rows as plain text for a ticket. **Save** has the session, the CSV and the HTML report. **Open > Collect logs** makes the zip, and **Open > Compare two logs** compares two runs.
 
 ## Download and install
 
@@ -142,8 +144,8 @@ LogVice is compiled against the .NET Framework 4.5 API so the same exe runs on e
 | Setting | Value |
 |---|---|
 | Install command | `msiexec /i LogVice.msi /qn` |
-| Uninstall command | `msiexec /x {BA65557A-5200-416F-A49D-E3927549D40C} /qn` |
-| Detection | MSI product code `{BA65557A-5200-416F-A49D-E3927549D40C}` (version 3.5.0) |
+| Uninstall command | `msiexec /x {0F507A6A-2AC1-4995-81B4-683F18DA5629} /qn` |
+| Detection | MSI product code `{0F507A6A-2AC1-4995-81B4-683F18DA5629}` (version 3.6.0) |
 | Upgrade code | `{2A8DF866-E6D4-4A44-ABAC-C64CA0D367B3}` (the same for every version) |
 
 Each new version has a new product code, listed in the [changelog](CHANGELOG.md) and in the release notes. More in [Deploy with Intune or ConfigMgr](docs/GUIDE.md#deploy-with-intune-or-configmgr).
@@ -197,7 +199,7 @@ The tests parse a set of small synthetic logs and compare the result with `tests
 | `src/Palettes.cs`, `src/Ui.*.cs` | The themes, the window, header, start page, log list, Settings and dialogs |
 | `src/ShellModel.cs`, `src/Ui.Shell*.cs`, `src/Ui.V3*.cs`, `src/Ui.CommandPalette.cs` | The new layout: sidebar, top bar, pages and the command palette |
 | `src/Ui.Update.cs`, `src/Ui.Updater.cs`, `src/Ui.Notes.cs` | The update window and the release notes |
-| `src/Demo.cs` | The made-up logs of Look around and `--demo` |
+| `src/Demo.cs` | The made-up logs of Try with demo logs and `--demo` |
 | `LogVice.wxs` | WiX source for the MSI |
 | `tests/` | Synthetic sample logs and the test runner used by the build |
 | `policy/` | Administrative template (ADMX) for Intune and Group Policy |

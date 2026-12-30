@@ -28,13 +28,13 @@ jobs:
         run: |
           sudo rm -f /var/lib/man-db/auto-update
           sudo apt-get update -q
-          sudo apt-get install -y -q --no-install-recommends mono-devel wixl msitools
+          sudo apt-get install -y -q --no-install-recommends mono-devel wixl msitools xvfb
 
       - name: Build LogVice.exe and LogVice.msi
         run: ./package.sh
 
       - name: Run tests
-        run: ./tests/run.sh
+        run: xvfb-run -a ./tests/run.sh
 
       - name: Read version and product code
         id: info

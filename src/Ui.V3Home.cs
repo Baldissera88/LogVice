@@ -127,26 +127,29 @@ namespace LogVice
     // Nothing is open: the four ways to begin, and the two tools that start somewhere else.
     public sealed class StartCard : HomeCard
     {
-        readonly WelcomeCard cOpen, cBrowse, cFollow, cLook;
+        readonly WelcomeCard cCheck, cOpen, cBrowse, cFollow;
+        readonly FlatButton bDemo = new FlatButton("Try with demo logs", Glyph.Rows);
         readonly FlatButton bCompare = new FlatButton("Compare two logs\u2026", Glyph.Merge);
         readonly FlatButton bCollect = new FlatButton("Collect logs for a case\u2026", Glyph.Save);
-        public event EventHandler OpenRequested, BrowseRequested, FollowRequested, DemoRequested, CompareRequested, CollectRequested;
+        public event EventHandler OpenRequested, BrowseRequested, FollowRequested, DemoRequested, CompareRequested, CollectRequested, CheckRequested;
 
         public StartCard()
         {
+            cCheck = WelcomeCard.CheckPcCard();
             cOpen = new WelcomeCard(Glyph.Open, "Open a log", "Choose log files, or drop them in this window. Several files are merged by time.");
             cBrowse = new WelcomeCard(Glyph.Browse, "Browse logs", "ConfigMgr, Intune and Windows logs found on this PC, or on another computer you connect to.");
             cFollow = new WelcomeCard(Glyph.Follow, "Follow an item", "Pick an app, update or package and see every client log line about it in one timeline.");
-            cLook = new WelcomeCard(Glyph.Rows, "Look around", "Open made-up ConfigMgr and Intune logs from a made-up laptop. Nothing on this PC is read.");
             cOpen.Click += delegate { if (OpenRequested != null) OpenRequested(this, EventArgs.Empty); };
             cBrowse.Click += delegate { if (BrowseRequested != null) BrowseRequested(this, EventArgs.Empty); };
             cFollow.Click += delegate { if (FollowRequested != null) FollowRequested(this, EventArgs.Empty); };
-            cLook.Click += delegate { if (DemoRequested != null) DemoRequested(this, EventArgs.Empty); };
+            cCheck.Click += delegate { if (CheckRequested != null) CheckRequested(this, EventArgs.Empty); };
+            bDemo.Outline = true;
+            bDemo.Click += delegate { if (DemoRequested != null) DemoRequested(this, EventArgs.Empty); };
             bCompare.Outline = true;
             bCollect.Outline = true;
             bCompare.Click += delegate { if (CompareRequested != null) CompareRequested(this, EventArgs.Empty); };
             bCollect.Click += delegate { if (CollectRequested != null) CollectRequested(this, EventArgs.Empty); };
-            foreach (Control c in new Control[] { cOpen, cBrowse, cFollow, cLook, bCompare, bCollect }) Controls.Add(c);
+            foreach (Control c in new Control[] { cCheck, cOpen, cBrowse, cFollow, bDemo, bCompare, bCollect }) Controls.Add(c);
         }
 
         int Cols(int width)
@@ -159,7 +162,7 @@ namespace LogVice
             int pad = Dpi.S(Pad), gap = Dpi.S(12);
             int cols = Cols(width);
             int colW = (width - pad * 2 - gap * (cols - 1)) / cols;
-            WelcomeCard[] wc = { cOpen, cBrowse, cFollow, cLook };
+            WelcomeCard[] wc = { cCheck, cOpen, cBrowse, cFollow };
             int h = 0;
             for (int i = 0; i < wc.Length; i += cols)
             {
@@ -167,7 +170,14 @@ namespace LogVice
                 for (int k = i; k < i + cols && k < wc.Length; k++) rowH = Math.Max(rowH, wc[k].Measure(colW));
                 h += rowH + gap;
             }
-            return pad * 2 + Fonts.SmallSemibold.Height + Dpi.S(10) + h + bCompare.Height;
+            int x = pad, rowsH = bCompare.Height;
+            foreach (FlatButton b in new FlatButton[] { bDemo, bCompare, bCollect })
+            {
+                b.AutoWidth();
+                if (x > pad && x + b.Width > width - pad) { x = pad; rowsH += b.Height + Dpi.S(8); }
+                x += b.Width + Dpi.S(8);
+            }
+            return pad * 2 + Fonts.SmallSemibold.Height + Dpi.S(10) + h + rowsH;
         }
 
         protected override void OnLayout(LayoutEventArgs levent)
@@ -177,7 +187,7 @@ namespace LogVice
             int pad = Dpi.S(Pad), gap = Dpi.S(12);
             int cols = Cols(Width);
             int colW = (Width - pad * 2 - gap * (cols - 1)) / cols;
-            WelcomeCard[] wc = { cOpen, cBrowse, cFollow, cLook };
+            WelcomeCard[] wc = { cCheck, cOpen, cBrowse, cFollow };
             int y = pad + Fonts.SmallSemibold.Height + Dpi.S(10);
             for (int i = 0; i < wc.Length; i += cols)
             {
@@ -186,10 +196,14 @@ namespace LogVice
                 for (int k = i; k < i + cols && k < wc.Length; k++) wc[k].SetBounds(pad + (k - i) * (colW + gap), y, colW, rowH);
                 y += rowH + gap;
             }
-            bCompare.AutoWidth();
-            bCollect.AutoWidth();
-            bCompare.Location = new Point(pad, y);
-            bCollect.Location = new Point(bCompare.Right + Dpi.S(8), y);
+            int x = pad;
+            foreach (FlatButton b in new FlatButton[] { bDemo, bCompare, bCollect })
+            {
+                b.AutoWidth();
+                if (x > pad && x + b.Width > Width - pad) { x = pad; y += b.Height + Dpi.S(8); }
+                b.Location = new Point(x, y);
+                x = b.Right + Dpi.S(8);
+            }
         }
 
         protected override void OnPaint(PaintEventArgs e)
@@ -344,7 +358,7 @@ namespace LogVice
 
         public event Action<string> Go;
         public event EventHandler OpenRequested, BrowseRequested, FollowRequested, DemoRequested, CollectRequested, CompareRequested,
-            ReloadRequested, SaveRequested, ClassicRequested;
+            ReloadRequested, SaveRequested, ClassicRequested, CheckRequested;
         public event Action<string[]> OpenRecent;
         public event Action<RecentEntry> PinToggled;
         public event Action<SavedView> ViewChosen;
@@ -365,6 +379,7 @@ namespace LogVice
             now.GoRequested += delegate { Raise("logs"); };
             now.ReloadRequested += delegate { if (ReloadRequested != null) ReloadRequested(this, EventArgs.Empty); };
             now.SaveRequested += delegate { if (SaveRequested != null) SaveRequested(this, EventArgs.Empty); };
+            startCard.CheckRequested += delegate { if (CheckRequested != null) CheckRequested(this, EventArgs.Empty); };
             startCard.OpenRequested += delegate { if (OpenRequested != null) OpenRequested(this, EventArgs.Empty); };
             startCard.BrowseRequested += delegate { if (BrowseRequested != null) BrowseRequested(this, EventArgs.Empty); };
             startCard.FollowRequested += delegate { if (FollowRequested != null) FollowRequested(this, EventArgs.Empty); };
@@ -605,6 +620,7 @@ namespace LogVice
             p.SetVersion(NewVersionChip(), NewVersionBar());
             p.Go += delegate (string id) { ShowPlace(id, null, true); };
             p.OpenRequested += delegate { PickFiles(false, null); };
+            p.CheckRequested += delegate { CheckThisPc(); };
             p.BrowseRequested += delegate { ShowPlace(ShellPlaces.Browse, null, true); };
             p.FollowRequested += delegate { FollowItemDialog(null); };
             p.DemoRequested += delegate { OpenDemo(); };
@@ -659,7 +675,7 @@ namespace LogVice
                 else if (cmp != null) m.FindingsSummary = "Findings are not looked for while two logs are compared.";
                 else if (loading || fdBusy > 0) m.FindingsSummary = "Looking for known problems\u2026";
                 else if (!fdResult.Any) m.FindingsSummary = "No known problems found in the open logs.";
-                else m.FindingsSummary = fdResult.Summary();
+                else m.FindingsSummary = fdResult.KindsSummary();
                 if (fOn)
                 {
                     foreach (Finding f in fdResult.Items)

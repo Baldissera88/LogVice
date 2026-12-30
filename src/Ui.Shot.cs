@@ -180,7 +180,7 @@ namespace LogVice
         void ShotTick()
         {
             shotWaited += shotTimer.Interval;
-            bool busy = loading || filtering || loadTok != null || fdBusy > 0 || storyBusy || shotRelatedBusy;
+            bool busy = loading || filtering || loadTok != null || checkPlanning || fdBusy > 0 || storyBusy || shotRelatedBusy;
             if (!shotReady)
             {
                 if (busy && shotWaited < 90000) return;

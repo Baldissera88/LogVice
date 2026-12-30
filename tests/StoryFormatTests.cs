@@ -278,7 +278,7 @@ namespace LogVice.Tests
             p.SetStory(s, false);
             p.SetCollapsed(false);
             Check(p.VisibleCount > 0 && p.VisibleCount < 10 && p.HiddenCount == 10 - p.VisibleCount, "the hidden count is the rows that are not shown (" + p.VisibleCount + " shown, " + p.HiddenCount + " hidden of 10)");
-            Check(p.MoreText == "and " + p.HiddenCount + " more", "the line says the same number (" + p.MoreText + ")");
+            Check(p.MoreText == "and " + p.HiddenCount + " more problems and warnings", "the line says the same number (" + p.MoreText + ")");
             p.MaxHeight = 4000;
             p.Relayout();
             Check(p.VisibleCount == 10 && p.HiddenCount == 0, "all the rows are shown when there is room (" + p.VisibleCount + "/" + p.HiddenCount + ")");

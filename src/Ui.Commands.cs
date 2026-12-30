@@ -87,7 +87,7 @@ namespace LogVice
             c = Cmd(CommandGroups.Actions, "Add a note", "A note on the selected row, saved with the session", "note comment", "Ctrl+Shift+M", Glyph.Text, delegate { ShowPlace(ShellPlaces.Logs, null, true); AddNote(); });
             c.Enabled = has && grid.Cur >= 0;
             actions.Add(c);
-            c = Cmd(CommandGroups.Actions, StoryOn ? "Hide What happened" : "Show What happened", "The summary above the log list: what the open logs say", "story summary headline panel", "", Glyph.Info, delegate { ShowPlace(ShellPlaces.Logs, null, true); ToggleStoryShown(); });
+            c = Cmd(CommandGroups.Actions, StorySetting ? "Hide What happened" : "Show What happened", "The summary above the log list: what the open logs say", "story summary headline panel", "", Glyph.Info, delegate { ShowPlace(ShellPlaces.Logs, null, true); ToggleStoryShown(); });
             c.Enabled = has && !compare;
             actions.Add(c);
             c = Cmd(CommandGroups.Actions, "Copy what happened", "The summary of the open logs, as plain text", "story summary copy clipboard", "", Glyph.Copy, delegate { CopyStory(); });
@@ -119,6 +119,7 @@ namespace LogVice
             l.AddRange(actions);
 
             // Open
+            l.Add(Cmd(CommandGroups.Open, "Check this PC", "This PC's logs from the last 7 days, and what went wrong", "diagnose health problems broken scan", "", Glyph.Shield, delegate { CheckThisPc(); }));
             l.Add(Cmd(CommandGroups.Open, "Open files", "Read log files, or several merged by time", "open log file", "Ctrl+O", Glyph.Open, delegate { PickFiles(false, null); }));
             c = Cmd(CommandGroups.Open, "Merge in", "Add more log files to the open ones, interleaved by time", "merge add", "Ctrl+Shift+O", Glyph.Merge, delegate { PickFiles(true, null); });
             c.Enabled = has;
@@ -128,7 +129,7 @@ namespace LogVice
             l.Add(Cmd(CommandGroups.Open, "Compare two logs", "Line up two logs and see what differs", "compare diff", "", Glyph.Merge, delegate { ShowCompare(null); }));
             l.Add(Cmd(CommandGroups.Open, "Collect logs for a case", "Gather the logs of a computer into one zip file", "collect zip case support", "", Glyph.Save, delegate { ShowCollect(null); }));
             l.Add(Cmd(CommandGroups.Open, "Error lookup", "Explain an error code", "error code lookup hresult", "Ctrl+L", Glyph.Lookup, delegate { ShowLookup(null); }));
-            l.Add(Cmd(CommandGroups.Open, "Look around with demo logs", "Open made-up ConfigMgr and Intune logs", "demo sample", "", Glyph.Rows, delegate { OpenDemo(); }));
+            l.Add(Cmd(CommandGroups.Open, "Try with demo logs", "Open made-up ConfigMgr and Intune logs", "demo sample", "", Glyph.Rows, delegate { OpenDemo(); }));
 
             // Views
             List<SavedView> views = viewStore.All();

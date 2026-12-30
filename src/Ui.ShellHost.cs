@@ -535,6 +535,8 @@ namespace LogVice
             topBar.SetStop(bStop.Wanted);
             topBar.Back.Invalidate();
             topBar.Forward.Invalidate();
+            SyncToolbar();
+            SyncCheckBar();
             if (activePage != null && activePage.Id == ShellPlaces.Home) activePage.RefreshPage();
         }
 

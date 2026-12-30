@@ -165,9 +165,11 @@ namespace LogVice
             // (InstallFinalize, InstallExecute); the "Executing op: ActionStart(Name=...)" before it names the action itself.
             if (act == null && n > 0) act = actionOf[(first + n - 1) % Ring];
             if (act == null) act = EndedAction(failLine);
+            bool launch = hit == null && (EndedAction(failLine) ?? act) == "LaunchConditions";
+            if (launch) hit = CauseRules.LaunchCondition(lines);
             if (hit != null)
             {
-                CauseRules.Describe(hit, lines, act);
+                if (!launch) CauseRules.Describe(hit, lines, act);
                 Verdict.Hit = hit;
                 Verdict.HitLine = lineOf[(first + hit.Index) % Ring];
                 Verdict.HitTag = tagOf[(first + hit.Index) % Ring];

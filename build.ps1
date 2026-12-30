@@ -31,7 +31,7 @@ $sources = @(
 )
 $sources += @('src\Findings.cs', 'src\Story.cs', 'src\StoryEngine.cs', 'src\StoryEngine.Problems.cs', 'src\Problem.cs', 'src\Causes.cs', 'src\MsiLog.cs', 'src\RelatedLogs.cs', 'src\Detection.cs', 'src\EventFacts.cs', 'src\StoryEngine.Events.cs', 'src\StoryEngine.Servicing.cs', 'src\Explain.cs', 'src\Ui.Findings.cs', 'src\Ui.Story.cs', 'src\Views.cs', 'src\Ui.Views.cs')
 $sources += @('src\ScrollMath.cs', 'src\Ui.ThemedScroll.cs')
-$sources += @('src\ShellModel.cs', 'src\CommandSearch.cs', 'src\Ui.ShellContract.cs', 'src\Ui.Shell.cs', 'src\Ui.ShellHost.cs', 'src\Ui.CommandPalette.cs', 'src\Ui.Commands.cs', 'src\Ui.V3Home.cs', 'src\Ui.V3Findings.cs', 'src\Ui.V3Views.cs', 'src\Ui.V3Recent.cs', 'src\Ui.V3Settings.cs')
+$sources += @('src\ShellModel.cs', 'src\CommandSearch.cs', 'src\Ui.ShellContract.cs', 'src\Ui.Shell.cs', 'src\Ui.ShellHost.cs', 'src\Ui.CommandPalette.cs', 'src\Ui.Commands.cs', 'src\Ui.V3Home.cs', 'src\Ui.V3Findings.cs', 'src\Ui.V3Views.cs', 'src\Ui.V3Recent.cs', 'src\Ui.V3Settings.cs', 'src\CheckPc.cs', 'src\Ui.CheckPc.cs')
 
 $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
 if (-not (Test-Path -Path $csc)) {

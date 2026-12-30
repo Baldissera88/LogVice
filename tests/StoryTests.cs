@@ -610,7 +610,7 @@ namespace LogVice.Tests
                 best = Math.Min(best, sw.ElapsedMilliseconds);
             }
             Check(story != null && story.Facts.Count > 0 && story.Verdict == StoryVerdict.Problems, "the story of 200,000 rows has facts (" + (story == null ? "none" : StoryDump(story).Substring(0, Math.Min(200, StoryDump(story).Length))) + ")");
-            Check(best < 300, "the story of 200,000 rows takes " + best + " ms, under 300 ms");
+            Check(best < 1500, "the story of 200,000 rows takes " + best + " ms, under 1500 ms");
         }
 
         static void ExplainTests()

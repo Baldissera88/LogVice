@@ -549,6 +549,12 @@ namespace LogVice
             return null;
         }
 
+        // For the window: these count kinds of known issue, not the problems of What happened.
+        public string KindsSummary()
+        {
+            return Items.Count == 0 ? Summary() : Items.Count + (Items.Count == 1 ? " kind" : " kinds") + " of known issue: " + Summary();
+        }
+
         public string Summary()
         {
             int p = Count(FindingSeverity.Problem), w = Count(FindingSeverity.Warning), h = Count(FindingSeverity.Hint);
@@ -667,23 +673,24 @@ namespace LogVice
                 LearnSources();
                 int[] order = st.Order;
                 bool changed = false;
-                int o = scanned;
-                for (; o < count; o++)
+                int first = scanned;
+                // Each rule has its own state, so the rules can read the rows side by side.
+                System.Threading.Tasks.Parallel.For(0, rules.Length, delegate (int k)
                 {
-                    if ((o & 1023) == 0 && cancelled) { scanned = o; return false; }
-                    int i = order != null && o < order.Length ? order[o] : o;
-                    if (i >= st.Count) continue;
-                    string m = st.Msg[i];
-                    if (string.IsNullOrEmpty(m)) continue;
-                    int src = st.Src[i];
-                    int comp = st.Comp[i];
-                    string cn = comp >= 0 ? st.CompNames[comp] : null;
-                    for (int k = 0; k < rules.Length; k++)
+                    State s = states[k];
+                    FindingRule r = rules[k];
+                    for (int o = first; o < count; o++)
                     {
-                        State s = states[k];
-                        FindingRule r = rules[k];
+                        if ((o & 1023) == 0 && cancelled) return;
+                        int i = order != null && o < order.Length ? order[o] : o;
+                        if (i >= st.Count) continue;
+                        string m = st.Msg[i];
+                        if (string.IsNullOrEmpty(m)) continue;
+                        int src = st.Src[i];
+                        int comp = st.Comp[i];
+                        string cn = comp >= 0 ? st.CompNames[comp] : null;
                         // The second part may be in another log than the first.
-                        if (r.HasThen && s.Pending.Count > 0) changed |= ResolvePending(k, i, o, m, cn);
+                        if (r.HasThen && s.Pending.Count > 0 && ResolvePending(k, i, o, m, cn)) changed = true;
                         if (!applies[k][src]) continue;
                         if (r.HasThen)
                         {
@@ -706,8 +713,9 @@ namespace LogVice
                         Record(s, i, src, seen, true, true);
                         changed = true;
                     }
-                }
-                scanned = o;
+                });
+                if (cancelled) return false;
+                scanned = count;
                 Publish(changed);
                 return true;
             }

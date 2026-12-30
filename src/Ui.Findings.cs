@@ -534,7 +534,7 @@ namespace LogVice
             int x = grip.Width + Dpi.S(16);
             int tw = Math.Max(0, Width - x - bClose.Width - Dpi.S(20));
             Draw.Text(g, Title, Fonts.UiSemibold, new Rectangle(x, Dpi.S(10), tw, Fonts.UiSemibold.Height + 2), theme.Text, Draw.Line);
-            string sub = off ? "Off" : busy && !result.Any ? "Looking\u2026" : result.Summary();
+            string sub = off ? "Off" : busy && !result.Any ? "Looking\u2026" : result.KindsSummary();
             if (busy && result.Any) sub += ". Still looking\u2026";
             Draw.Text(g, sub, Fonts.Small, new Rectangle(x, Dpi.S(12) + Fonts.UiSemibold.Height, tw, Fonts.Small.Height + 2), theme.Text2, Draw.Line);
             using (Pen p = new Pen(theme.Divider)) g.DrawLine(p, grip.Width + Dpi.S(8), HeaderHeight - 1, Width - Dpi.S(8), HeaderHeight - 1);
@@ -708,7 +708,7 @@ namespace LogVice
             cFindings.Tone = fdResult.Any ? FindingLook.Tone(fdResult.Worst) : 3;
             cFindings.SetCount(fdResult.Items.Count, fdResult.Any);
             cFindings.Invalidate();
-            tips.SetToolTip(cFindings, fdResult.Any ? fdResult.Summary() + ". Click, or press F6, to show or hide them" : "No known problems found. Click, or press F6, to show the panel");
+            tips.SetToolTip(cFindings, fdResult.Any ? fdResult.KindsSummary() + ". Click, or press F6, to show or hide them" : "No known problems found. Click, or press F6, to show the panel");
             fdPanel.SetResult(fdResult, fdBusy > 0 || loading, !FindingsOn);
             SyncStory();
             if (newLayout)

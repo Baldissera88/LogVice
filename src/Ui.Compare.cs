@@ -399,6 +399,8 @@ namespace LogVice
             Check(bLive, false);
             SyncShell();
             bLive.Enabled = false;
+            check = null;
+            if (checkBar != null) { checkBar.Set("", false, false); SyncCheckBar(); }
             Store s = r.Store;
             st = s;
             grid.Data = s;
@@ -493,7 +495,6 @@ namespace LogVice
             cmp = null;
             cmpMode = 0;
             grid.Cmp = null;
-            bLive.Enabled = true;
             if (cmpBar != null) cmpBar.Visible = false;
         }
 

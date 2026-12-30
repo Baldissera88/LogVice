@@ -22,8 +22,12 @@ namespace LogVice
         public long Pos;
         public long Size;
         public long LastKey = long.MinValue;
+        // Rows older than this are not loaded (Check this PC).
+        public long NotBefore = long.MinValue;
         public int Entries;
         public bool Partial;
+        // Reading of it has begun. Stop can leave a log of a set unread.
+        public bool Started;
         public bool Denied;
         public bool EventChannel;
         public long LastRecord;
@@ -109,6 +113,7 @@ namespace LogVice
             int i = Count;
             long k = t != NoTime ? t : src.LastKey;
             src.LastKey = k;
+            if (k < src.NotBefore) return;
             Msg[i] = msg;
             Time[i] = t;
             Key[i] = k;
@@ -720,20 +725,64 @@ namespace LogVice
 
         static void CbsLine(Store st, LogSource src, string line)
         {
-            Match m = RxCbs.Match(line);
-            if (!m.Success)
+            int y, mo, d, h, mi, sec;
+            string lv, comp, msg;
+            if (CbsPlain(line, out lv, out comp, out msg))
             {
-                PlainLine(st, src, line);
-                return;
+                y = Num(line, 0, 4); mo = Num(line, 5, 2); d = Num(line, 8, 2);
+                h = Num(line, 11, 2); mi = Num(line, 14, 2); sec = Num(line, 17, 2);
             }
-            string msg = m.Groups[9].Success ? m.Groups[9].Value : "";
-            string lv = m.Groups[7].Value;
+            else
+            {
+                Match m = RxCbs.Match(line);
+                if (!m.Success)
+                {
+                    PlainLine(st, src, line);
+                    return;
+                }
+                y = G(m, 1); mo = G(m, 2); d = G(m, 3); h = G(m, 4); mi = G(m, 5); sec = G(m, 6);
+                lv = m.Groups[7].Value;
+                comp = m.Groups[8].Value;
+                msg = m.Groups[9].Success ? m.Groups[9].Value : "";
+            }
             byte sev;
             if (string.Equals(lv, "Error", StringComparison.OrdinalIgnoreCase)) sev = 3;
             else if (string.Equals(lv, "Warning", StringComparison.OrdinalIgnoreCase)) sev = 2;
             else sev = Sev(msg);
-            long t = MakeTicks(G(m, 1), G(m, 2), G(m, 3), G(m, 4), G(m, 5), G(m, 6), 0);
-            st.Add(src, msg, t, Store.NoBias, sev, st.CompId(m.Groups[8].Value), -1, -1);
+            long t = MakeTicks(y, mo, d, h, mi, sec, 0);
+            st.Add(src, msg, t, Store.NoBias, sev, st.CompId(comp), -1, -1);
+        }
+
+        static int Num(string s, int at, int len)
+        {
+            int n = 0;
+            for (int i = at; i < at + len; i++) n = n * 10 + (s[i] - '0');
+            return n;
+        }
+
+        // The usual shape of a CBS line, read without the expression. False for anything else, which the expression then reads.
+        public static bool CbsPlain(string line, out string level, out string component, out string message)
+        {
+            level = component = message = null;
+            const string Shape = "0000-00-00 00:00:00, ";
+            int n = line.Length;
+            if (n <= Shape.Length || line.IndexOf('\n') >= 0) return false;
+            for (int i = 0; i < Shape.Length; i++)
+                if (Shape[i] == '0' ? line[i] < '0' || line[i] > '9' : line[i] != Shape[i]) return false;
+            int p = Shape.Length, a = p;
+            while (p < n && ((line[p] >= 'A' && line[p] <= 'Z') || (line[p] >= 'a' && line[p] <= 'z'))) p++;
+            if (p == a || p == n || !char.IsWhiteSpace(line[p])) return false;
+            int levelEnd = p;
+            while (p < n && char.IsWhiteSpace(line[p])) p++;
+            int c = p;
+            while (p < n && !char.IsWhiteSpace(line[p])) p++;
+            if (p == c) return false;
+            int compEnd = p;
+            while (p < n && char.IsWhiteSpace(line[p])) p++;
+            level = line.Substring(a, levelEnd - a);
+            component = line.Substring(c, compEnd - c);
+            message = line.Substring(p);
+            return true;
         }
 
         // Office Click-to-Run setup log: the time, the thread, the area as the component, the level as the severity and the message.
@@ -866,11 +915,38 @@ namespace LogVice
 
         public static byte Sev(string m)
         {
+            // "MSI (s) (B4:20) [..]: Note: 1: 2205 2:  3: Error" is Windows Installer's own note, in every healthy log too.
+            if (m.StartsWith("MSI (", StringComparison.Ordinal) && m.IndexOf("]: Note: 1: ", StringComparison.Ordinal) > 0) return 1;
             if (m.IndexOf("error", StringComparison.OrdinalIgnoreCase) >= 0 ||
                 m.IndexOf("fail", StringComparison.OrdinalIgnoreCase) >= 0 ||
                 m.IndexOf("return value 3", StringComparison.OrdinalIgnoreCase) >= 0) return 3;
             if (m.IndexOf("warn", StringComparison.OrdinalIgnoreCase) >= 0) return 2;
             return 1;
+        }
+    }
+
+    // Each byte that is not UTF-8 becomes the ANSI (1252) character with that value.
+    sealed class AnsiFallback : DecoderFallback
+    {
+        public override int MaxCharCount { get { return 1; } }
+        public override DecoderFallbackBuffer CreateFallbackBuffer() { return new Buffer(); }
+
+        sealed class Buffer : DecoderFallbackBuffer
+        {
+            string chars = "";
+            int at;
+
+            public override bool Fallback(byte[] bytesUnknown, int index)
+            {
+                chars = Encoding.GetEncoding(1252).GetString(bytesUnknown);
+                at = 0;
+                return chars.Length > 0;
+            }
+
+            public override char GetNextChar() { return at < chars.Length ? chars[at++] : '\0'; }
+            public override bool MovePrevious() { if (at == 0) return false; at--; return true; }
+            public override int Remaining { get { return chars.Length - at; } }
+            public override void Reset() { chars = ""; at = 0; }
         }
     }
 
@@ -892,7 +968,10 @@ namespace LogVice
                 char[] tmp = new char[n + 4];
                 d.GetChars(h, 0, n, tmp, 0, false);
                 name = "UTF-8";
-                return new UTF8Encoding(false);
+                // Without a mark at the start, a byte further down that is not UTF-8 is read as ANSI.
+                Encoding utf8 = (Encoding)new UTF8Encoding(false).Clone();
+                utf8.DecoderFallback = new AnsiFallback();
+                return utf8;
             }
             catch (DecoderFallbackException)
             {

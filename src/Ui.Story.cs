@@ -64,7 +64,7 @@ namespace LogVice
         PanelItem hotLink;
         int visibleFacts;
         int hiddenFacts;
-        readonly FlatButton bCopy, bFindings;
+        readonly FlatButton bCopy;
         readonly List<PanelRow> rows = new List<PanelRow>();
         readonly List<int> rowTop = new List<int>();
         readonly List<int> rowH = new List<int>();
@@ -93,20 +93,15 @@ namespace LogVice
             TabStop = true;
             Height = Collapsed;
             AccessibleName = "What happened";
-            bCopy = new FlatButton("Copy", Glyph.None);
-            bFindings = new FlatButton("Findings", Glyph.None);
-            foreach (FlatButton b in new FlatButton[] { bCopy, bFindings })
-            {
-                b.Compact = true;
-                b.Outline = true;
-                b.Height = Dpi.S(26);
-                b.AutoWidth();
-                b.Cursor = Cursors.Hand;
-                b.TabStop = true;
-                Controls.Add(b);
-            }
+            bCopy = new FlatButton("Copy summary", Glyph.None);
+            bCopy.Compact = true;
+            bCopy.Outline = true;
+            bCopy.Height = Dpi.S(26);
+            bCopy.AutoWidth();
+            bCopy.Cursor = Cursors.Hand;
+            bCopy.TabStop = true;
+            Controls.Add(bCopy);
             bCopy.Click += delegate { if (CopyClicked != null) CopyClicked(this, EventArgs.Empty); };
-            bFindings.Click += delegate { if (FindingsClicked != null) FindingsClicked(this, EventArgs.Empty); };
             Visible = false;
         }
 
@@ -165,7 +160,25 @@ namespace LogVice
 
         public string MoreText
         {
-            get { return hiddenFacts > 0 ? "and " + hiddenFacts + " more" : ""; }
+            get { return hiddenFacts > 0 ? HiddenText() : ""; }
+        }
+
+        // Problems and warnings are counted as the headline counts them (a group by its members); the rest are notes.
+        string HiddenText()
+        {
+            if (!fromProblems) return "and " + hiddenFacts + " more";
+            int bad = 0, notes = 0;
+            for (int k = visibleFacts; k < rows.Count; k++)
+            {
+                Problem p = rows[k].Problem;
+                if (p != null && p.Severity == FactSeverity.Problem) bad += p.Kind == "update" ? Math.Max(1, p.Members) : 1;
+                else if (p != null && p.Severity == FactSeverity.Warning) bad += Math.Max(1, p.Members);
+                else notes++;
+            }
+            string n = notes == 1 ? "note" : "notes";
+            if (bad == 0) return "and " + notes + " more " + n;
+            string text = "and " + bad + " more " + (bad == 1 ? "problem or warning" : "problems and warnings");
+            return notes > 0 ? text + ", plus " + notes + " " + n : text;
         }
 
         public bool ShowsAll
@@ -209,7 +222,6 @@ namespace LogVice
         {
             base.ApplyTheme(t);
             bCopy.ApplyTheme(t);
-            bFindings.ApplyTheme(t);
         }
 
         public void SetStory(Story s, bool reading)
@@ -505,14 +517,14 @@ namespace LogVice
                 // The first row is always shown whole, even in a small window at a large scale: the panel takes what it needs for it.
                 if (rows.Count > 0)
                 {
-                    int first = RowHeight(rows[0], 0, y, new List<PanelItem>());
+                    int first = RowHeight(rows[0], rows[0].Detail ? 2 : 0, y, new List<PanelItem>());
                     int floor = y + first + (rows.Count > 1 || story.More > 0 ? moreRow : 0) + Dpi.S(8) + Gap;
                     if (floor > maxHeight) minFloor = floor;
                     room = Math.Max(room, floor - Gap - Dpi.S(8));
                 }
-                // The first problems get the cause and what to check when there is room for them and for a few more rows;
-                // when there is not, less is drawn under them, down to the sentences alone.
-                int[][] passes = { new int[] { 2, 2 }, new int[] { 2, 1 }, new int[] { 1, 1 }, new int[] { 1, 0 }, new int[] { 0, 0 } };
+                // The first problem always keeps its cause and what to check; the second one gives them up when there is
+                // no room for it.
+                int[][] passes = { new int[] { 2, 2 }, new int[] { 2, 1 }, new int[] { 2, 0 } };
                 int two = Math.Min(rows.Count, 2);
                 for (int pass = 0; pass < passes.Length; pass++)
                 {
@@ -536,7 +548,7 @@ namespace LogVice
                         yy += h;
                         visibleFacts++;
                     }
-                    if (visibleFacts >= (pass < 3 ? two : 1) || pass == passes.Length - 1) { y = yy; break; }
+                    if (visibleFacts >= two || pass == passes.Length - 1) { y = yy; break; }
                 }
                 hiddenFacts = rows.Count - visibleFacts + extra;
                 if (hiddenFacts > 0) { moreTop = y; moreH = moreRow; y += moreRow; moreKind = HiddenKind(); }
@@ -582,12 +594,7 @@ namespace LogVice
         {
             bool room = Width >= Dpi.S(430);
             bCopy.Visible = room && !busy && (story.Facts.Count > 0 || story.Problems.Count > 0);
-            bFindings.Visible = room && !busy && story != Story.None;
-            int y = (HeaderHeight - bCopy.Height) / 2;
-            int x = Width - Dpi.S(12);
-            bFindings.Location = new Point(x - bFindings.Width, y);
-            x -= bFindings.Width + Dpi.S(6);
-            bCopy.Location = new Point(x - bCopy.Width, y);
+            bCopy.Location = new Point(Width - Dpi.S(12) - bCopy.Width, (HeaderHeight - bCopy.Height) / 2);
         }
 
         protected override void OnResize(EventArgs e)
@@ -615,11 +622,13 @@ namespace LogVice
             Draw.Fill(g, new RectangleF(Dpi.S(36), mid - d / 2f, d, d), d / 2f, tint);
             string head = busy ? "Reading\u2026" : story.Headline;
             int right = Width - Dpi.S(14);
-            if (bFindings.Visible) right = bCopy.Visible ? bCopy.Left - Dpi.S(10) : bFindings.Left - Dpi.S(10);
+            if (bCopy.Visible) right = bCopy.Left - Dpi.S(10);
             string meta = "";
             if (!busy && story != Story.None && Width >= Dpi.S(860) && story.Logs > 0)
                 meta = story.Range.Length > 0 ? StoryText.Plural(story.Logs, "log", "logs") + " \u00B7 " + story.Range : StoryText.Plural(story.Logs, "log", "logs");
             int mw = meta.Length > 0 ? Draw.Measure(meta, Fonts.Small).Width + Dpi.S(14) : 0;
+            // The headline is worth more than the count of logs and the time range beside it.
+            if (mw > 0 && Draw.Measure(head, Fonts.UiSemibold).Width > right - Dpi.S(54) - mw) mw = 0;
             Rectangle headR = new Rectangle(Dpi.S(54), 0, Math.Max(0, right - Dpi.S(54) - mw), HeaderHeight - Dpi.S(4));
             Draw.Text(g, head, Fonts.UiSemibold, headR, busy ? theme.Text2 : theme.Text, Draw.Line);
             if (mw > 0) Draw.Text(g, meta, Fonts.Small, new Rectangle(right - mw + Dpi.S(14), 0, mw - Dpi.S(14), HeaderHeight - Dpi.S(4)), theme.Text3, Draw.Line | TextFormatFlags.Right);
@@ -677,7 +686,7 @@ namespace LogVice
                 bool isHot = hotRow == -3;
                 if (isHot) Draw.Fill(g, r, Dpi.F(6), theme.Hover);
                 if (kb == -3 && Focused && ShowFocusCues) Draw.Stroke(g, new RectangleF(r.X, r.Y, r.Width - 1, r.Height - 1), Dpi.F(6), theme.Accent, Dpi.F(1.5f));
-                string moreText = showAll ? "Show fewer" : "and " + hiddenFacts + " more" + (moreKind == 1 ? ". Show them in Findings" : moreKind == 2 ? ". Show their lines" : ". Show them all");
+                string moreText = showAll ? "Show fewer" : HiddenText() + (moreKind == 1 ? ". Show them in Findings" : moreKind == 2 ? ". Show their lines" : ". Show them all");
                 Draw.Text(g, moreText, Fonts.Small, new Rectangle(TextLeft, r.Y, TextWidth, r.Height), theme.Accent, Draw.Line);
             }
         }
@@ -998,7 +1007,16 @@ namespace LogVice
         bool storyBusy, storyWaitFindings, storyShownCounted;
         readonly Timer storyTimer = new Timer();
 
-        static bool StoryOn
+        // A check of this PC always says what happened.
+        bool StoryOn
+        {
+            get { return StorySetting || check != null; }
+        }
+
+        // Folded or not while the logs of a check are open: open until the person folds it.
+        bool checkFolded;
+
+        static bool StorySetting
         {
             get { return Settings.GetBool("StoryOn", true); }
         }
@@ -1006,6 +1024,7 @@ namespace LogVice
         // Folded by the person, or by the story: expanded when something is wrong.
         bool StoryFolded()
         {
+            if (check != null) return checkFolded;
             string v = Settings.Get("StoryFolded");
             if (v == "1") return true;
             if (v == "0") return false;
@@ -1041,7 +1060,8 @@ namespace LogVice
             stPanel.ToggleClicked += delegate
             {
                 bool fold = !stPanel.IsCollapsed;
-                Settings.Set("StoryFolded", fold ? "1" : "0");
+                if (check != null) checkFolded = fold;
+                else Settings.Set("StoryFolded", fold ? "1" : "0");
                 stPanel.SetCollapsed(fold);
                 FitStory();
             };
@@ -1246,6 +1266,7 @@ namespace LogVice
         void ApplyStory()
         {
             if (stPanel == null) return;
+            CheckStory(story);
             stPanel.SetStory(story, false);
             stPanel.SetCollapsed(StoryFolded());
             SyncStory();
@@ -1365,9 +1386,9 @@ namespace LogVice
 
         void ToggleStoryShown()
         {
-            Settings.SetBool("StoryOn", !StoryOn);
+            Settings.SetBool("StoryOn", !StorySetting);
             StorySettingChanged();
-            Note(StoryOn ? "What happened is shown above the log list." : "What happened is hidden. Turn it on in Settings > Log list, or from the command palette.");
+            Note(StorySetting ? "What happened is shown above the log list." : "What happened is hidden. Turn it on in Settings > Log list, or from the command palette.");
         }
 
         // The problem that the rows are the evidence of, or else the first one that went wrong; null when nothing did.

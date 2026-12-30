@@ -280,11 +280,13 @@ namespace LogVice
             }
             else
             {
-                Color bg = Checked ? T.AccentSoft : down ? Theme.Over(surface, T.Pressed) : hover && Enabled ? Theme.Over(surface, T.Hover) : Color.Empty;
+                // A greyed button does not look switched on.
+                bool on = Checked && Enabled;
+                Color bg = on ? T.AccentSoft : down ? Theme.Over(surface, T.Pressed) : hover && Enabled ? Theme.Over(surface, T.Hover) : Color.Empty;
                 if (!bg.IsEmpty) Draw.Fill(g, r, rad, bg);
-                if (Checked) Draw.Stroke(g, r, rad, T.Accent, 1f);
+                if (on) Draw.Stroke(g, r, rad, T.Accent, 1f);
                 else if (Outline) Draw.Stroke(g, r, rad, hover && Enabled ? T.Text3 : T.Divider, 1f);
-                if (Checked) fg = glyphC = T.Accent;
+                if (on) fg = glyphC = T.Accent;
                 if (!Enabled) fg = glyphC = T.Text3;
             }
             if (!GlyphColor.IsEmpty && Enabled && !Checked && !Primary) glyphC = GlyphColor;

@@ -19,6 +19,8 @@ namespace LogVice
                 if (versionDriver != null) return versionDriver;
                 versionDriver = new VersionCardDriver(new CardHost(this), this);
                 if (Program.Options.Shot != null) VersionHost.Shot(versionDriver.Model, Program.Options.UpdateState, Program.Version, DateTime.Now);
+                // The check starts after the first paint. The chip shows it from the start, so it does not change size then.
+                else if (!eggMode && Updates.Enabled) versionDriver.Model.State = VersionCardState.Checking;
                 FormClosed += delegate { versionDriver.Dispose(); };
                 UpdatesUi.Checked = delegate (UpdateInfo r) { versionDriver.Model.Learned(VersionHost.ToCard(r)); };
                 UpdatesUi.SettingChanged = delegate { versionDriver.Model.Refresh(); };

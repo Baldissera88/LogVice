@@ -376,7 +376,7 @@ namespace LogVice.Tests
             p.MaxHeight = 320;
             p.SetStory(s, false);
             p.SetCollapsed(false);
-            Check(p.HiddenCount > 0 && p.MoreText == "and " + p.HiddenCount + " more", "350: rows that do not fit are counted (" + p.MoreText + ")");
+            Check(p.HiddenCount > 1 && p.MoreText == "and " + (p.HiddenCount - 1) + " more problems and warnings, plus 1 note", "350: rows that do not fit are counted (" + p.MoreText + ")");
             p.SetShowAll(true);
             Check(p.ShowsAll && p.HiddenCount == 0 && p.Height <= 320 && p.ScrollMax > 0, "350: all rows, in the same height, scrolled (" + p.Height + ", " + p.ScrollMax + ")");
             p.ScrollTo(int.MaxValue);

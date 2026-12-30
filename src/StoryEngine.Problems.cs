@@ -392,6 +392,285 @@ namespace LogVice
                 return u.ToString(CultureInfo.InvariantCulture) + " (0x" + u.ToString("X", CultureInfo.InvariantCulture) + ", " + (meaning ?? "not in LogVice's tables, search it with Lookup") + ")";
             }
 
+            // ---------- the reports of the Intune extension: "... Report delta: {"EnforcementState":{"OldValue":..,"NewValue":..}}" ----------
+
+            // The new value of a field in a report, without quotes, or null when the report does not have it.
+            static string DeltaNew(string m, string field)
+            {
+                int p = m.IndexOf("\"" + field + "\":{", StringComparison.Ordinal);
+                if (p < 0) return null;
+                int end = m.IndexOf('}', p);
+                int n = m.IndexOf("\"NewValue\":", p, StringComparison.Ordinal);
+                if (n < 0 || end < 0 || n > end) return null;
+                return m.Substring(n + 11, end - n - 11).Trim().Trim('"');
+            }
+
+            static bool DeltaFailed(string value)
+            {
+                return value == "Error" || value == "Failed";
+            }
+
+            static uint DeltaCode(string m, string field)
+            {
+                long v;
+                string s = DeltaNew(m, field);
+                return s != null && long.TryParse(s, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out v) && v != 0 ? unchecked((uint)v) : 0;
+            }
+
+            static readonly string[] DeltaStates = { "EnforcementState", "DetectionState", "ApplicabilityState", "DownloadState" };
+            static readonly string[] DeltaCodes = { "EnforcementErrorCode", "DetectionErrorCode", "ApplicabilityErrorCode", "DownloadErrorCode", "ErrorCode" };
+
+            static bool DeltaSaysError(string m)
+            {
+                if (m.IndexOf("Report delta:", StringComparison.Ordinal) < 0) return false;
+                foreach (string f in DeltaStates) if (DeltaFailed(DeltaNew(m, f))) return true;
+                foreach (string f in DeltaCodes) if (DeltaCode(m, f) != 0) return true;
+                return false;
+            }
+
+            // Only EnforcementState says how an install ended. Other values are not read.
+            void Delta(string m, int i, int o, long t, int src)
+            {
+                string state = DeltaNew(m, "EnforcementState");
+                bool failed = DeltaFailed(state);
+                if (!failed && state != "Success") return;
+                int p = m.IndexOf("app with id: ", StringComparison.Ordinal);
+                int at;
+                string id = p < 0 ? null : StoryScan.Guid(m.Substring(p), out at);
+                if (id == null) return;
+                uint code = 0;
+                if (failed) { code = DeltaCode(m, "EnforcementErrorCode"); if (code == 0) code = DeltaCode(m, "ErrorCode"); }
+                AppRun r = curRun[src];
+                if (r != null && r.Key == id)
+                {
+                    // Success for an app whose installer did not run here says only that it is there.
+                    if (failed || r.HasExit)
+                    {
+                        r.Reported = failed ? 2 : 1;
+                        if (code != 0) r.ReportCode = code;
+                        r.Finish = t; r.EndEntry = i; r.EndRank = o; Ev(r, i);
+                        Finish(r, src);
+                        curRun[src] = null;
+                        return;
+                    }
+                }
+                AppRun was = null;
+                for (int k = runs.Count - 1; k >= 0 && was == null; k--) if (runs[k].Key == id) was = runs[k];
+                if (!failed && (was == null || !Bad(was.Outcome))) return;
+                // The same run, told a second time.
+                if (failed && was != null && Bad(was.Outcome) && t != Store.NoTime && was.Finish != Store.NoTime && t - was.Finish <= 2 * TimeSpan.TicksPerMinute)
+                {
+                    if (was.ReportCode == 0) was.ReportCode = code;
+                    if (was.Evid.Count < MaxEvidence) was.Evid.Add(i);
+                    return;
+                }
+                AppRun n = new AppRun();
+                n.Ime = true; n.Key = id; n.Src = src;
+                n.Name = was != null ? was.Name : AppName(id, null);
+                n.Verb = was != null ? was.Verb : DeltaNew(m, "DesiredState") == "NotPresent" ? "remove" : "install";
+                n.Start = t; n.Finish = t; n.StartEntry = i; n.EndEntry = i; n.StartRank = o; n.EndRank = o;
+                n.Where = Label(i);
+                n.Reported = failed ? 2 : 1;
+                n.ReportCode = code;
+                Ev(n, i);
+                Finish(n, src);
+            }
+
+            // ---------- what failed and then worked ----------
+
+            sealed class Turn
+            {
+                public string What = "";
+                public readonly List<int> Fails = new List<int>();
+                public long FailTime = Store.NoTime, OkTime = Store.NoTime;
+                public bool Ok;
+            }
+
+            readonly Dictionary<string, Turn> turns = new Dictionary<string, Turn>(StringComparer.Ordinal);
+            // Lines of failures that a later success of the same thing has settled.
+            readonly HashSet<int> settled = new HashSet<int>();
+            Turn scan;
+            uint scanCode;
+
+            // The word after a marker, up to a blank, a bracket or a comma.
+            static string Word(string m, string marker)
+            {
+                int p = m.IndexOf(marker, StringComparison.Ordinal);
+                if (p < 0) return null;
+                p += marker.Length;
+                int e = p;
+                while (e < m.Length && m[e] != ' ' && m[e] != ')' && m[e] != ',') e++;
+                return e > p ? m.Substring(p, e - p) : null;
+            }
+
+            void Turned(string key, string what, bool ok, int i, long t)
+            {
+                Turn x;
+                if (!turns.TryGetValue(key, out x))
+                {
+                    if (ok || turns.Count >= 1000) return;
+                    x = new Turn();
+                    x.What = what;
+                    turns[key] = x;
+                }
+                if (ok) { x.Ok = true; x.OkTime = t; return; }
+                x.Ok = false; x.FailTime = t;
+                if (x.Fails.Count < 200) x.Fails.Add(i);
+            }
+
+            // Updates, downloads and update scans, each matched on its own id only.
+            void Outcomes(string m, int i, long t, int src, K k)
+            {
+                if ((k & K.Upd) != 0)
+                {
+                    string id = Word(m, "/SUM_");
+                    if (id == null) return;
+                    if (m.IndexOf("ciStateError", StringComparison.Ordinal) >= 0) Turned("upd|" + id, "A software update", false, i, t);
+                    else if (m.IndexOf("ciStateInstallComplete", StringComparison.Ordinal) >= 0) Turned("upd|" + id, "A software update", true, i, t);
+                }
+                else if ((k & K.Cas) != 0)
+                {
+                    string content = Word(m, "Download failed for content ");
+                    if (content != null) { Turned("content|" + content, "The download of content " + content, false, i, t); return; }
+                    content = Word(m, "Download completed for content ");
+                    if (content != null) { Turned("content|" + content, "", true, i, t); return; }
+                    int at;
+                    int p = m.IndexOf("CTM job ", StringComparison.Ordinal);
+                    string job = p < 0 ? null : StoryScan.Guid(m.Substring(p), out at);
+                    if (job == null) return;
+                    if (m.IndexOf("successfully processed download completion", StringComparison.Ordinal) >= 0) Turned("job|" + job, "", true, i, t);
+                    else if (sev[i] >= 2) Turned("job|" + job, "A content download", false, i, t);
+                }
+                else if ((k & K.Wua) != 0)
+                {
+                    if (m.IndexOf("Successfully completed scan", StringComparison.Ordinal) >= 0) { if (scan != null) { scan.Ok = true; scan.OkTime = t; } return; }
+                    if (m.IndexOf("Scan failed with error", StringComparison.Ordinal) < 0 && m.IndexOf("Failed to end search job", StringComparison.Ordinal) < 0) return;
+                    uint code;
+                    if (!StoryScan.Hresult(m, out code)) return;
+                    if (scan == null) scan = new Turn();
+                    // A failure after a scan that worked starts again.
+                    if (scan.Ok) { foreach (int e in scan.Fails) settled.Add(e); scan.Fails.Clear(); scan.Ok = false; }
+                    scanCode = code; scan.FailTime = t;
+                    usedCodes.Add(code);
+                    if (scan.Fails.Count < 200) scan.Fails.Add(i);
+                }
+            }
+
+            void ScanFacts(List<StoryFact> facts)
+            {
+                if (scan == null) return;
+                if (scan.Ok) { scan.What = "The update scan"; turns["scan"] = scan; return; }
+                StoryFact f = new StoryFact();
+                f.Severity = FactSeverity.Warning; f.Kind = "scan"; f.Weight = 6; f.Time = scan.FailTime; f.Entry = scan.Fails[scan.Fails.Count - 1];
+                f.Text = "The update scan failed: " + StoryText.HresultText(scanCode) + ".";
+                f.Short = "The update scan failed (0x" + scanCode.ToString("X8", CultureInfo.InvariantCulture) + ")";
+                bool network = scanCode >= 0x80244000 && scanCode <= 0x80244FFF || scanCode >= 0x80072EE0 && scanCode <= 0x80072F9F;
+                f.Why = network ? "Check DNS and the proxy on the device, and that it reaches its update service (WSUS or Windows Update)."
+                    : "Look in WindowsUpdate.log for the first error at this time, and check that the device reaches its update service (WSUS or Windows Update).";
+                f.Covers = scan.Fails.ToArray();
+                facts.Add(f);
+            }
+
+            void Note(List<StoryFact> facts, string what, long failed, int failEntry, long worked)
+            {
+                settled.Add(failEntry);
+                what = char.ToUpperInvariant(what[0]) + what.Substring(1);
+                string text = what + " failed" + (failed != Store.NoTime ? " at " + Fmt(failed) : "") + " and worked " + (worked != Store.NoTime ? "at " + Fmt(worked) : "later") + ".";
+                foreach (StoryFact x in facts) if (x.Kind == "later" && x.Text.StartsWith(what + " failed", StringComparison.Ordinal)) return;
+                StoryFact f = new StoryFact();
+                f.Severity = FactSeverity.Info; f.Kind = "later"; f.Weight = 3; f.Time = worked; f.Entry = failEntry;
+                f.Text = text;
+                f.Short = what + " failed, then worked";
+                f.Covers = new int[] { failEntry };
+                facts.Add(f);
+            }
+
+            void RecoveredFacts(List<StoryFact> facts)
+            {
+                foreach (Turn x in turns.Values)
+                {
+                    if (!x.Ok || x.Fails.Count == 0) continue;
+                    foreach (int e in x.Fails) settled.Add(e);
+                    // A download job says nothing an admin needs; the content does.
+                    if (x.What == "A content download") continue;
+                    Note(facts, x.What, x.FailTime, x.Fails[0], x.OkTime);
+                }
+            }
+
+            static ScriptRun LaterOk(List<ScriptRun> all, ScriptRun bad, Func<ScriptRun, string> idOf)
+            {
+                ScriptRun last = null;
+                foreach (ScriptRun s in all) if (idOf(s) == idOf(bad) && s.Rank > bad.Rank) last = s;
+                return last != null && last.Ok ? last : null;
+            }
+
+            // Every row of a finding is a failure that was settled: it is not told as a problem.
+            bool AllRecovered(Finding fd)
+            {
+                if (fd.Capped || fd.Rows.Length == 0) return false;
+                foreach (int e in fd.Rows) if (!settled.Contains(e)) return false;
+                return true;
+            }
+
+            // ---------- errors that are not worth telling ----------
+
+            static bool MsiGood(long code)
+            {
+                return code == 0 || code == 1641 || code == 3010;
+            }
+
+            // An installer log that ended well, with no failed action in it.
+            bool MsiEndedWell(int src)
+            {
+                MsiState x = msi[src];
+                return x != null && !x.HadFail && (x.Outcome == 1 || x.Code >= 0 && MsiGood(x.Code));
+            }
+
+            bool Settled(int entry)
+            {
+                return settled.Contains(entry) || MsiEndedWell(srcOf[entry]);
+            }
+
+            // Moves the first error past what was settled. False when no error is left.
+            bool SkipSettledErrors()
+            {
+                if (!Settled(firstErr)) return true;
+                int found = -1;
+                errLines = 0;
+                for (int o = 0; o < count; o++)
+                {
+                    int i = order != null && o < order.Length ? order[o] : o;
+                    if (i < 0 || i >= st.Count || msg[i] == null || srcOf[i] >= nsrc || sev[i] != 3 && !DeltaSaysError(msg[i]) || Settled(i)) continue;
+                    errLines++;
+                    if (found < 0) { found = i; firstErrRank = o; firstErrTime = TimeOf(i); }
+                }
+                firstErr = found;
+                return found >= 0;
+            }
+
+            // An installer run that stopped before it had a product line or a failed action: 1618, 1619, 1625 and the like.
+            void MsiNoProduct(List<StoryFact> facts, int src, MsiState x)
+            {
+                long code = x.Code;
+                if (code < 1601 || code > 1654 || code == 1602 || code == 1604 || code == 1641 || x.Action != null) return;
+                // An install of an app that ended with the same code is told already.
+                foreach (AppRun r in runs) if (r.HasExit && r.Exit == code) return;
+                bool waits = code == 1618;
+                bool never = waits || code == 1619 || code == 1620 || code == 1624 || code == 1625 || code == 1633 || code == 1639;
+                StoryFact f = new StoryFact();
+                f.Kind = "msirun"; f.Weight = 9; f.Time = x.Time; f.Entry = x.ExitEntry;
+                f.Severity = waits ? FactSeverity.Warning : FactSeverity.Problem;
+                f.Text = "The install " + (never ? "did not start" : "failed") + ": " + StoryText.ExitText(code) + " (" + st.Sources[src].Name + ").";
+                f.Short = st.Sources[src].Name + (never ? " did not start (" : " failed (") + StoryText.CodeLabel(code) + ")";
+                f.Why = ErrorAdvice.Next(StoryText.Convert(code), AdviceContext.Install) ?? "";
+                f.Covers = new int[] { x.ExitEntry };
+                facts.Add(f);
+                StoryItem it = new StoryItem();
+                it.Kind = "msi"; it.Src = src; it.Name = st.Sources[src].Name; it.FromRank = 0; it.ToRank = count; it.OutcomeEntry = x.ExitEntry;
+                it.Severity = f.Severity; it.Outcome = (never ? "did not start: " : "failed with ") + StoryText.ExitText(code);
+                items.Add(it);
+            }
+
             void BuildProblems(Story story, List<StoryFact> facts)
             {
                 story.Problems.Clear();
@@ -619,7 +898,8 @@ namespace LogVice
                 p.KeyEntry = f.Entry;
                 AddEv(p, f.Entry);
                 foreach (int e in f.Covers) AddEv(p, e);
-                if (f.Why.Length > 0 && f.Kind != "setup") p.Checks.Add(f.Why);
+                // What came just before and what a gap may mean are not things to check: they are told once, in Meta.
+                if (f.Why.Length > 0 && f.Kind != "setup" && f.Kind != "first" && f.Kind != "gap") p.Checks.Add(f.Why);
                 ClusterTag ct = tag as ClusterTag;
                 GroupTag gt = tag as GroupTag;
                 FindingTag ft = tag as FindingTag;
@@ -669,7 +949,7 @@ namespace LogVice
                 {
                     p.Id = "finding|" + ft.Rule;
                     p.Status = f.Severity == FactSeverity.Problem ? ProblemStatus.Failed : f.Severity == FactSeverity.Warning ? ProblemStatus.Warning : ProblemStatus.Note;
-                    p.Meta = f.Why;
+                    p.Meta = tm;
                 }
                 else if (f.Kind == "setup") { p.Id = "setup|errors"; p.Status = ProblemStatus.Warning; p.Fallback = f.Why; p.Meta = Join(tm, f.Why); }
                 else if (f.Kind == "cbsnote") { p.Id = "cbsnote"; p.Status = ProblemStatus.Note; p.Meta = f.Text; }
@@ -679,7 +959,7 @@ namespace LogVice
                 {
                     p.Id = f.Kind + "|" + p.Title;
                     p.Status = f.Severity == FactSeverity.Problem ? ProblemStatus.Failed : f.Severity == FactSeverity.Warning ? (f.Kind == "restart" ? ProblemStatus.RestartNeeded : ProblemStatus.Warning) : ProblemStatus.Note;
-                    p.Meta = f.Why.Length > 0 ? Join(tm, f.Why) : tm;
+                    p.Meta = tm;
                 }
                 if (rt != null)
                 {

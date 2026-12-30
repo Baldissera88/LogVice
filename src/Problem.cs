@@ -245,7 +245,7 @@ namespace LogVice
             if (p.Rule.Length > 0) sb.Append(p.Rule).Append("\r\n");
             foreach (string c in p.Checks) sb.Append("Check: ").Append(c).Append("\r\n");
             if (p.Command.Length > 0) sb.Append("Command: ").Append(p.Command).Append("\r\n");
-            if (p.Log != null && p.Log.Path.Length > 0) sb.Append("Log: ").Append(p.Log.Path).Append("\r\n");
+            if (p.Log != null && p.Log.Path.Length > 0) sb.Append("Log: ").Append(Demo.Show(p.Log.Path)).Append("\r\n");
             if (p.Cause != null && p.Cause.LogText.Length > 0)
             {
                 sb.Append("Line: ");

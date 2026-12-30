@@ -46,6 +46,7 @@ namespace LogVice
             { 1619, new Entry("The installation package could not be opened.", "Check that the MSI is in the content and that the command line names it correctly, relative to the working folder.") },
             { 1620, new Entry("The installation package could not be opened. It may not be a valid Windows Installer package.", "The file is often damaged or incomplete. Redistribute or upload the content again.") },
             { 1624, new Entry("Error applying transforms.", "Check that the MST file named in TRANSFORMS= is in the content and was made for this MSI.") },
+            { 1625, new Entry("A policy on the device forbids this installation.", "Check AppLocker, WDAC and the Windows Installer policy (DisableMSI) on the device.") },
             { 1638, new Entry("Another version of this product is already installed.", "Remove the old version first, or set up an upgrade: supersedence, or a major upgrade in the MSI.") },
             { 1641, new Entry("The installer started a restart. This counts as success.", "Nothing to fix. Items after it usually wait for the restart.") },
             { 2250, new Entry("The Office installation was not finished, usually because the Click-to-Run download was blocked or interrupted.", "Check that the device reaches the Office content network without a proxy blocking it, and that no other Office install is running. The Click-to-Run setup logs are in %windir%\\Temp.") },
@@ -353,8 +354,12 @@ namespace LogVice
                     for (int k = 0; k < nl.Length; k++) sb.Append(indent).Append(k == 0 ? "Note: " : "      ").Append(nl[k].TrimEnd()).Append("\r\n");
                 }
                 AdviceContext context = StoryEngine.ContextOf(st.Sources[st.Src[i]]);
+                long own;
+                bool script = StoryScan.ScriptExit(st.Msg[i], st.Sources[st.Src[i]].Name, st.Comp[i] >= 0 ? st.CompNames[st.Comp[i]] : null, out own);
                 foreach (uint u in Codes.Find(st.Msg[i]))
                 {
+                    // A script's own exit code is not a Windows code.
+                    if (script && u == StoryText.Convert(own)) continue;
                     AdviceContext was;
                     if (!codes.Contains(u)) { codes.Add(u); seen[u] = context; }
                     else if (seen.TryGetValue(u, out was) && was != context) seen[u] = AdviceContext.General;
@@ -362,7 +367,14 @@ namespace LogVice
             }
             if (input.Omitted > 0) sb.Append("\u2026 ").Append(input.Omitted.ToString("N0", CultureInfo.InvariantCulture)).Append(" more selected rows are not copied. The limit is ").Append(MaxRows).Append(" rows.\r\n");
 
-            sb.Append(FindingsText.Ticket(input.Findings));
+            // What happened has already told some findings, with what they mean.
+            List<Finding> more = null;
+            if (input.Findings != null)
+            {
+                string told = input.Story != null ? input.Story.ForTicket() : "";
+                more = input.Findings.FindAll(delegate (Finding f) { return told.IndexOf(f.Rule.Meaning, StringComparison.Ordinal) < 0; });
+            }
+            sb.Append(FindingsText.Ticket(more));
             if (codes.Count > 0)
             {
                 sb.Append("\r\nError codes in these lines\r\n");

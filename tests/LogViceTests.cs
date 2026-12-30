@@ -134,6 +134,7 @@ namespace LogVice.Tests
             Story350Tests();
             ProblemTests();
             DiagnosisTests();
+            Diagnosis36Tests();
             RelatedLogsTests();
             ReviewDiagTests();
             EventTests();
@@ -157,6 +158,8 @@ namespace LogVice.Tests
             WatchThrottle();
             WatchRowsAndHour();
             WatchCommandLine();
+            Start36Tests();
+            Robust36All();
 
             Console.WriteLine(failed == 0 ? "ALL TESTS PASSED" : failed + " TEST(S) FAILED");
             return failed == 0 ? 0 : 1;

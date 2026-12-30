@@ -47,6 +47,11 @@ namespace LogVice
                 "Run the program of the custom action by hand and read what it says.",
                 "Read the lines above the line shown in the MSI log.",
                 "Check that what the action needs (a runtime, a file or a setting) is on the device."),
+            new CauseRule("msi-disk", "Out of disk space -- Volume:",
+                "Free disk space on the drive that the line names, then install again."),
+            new CauseRule("msi-1303", "Error 1303.",
+                "Check the rights on the folder for the account that runs the install.",
+                "Check security software, which may block the folder."),
             new CauseRule("msi-1925", "Error 1925.",
                 "Check the install context: the install must run as the system account, not as a user without rights."),
             new CauseRule("msi-1311", "Error 1311.",
@@ -177,6 +182,12 @@ namespace LogVice
                         h.Text = "A program run by the package" + (name != null ? ", " + name + "," : "") + " did not finish as expected (Error 1722).";
                         break;
                     }
+                case "msi-disk":
+                    h.Text = "The disk is full. The log says: \"" + Quote(m.Substring(m.IndexOf(h.Rule.Needle, StringComparison.Ordinal))) + "\"";
+                    break;
+                case "msi-1303":
+                    h.Text = "The package reports: \"" + Quote(m.Substring(m.IndexOf(h.Rule.Needle, StringComparison.Ordinal))) + "\"";
+                    break;
                 case "msi-1925":
                     h.Text = "The install needs administrator rights for all users, but it ran without them (Error 1925).";
                     break;
@@ -220,6 +231,41 @@ namespace LogVice
                         break;
                     }
             }
+        }
+
+        // The package's own words, on one line and not too long.
+        static string Quote(string s)
+        {
+            while (s.IndexOf("  ", StringComparison.Ordinal) >= 0) s = s.Replace("  ", " ");
+            return StoryText.Trim(s.Trim(), 220);
+        }
+
+        static readonly CauseRule Launch = new CauseRule("msi-launch", "LaunchConditions",
+            "Meet the condition that the message names on the device, or make it a requirement of the deployment.");
+
+        // A launch condition stopped the install: the message of the package is the "Product: X -- ..." line before it.
+        // Null when there is none.
+        public static CauseHit LaunchCondition(IList<string> lines)
+        {
+            for (int i = lines.Count - 1; i >= 0 && i >= lines.Count - 30; i--)
+            {
+                string m = lines[i];
+                if (m == null) continue;
+                int p = m.IndexOf("Product: ", StringComparison.Ordinal);
+                int q = p < 0 ? -1 : m.IndexOf(" -- ", p, StringComparison.Ordinal);
+                if (q < 0) continue;
+                string said = m.Substring(q + 4).Trim();
+                if (said.Length == 0 || said.StartsWith("Installation ", StringComparison.Ordinal) || said.StartsWith("Removal ", StringComparison.Ordinal)
+                    || said.StartsWith("Configuration ", StringComparison.Ordinal)) continue;
+                CauseHit h = new CauseHit();
+                h.Rule = Launch;
+                h.Index = i;
+                h.Line = m;
+                h.Checks = Launch.Checks;
+                h.Text = "A launch condition of the package stopped the install. The package says: \"" + Quote(said) + "\"";
+                return h;
+            }
+            return null;
         }
 
         // The codes that a custom action returns to Windows Installer: ERROR_INSTALL_USEREXIT, ERROR_INSTALL_FAILURE and the rest of

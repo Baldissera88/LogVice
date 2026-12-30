@@ -214,8 +214,14 @@ namespace LogVice
             // The codes.
             List<uint> seen = new List<uint>();
             long exit;
+            long own;
             bool hasExit = StoryScan.Exit(msg, out exit);
-            if (hasExit)
+            if (StoryScan.ScriptExit(msg, src.Name, comp, out own))
+            {
+                seen.Add(StoryText.Convert(own));
+                x.Codes.Add("exit code " + own.ToString(CultureInfo.InvariantCulture) + " (the script's own code; the script decides what it means)");
+            }
+            else if (hasExit)
             {
                 uint u = StoryText.Convert(exit);
                 seen.Add(u);
